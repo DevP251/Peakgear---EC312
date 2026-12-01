@@ -7,18 +7,24 @@ interface FilterDrawerProps {
   handle: string
   selectedBrand?: string
   selectedPrice?: string
+  selectedSort?: string
+  selectedSearch?: string
   inStockOnly: boolean
-  brands: Array<{ name: string; value: string }>
+  brands: Array<{ name: string; value: string; count?: number }>
 }
 
 export function FilterDrawer({
   handle,
   selectedBrand,
   selectedPrice,
+  selectedSort,
+  selectedSearch,
   inStockOnly,
   brands,
 }: FilterDrawerProps) {
   const [isOpen, setIsOpen] = useState(false)
+  const normalizedHandle = handle.toLowerCase()
+  const isAllHandle = normalizedHandle === 'all' || normalizedHandle === 'tat-ca-san-pham'
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -39,9 +45,12 @@ export function FilterDrawer({
   const buildUrl = (overrides: Record<string, string | undefined>) => {
     const params = new URLSearchParams()
     const merged = {
+      search: selectedSearch,
       brand: selectedBrand,
       price: selectedPrice,
+      sort: selectedSort && !['newest', 'default'].includes(selectedSort) ? selectedSort : undefined,
       stock: inStockOnly ? '1' : undefined,
+      page: undefined as string | undefined,
       ...overrides,
     }
     Object.entries(merged).forEach(([k, v]) => {
@@ -51,7 +60,7 @@ export function FilterDrawer({
     return `/collections/${handle}${qs ? `?${qs}` : ''}`
   }
 
-  const activeCount = [selectedBrand, selectedPrice, inStockOnly ? '1' : undefined].filter(Boolean).length
+  const activeCount = [selectedSearch, selectedBrand, selectedPrice, inStockOnly ? '1' : undefined].filter(Boolean).length
 
   return (
     <>
@@ -106,17 +115,17 @@ export function FilterDrawer({
                 <h4 className="font-bold text-[#111827] uppercase tracking-wider mb-2.5">Bộ Sưu Tập</h4>
                 <div className="space-y-1">
                   {[
-                    { label: 'Tất cả sản phẩm', key: 'all' },
-                    { label: 'Trekking Khắc Nghiệt', key: 'trekking' },
-                    { label: 'Hiking Cơ Động', key: 'hiking' },
-                    { label: 'Camping & Dã Ngoại', key: 'camping' },
+                    { label: 'Tất cả sản phẩm', key: 'all', active: isAllHandle },
+                    { label: 'Trekking Khắc Nghiệt', key: 'trekking', active: normalizedHandle === 'trekking' },
+                    { label: 'Hiking Cơ Động', key: 'hiking', active: normalizedHandle === 'hiking' },
+                    { label: 'Camping & Dã Ngoại', key: 'camping', active: normalizedHandle === 'camping' },
                   ].map((cat) => (
                     <Link
                       key={cat.key}
                       href={`/collections/${cat.key}`}
                       onClick={() => setIsOpen(false)}
                       className={`block py-2 px-3 rounded-lg transition-colors ${
-                        handle === cat.key ? 'bg-[#111827] text-white font-semibold' : 'text-[#64748B] hover:bg-slate-50'
+                        cat.active ? 'bg-[#111827] text-white font-semibold' : 'text-[#64748B] hover:bg-slate-50'
                       }`}
                     >
                       {cat.label}
@@ -168,7 +177,7 @@ export function FilterDrawer({
                     <span>Tất cả thương hiệu</span>
                   </Link>
                   {brands.map((b) => {
-                    const isSelected = selectedBrand === b.value
+                    const isSelected = selectedBrand?.toLowerCase() === b.value.toLowerCase()
                     return (
                       <Link
                         key={b.value}
@@ -178,8 +187,10 @@ export function FilterDrawer({
                           isSelected ? 'bg-[#111827] text-white font-semibold' : 'text-[#64748B] hover:bg-slate-50'
                         }`}
                       >
-                        <span>{b.name}</span>
-                        {isSelected && <span>✓</span>}
+                        <span className="truncate">{b.name}</span>
+                        <span className="tabular-nums text-[11px] shrink-0 ml-2">
+                          {isSelected ? '✓' : b.count ?? ''}
+                        </span>
                       </Link>
                     )
                   })}

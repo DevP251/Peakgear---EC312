@@ -23,6 +23,16 @@ export async function generateMetadata({ params }: BundlePageProps): Promise<Met
   return {
     title: `${bundle.title} - Gói Tiết Kiệm ${discount}% | PeakGear`,
     description: bundle.description,
+    alternates: {
+      canonical: `/bundles/${bundle.handle}`,
+    },
+    openGraph: {
+      title: `${bundle.title} - Gói Tiết Kiệm ${discount}% | PeakGear`,
+      description: bundle.description,
+      url: `/bundles/${bundle.handle}`,
+      type: "website",
+      locale: "vi_VN",
+    },
   };
 }
 
@@ -34,5 +44,24 @@ export default async function BundleDetailPage({ params }: BundlePageProps) {
     notFound();
   }
 
-  return <BundleDetailView bundle={bundle} />;
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://peakgear.vn";
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Trang chủ", item: siteUrl },
+      { "@type": "ListItem", position: 2, name: "Gói trang bị", item: `${siteUrl}/collections/all` },
+      { "@type": "ListItem", position: 3, name: bundle.title, item: `${siteUrl}/bundles/${bundle.handle}` },
+    ],
+  };
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
+      <BundleDetailView bundle={bundle} />
+    </>
+  );
 }

@@ -8,7 +8,7 @@
 // - NO Bundle in Global Nav for MVP
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useCart } from '@/lib/cart-context'
@@ -30,29 +30,38 @@ export function SiteHeader() {
 
   const totalItemCount = cart.items.reduce((acc, it) => acc + it.quantity, 0)
 
+  // Global Ctrl+K / Cmd+K shortcut to open Search Overlay
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setIsSearchOpen(true)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
+
   return (
     <>
-      {/* Top Announcement Bar */}
-      <div className="bg-[#111827] text-white text-xs py-2 px-4 border-b border-[#374151]">
-        <div className="max-w-[1280px] mx-auto flex items-center justify-between">
-          <p className="font-medium truncate">
-            🏔️ Miễn phí vận chuyển toàn quốc cho đơn từ <strong>500.000 đ</strong> · Đổi trả 30 ngày
+      {/* Top Announcement Bar (40px height, single centered message) */}
+      <div className="bg-[#111827] text-white min-h-[40px] flex items-center border-b border-[#374151]">
+        <div className="pg-container flex items-center justify-center py-2">
+          <p className="text-xs sm:text-[13px] font-medium tracking-wide text-center leading-snug">
+            Miễn phí vận chuyển toàn quốc cho đơn từ <strong className="tabular-nums">500.000 ₫</strong> • Đổi trả 30 ngày • Chính hãng Decathlon &amp; FanFan
           </p>
-          <div className="hidden sm:flex items-center gap-4 text-[#94A3B8] text-[11px]">
-            <span>Hotline: [Chờ PO cập nhật]</span>
-            <span>Hàng chính hãng Decathlon &amp; Fanfan</span>
-          </div>
         </div>
       </div>
 
-      <header className="sticky top-0 z-30 bg-[#FFFFFF] border-b border-[#CBD5E1] shadow-xs">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          {/* Left: Brand Logo */}
-          <div className="flex items-center gap-4">
+      {/* Main Global Header (64px mobile / 80px desktop) */}
+      <header className="sticky top-0 z-40 bg-[#FFFFFF]/95 backdrop-blur-md border-b border-[#CBD5E1]/80 shadow-xs">
+        <div className="pg-container h-16 lg:h-20 flex items-center justify-between gap-6">
+          {/* Left: Mobile Trigger & Brand Logo */}
+          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
             <button
               type="button"
               onClick={() => setIsMobileNavOpen(true)}
-              className="lg:hidden p-2 -ml-2 text-[#111827] hover:text-[#F97316]"
+              className="lg:hidden h-11 w-11 -ml-2 inline-flex items-center justify-center rounded-xl text-[#111827] hover:text-[#F97316] hover:bg-[#F8FAFC] transition-colors"
               aria-label="Mở menu di động"
             >
               <svg width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -60,28 +69,28 @@ export function SiteHeader() {
               </svg>
             </button>
 
-            <Link href="/" className="flex items-center gap-2 group" aria-label="PeakGear Trang chủ">
-              <span className="flex items-center justify-center size-9 rounded bg-[#111827] text-white font-extrabold text-lg group-hover:bg-[#F97316] transition-colors">
+            <Link href="/" className="flex items-center gap-2.5 group" aria-label="PeakGear Trang chủ">
+              <span className="flex items-center justify-center size-10 rounded-lg bg-[#111827] text-white font-extrabold text-xl group-hover:bg-[#F97316] transition-colors">
                 ▲
               </span>
-              <span className="text-xl font-extrabold tracking-tight text-[#111827]">
+              <span className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#111827]">
                 Peak<span className="text-[#F97316]">Gear</span>
               </span>
             </Link>
           </div>
 
           {/* Middle: Only High-level Activity Categories (Trekking, Hiking, Camping) */}
-          <nav className="hidden lg:flex items-center gap-8" aria-label="Danh mục hoạt động">
+          <nav className="hidden lg:flex items-center gap-8 lg:gap-10" aria-label="Danh mục hoạt động">
             {NAV_CATEGORIES.map((cat) => {
               const isActive = pathname.startsWith(cat.href)
               return (
                 <Link
                   key={cat.href}
                   href={cat.href}
-                  className={`text-sm font-semibold transition-colors py-1 border-b-2 ${
+                  className={`relative py-2 text-[15px] font-semibold transition-colors after:content-[''] after:absolute after:left-0 after:right-0 after:-bottom-0.5 after:h-0.5 after:rounded-full after:transition-transform after:duration-200 ${
                     isActive
-                      ? 'border-[#F97316] text-[#F97316]'
-                      : 'border-transparent text-[#111827] hover:text-[#F97316]'
+                      ? 'text-[#F97316] after:bg-[#F97316] after:scale-x-100'
+                      : 'text-[#111827] hover:text-[#F97316] after:bg-[#F97316] after:scale-x-0 hover:after:scale-x-100'
                   }`}
                 >
                   {cat.title}
@@ -91,21 +100,23 @@ export function SiteHeader() {
           </nav>
 
           {/* Right: Search, Account & Cart Icon with Badge */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* Search Trigger Button */}
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-xs text-[#64748B] hover:border-[#111827] hover:text-[#111827] transition-all"
+              className="flex items-center justify-between gap-3 h-11 px-3 sm:px-4 sm:w-64 xl:w-80 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] text-sm text-[#64748B] hover:border-[#111827] hover:text-[#111827] transition-all"
               aria-label="Tìm kiếm sản phẩm"
             >
-              <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="7" cy="7" r="5" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="m11 11 4 4" />
-              </svg>
-              <span className="hidden sm:inline">Tìm balo, lều, túi ngủ...</span>
-              <kbd className="hidden md:inline-block px-1.5 py-0.5 rounded border border-[#CBD5E1] bg-white text-[10px] font-mono">
-                ⌘K
+              <span className="flex items-center gap-2.5 min-w-0">
+                <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
+                  <circle cx="8" cy="8" r="6" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m13 13 4 4" />
+                </svg>
+                <span className="hidden sm:inline truncate">Tìm balo, lều, túi ngủ...</span>
+              </span>
+              <kbd className="hidden md:inline-block px-2 py-0.5 rounded-md border border-[#CBD5E1] bg-white text-[11px] font-mono text-[#64748B] shrink-0">
+                Ctrl K
               </kbd>
             </button>
 
@@ -113,11 +124,11 @@ export function SiteHeader() {
             <button
               type="button"
               onClick={() => setIsAccountOpen(true)}
-              className="p-2 rounded-lg text-[#111827] hover:bg-[#F8FAFC] transition-colors"
+              className="h-11 w-11 inline-flex items-center justify-center rounded-xl text-[#111827] hover:bg-[#F8FAFC] hover:text-[#F97316] transition-colors"
               aria-label="Tài khoản khách hàng"
               title="Tài khoản"
             >
-              <svg width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
               </svg>
             </button>
@@ -126,16 +137,19 @@ export function SiteHeader() {
             <button
               type="button"
               onClick={openDrawer}
-              className="relative p-2 rounded-lg text-[#111827] hover:bg-[#F8FAFC] transition-colors"
+              className="relative h-11 w-11 inline-flex items-center justify-center rounded-xl text-[#111827] hover:bg-[#F8FAFC] hover:text-[#F97316] transition-colors"
               aria-label={`Giỏ hàng có ${totalItemCount} sản phẩm`}
             >
-              <svg width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                 <circle cx="8" cy="21" r="1" />
                 <circle cx="19" cy="21" r="1" />
                 <path strokeLinecap="round" strokeLinejoin="round" d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
               </svg>
               {totalItemCount > 0 && (
-                <span className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-[#F97316] text-[10px] font-bold text-white tabular-nums">
+                <span
+                  aria-live="polite"
+                  className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-[#F97316] text-[11px] font-bold text-white tabular-nums shadow-xs"
+                >
                   {totalItemCount}
                 </span>
               )}
@@ -162,7 +176,9 @@ export function SiteHeader() {
             <div className="flex items-center justify-between pb-3 border-b border-[#CBD5E1]">
               <div className="flex items-center gap-2">
                 <span className="flex items-center justify-center size-8 rounded-full bg-[#111827] text-white text-sm font-bold">
-                  👤
+                  <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
                 </span>
                 <h3 className="text-sm font-bold text-[#111827]">Tài Khoản PeakGear</h3>
               </div>
@@ -172,7 +188,9 @@ export function SiteHeader() {
                 className="text-[#64748B] hover:text-[#111827] p-1 text-sm font-bold"
                 aria-label="Đóng"
               >
-                ✕
+                <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
             <div className="py-4 space-y-3 text-xs">

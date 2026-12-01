@@ -3,12 +3,35 @@
 // Renders the 5 verified Vietnamese E-Commerce legal policies
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { POLICIES, SITE_LEGAL } from '@/config/site-legal'
 
 interface PolicyPageProps {
   params: Promise<{ slug: string }>
+}
+
+export async function generateMetadata({ params }: PolicyPageProps): Promise<Metadata> {
+  const { slug } = await params
+  const policy = POLICIES.find((p) => p.slug === slug)
+  if (!policy) {
+    return { title: 'Không tìm thấy chính sách | PeakGear' }
+  }
+  return {
+    title: `${policy.title} | PeakGear`,
+    description: policy.summary,
+    alternates: {
+      canonical: `/policies/${policy.slug}`,
+    },
+    openGraph: {
+      title: `${policy.title} | PeakGear`,
+      description: policy.summary,
+      url: `/policies/${policy.slug}`,
+      type: 'article',
+      locale: 'vi_VN',
+    },
+  }
 }
 
 export function generateStaticParams() {
@@ -25,7 +48,8 @@ export default async function PolicyPage({ params }: PolicyPageProps) {
 
   return (
     <div className="bg-[#FFFFFF] min-h-screen py-10 lg:py-16">
-      <div className="max-w-[880px] mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="pg-container">
+        <div className="max-w-4xl mx-auto">
         {/* Breadcrumb */}
         <nav aria-label="Đường dẫn" className="text-xs text-[#64748B] mb-6">
           <ol className="flex items-center gap-1.5 flex-wrap">
@@ -68,9 +92,9 @@ export default async function PolicyPage({ params }: PolicyPageProps) {
         <div className="space-y-8 text-sm text-[#334155] leading-relaxed">
           {policy.sections.map((section, idx) => (
             <section key={idx} className="space-y-3">
-              <h3 className="text-base sm:text-lg font-bold text-[#111827] pt-2">
+              <h2 className="text-base sm:text-lg font-bold text-[#111827] pt-2">
                 {section.heading}
-              </h3>
+              </h2>
               {section.content.map((p, pIdx) => (
                 <p key={pIdx}>
                   {p}
@@ -86,6 +110,7 @@ export default async function PolicyPage({ params }: PolicyPageProps) {
           <p>Hotline: <strong className="text-[#F97316] font-mono">{SITE_LEGAL.hotline}</strong> ({SITE_LEGAL.operatingHours})</p>
           <p>Email: <a href={`mailto:${SITE_LEGAL.email}`} className="text-[#111827] underline">{SITE_LEGAL.email}</a></p>
           <p>Trụ sở: {SITE_LEGAL.headquartersAddress}</p>
+        </div>
         </div>
       </div>
     </div>

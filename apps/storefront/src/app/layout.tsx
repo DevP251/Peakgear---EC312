@@ -13,9 +13,17 @@ const inter = Inter({
   display: "swap",
 });
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://peakgear.vn";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "PeakGear - Trang bị Dã ngoại & Thể thao Chuyên nghiệp",
   description: "Trang bị trekking, hiking, camping chính hãng Decathlon & FanFan. Bền bỉ, an toàn, tối ưu hiệu suất dã ngoại.",
+  openGraph: {
+    siteName: "PeakGear",
+    type: "website",
+    locale: "vi_VN",
+  },
 };
 
 export default function RootLayout({

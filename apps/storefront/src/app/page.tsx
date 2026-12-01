@@ -1,12 +1,29 @@
 import React from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { storeApi } from "@/lib/api";
 import { ProductCard } from "@/components/product/ProductCard";
 import { BundleCard } from "@/components/bundle/BundleCard";
 
+export const metadata: Metadata = {
+  title: "PeakGear — Trang bị Leo núi, Trekking & Cắm trại Chuyên nghiệp",
+  description:
+    "Tuyển chọn 400+ trang bị trekking, hiking, camping chính hãng Decathlon & FanFan. Định vị đúng đồ theo thông số kỹ thuật thực tế.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    title: "PeakGear — Trang bị Leo núi, Trekking & Cắm trại Chuyên nghiệp",
+    description:
+      "Tuyển chọn 400+ trang bị trekking, hiking, camping chính hãng Decathlon & FanFan. Tối ưu trọng lượng, bền bỉ trong mọi điều kiện thời tiết.",
+    url: "/",
+    type: "website",
+    locale: "vi_VN",
+  },
+};
+
 export default async function HomePage() {
-  // Fetch initial featured products and bundles via decoupled Store API
   const [productsRes, bundles] = await Promise.all([
     storeApi.getProducts({ limit: 8, sort: "rating" }),
     storeApi.getBundles(),
@@ -18,7 +35,7 @@ export default async function HomePage() {
     {
       handle: "trekking",
       title: "Trekking Khắc Nghiệt",
-      desc: "Trang bị chuyên sâu cho hành trình dài ngày, địa hình hiểm trở và tải trọng lớn.",
+      desc: "Trang bị chuyên sâu cho hành trình dài ngày, địa hình dốc đá hiểm trở và tải trọng lớn.",
       badge: "Kỹ Thuật Cao",
       image: "https://images.unsplash.com/photo-1551632811-561732d1e306?q=80&w=800&auto=format&fit=crop",
     },
@@ -41,39 +58,39 @@ export default async function HomePage() {
   return (
     <div className="flex flex-col min-h-screen">
       {/* SECTION 2: HERO CHÍNH SPORT / PERFORMANCE */}
-      <section className="relative bg-[#111827] text-white overflow-hidden py-20 lg:py-28 border-b border-[#CBD5E1]/20">
-        <div className="absolute inset-0 z-0 opacity-40">
+      <section className="relative bg-[#111827] text-white overflow-hidden min-h-[560px] lg:min-h-[620px] flex items-center py-16 lg:py-24 border-b border-[#CBD5E1]/20">
+        <div className="absolute inset-0 z-0">
           <Image
             src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?q=80&w=1600&auto=format&fit=crop"
-            alt="PeakGear Outdoor Background"
+            alt="Dãy núi hùng vĩ và cung đường trekking ngoài trời PeakGear"
             fill
             priority
             quality={95}
             sizes="100vw"
-            className="object-cover object-center"
+            className="object-cover object-center opacity-55"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#111827] via-[#111827]/80 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#111827]/95 via-[#111827]/75 to-[#111827]/30" />
         </div>
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-[#FACC15] text-xs font-semibold tracking-wider uppercase mb-6 backdrop-blur-xs">
+        <div className="relative z-10 pg-container">
+          <div className="max-w-3xl">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/20 text-[#FACC15] text-xs font-semibold tracking-wider uppercase mb-6 backdrop-blur-xs">
               <span className="w-2 h-2 rounded-full bg-[#FACC15]" />
-              Tiêu Chuẩn Outdoor & Sports Toàn Cầu
+              Tiêu Chuẩn Outdoor &amp; Sports Toàn Cầu
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-[1.1] mb-6">
+            <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-extrabold tracking-[-0.02em] text-white leading-[1.16] mb-6">
               CHINH PHỤC MỌI ĐỊA HÌNH VỚI TRANG BỊ CHUẨN KỸ THUẬT
             </h1>
 
-            <p className="text-base sm:text-lg text-slate-300 mb-8 leading-relaxed">
-              Tuyển chọn hơn 400 trang bị chuyên dụng từ Decathlon & FanFan. Tối ưu trọng lượng, bền bỉ trong mọi điều kiện thời tiết khắc nghiệt tại Việt Nam.
+            <p className="text-base sm:text-lg text-slate-200 mb-9 leading-relaxed max-w-2xl">
+              Tuyển chọn hơn 400 trang bị chuyên dụng từ Decathlon &amp; FanFan. Tối ưu trọng lượng, bền bỉ trong mọi điều kiện thời tiết khắc nghiệt tại Việt Nam.
             </p>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
               <Link
                 href="/collections/all"
-                className="inline-flex items-center justify-center px-7 py-3.5 rounded-xl text-base font-bold text-white bg-[#F97316] hover:bg-[#ea580c] active:bg-[#c2410c] transition-colors shadow-lg shadow-[#F97316]/20"
+                className="inline-flex items-center justify-center h-12 px-7 rounded-xl text-[15px] font-semibold text-white bg-[#F97316] hover:bg-[#ea580c] active:bg-[#c2410c] transition-colors shadow-lg shadow-[#F97316]/25"
               >
                 Khám phá sản phẩm
                 <svg className="w-5 h-5 ml-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -82,65 +99,84 @@ export default async function HomePage() {
               </Link>
               <a
                 href="#activities"
-                className="inline-flex items-center justify-center px-6 py-3.5 rounded-xl text-base font-semibold text-slate-200 bg-white/5 border border-white/20 hover:bg-white/10 transition-colors"
+                className="inline-flex items-center justify-center h-12 px-7 rounded-xl text-[15px] font-semibold text-slate-100 bg-white/10 border border-white/25 hover:bg-white/15 transition-colors backdrop-blur-xs"
               >
                 Chọn theo hoạt động
               </a>
             </div>
 
-            {/* Quick Specs Badges */}
-            <div className="grid grid-cols-3 gap-4 pt-10 mt-10 border-t border-white/10 text-xs">
-              <div>
-                <div className="font-bold text-white text-base tabular-nums">400+</div>
-                <div className="text-slate-400">Sản phẩm sẵn kho</div>
+            {/* Quick Trust Metrics */}
+            <div className="grid grid-cols-3 pt-10 mt-10 border-t border-white/15 max-w-2xl divide-x divide-white/15">
+              <div className="pr-4 sm:pr-6">
+                <div className="text-2xl lg:text-3xl font-bold text-white tabular-nums">400+</div>
+                <div className="text-xs sm:text-sm text-slate-300 mt-1">Sản phẩm sẵn kho</div>
               </div>
-              <div>
-                <div className="font-bold text-white text-base tabular-nums">30 Ngày</div>
-                <div className="text-slate-400">Đổi trả miễn phí</div>
+              <div className="px-4 sm:px-6">
+                <div className="text-2xl lg:text-3xl font-bold text-white tabular-nums">30 Ngày</div>
+                <div className="text-xs sm:text-sm text-slate-300 mt-1">Đổi trả miễn phí</div>
               </div>
-              <div>
-                <div className="font-bold text-white text-base tabular-nums">100%</div>
-                <div className="text-slate-400">Chính hãng kiểm định</div>
+              <div className="pl-4 sm:pl-6">
+                <div className="text-2xl lg:text-3xl font-bold text-white tabular-nums">100%</div>
+                <div className="text-xs sm:text-sm text-slate-300 mt-1">Chính hãng kiểm định</div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* SECTION 3: FEATURE BANNER "PEAKGEAR GEAR FINDER" */}
+      {/* SECTION 3: FEATURE BANNER "PEAKGEAR GEAR FINDER" (Single Homepage Entry Point) */}
       <section className="bg-white border-b border-[#CBD5E1] py-12 lg:py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="relative bg-[#111827] rounded-3xl overflow-hidden shadow-xl p-8 sm:p-12 lg:p-14">
-            {/* Subtle topographic background accent */}
+        <div className="pg-container">
+          <div className="relative bg-[#111827] rounded-3xl overflow-hidden shadow-xl p-8 sm:p-10 lg:p-14">
             <div className="absolute -right-20 -bottom-20 w-96 h-96 rounded-full border border-white/5 pointer-events-none" />
             <div className="absolute -right-10 -bottom-10 w-64 h-64 rounded-full border border-white/5 pointer-events-none" />
 
             <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-8">
                 <span className="inline-block text-xs font-bold uppercase tracking-widest text-[#FACC15] mb-3">
-                  PEAKGEAR GEAR FINDER
+                  PEAKGEAR SMART GEAR-FINDER
                 </span>
-                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight leading-tight mb-4">
+                <h2 className="text-2xl lg:text-3xl font-bold text-white tracking-tight leading-snug mb-3">
                   Chưa biết chọn trang bị nào cho chuyến đi sắp tới?
                 </h2>
-                <p className="text-slate-300 text-sm sm:text-base leading-relaxed max-w-2xl mb-2">
-                  Chỉ cần trả lời 4 câu hỏi kỹ thuật trong vòng 60 giây. Hệ thống sẽ gợi ý bộ trang bị chuẩn xác theo cự ly, thời tiết, số ngày và trình độ của bạn.
+                <p className="text-slate-300 text-sm sm:text-base leading-relaxed max-w-3xl mb-5">
+                  Trả lời nhanh 5–10 câu hỏi thuộc tính kỹ thuật (rẽ nhánh thông minh theo nhóm trang bị). Hệ thống đối chiếu trực tiếp thông số thực tế để lọc đúng sản phẩm và bộ trang bị phù hợp nhất.
                 </p>
-                <p className="text-xs text-slate-400 font-medium">
-                  ✓ Không thừa tải trọng • ✓ Không thiếu đồ bảo hộ sinh tồn • ✓ Tự động tính tổng trọng lượng balo
-                </p>
+                <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium text-slate-200">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15">
+                    <svg className="w-3.5 h-3.5 text-[#FACC15]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    Lọc theo thông số thật
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15">
+                    <svg className="w-3.5 h-3.5 text-[#FACC15]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    Rẽ nhánh theo từng nhóm đồ
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15">
+                    <svg className="w-3.5 h-3.5 text-[#FACC15]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    Gợi ý sản phẩm &amp; combo chuẩn
+                  </span>
+                </div>
               </div>
 
-              <div className="lg:col-span-4 flex lg:justify-end">
+              <div className="lg:col-span-4 flex flex-col lg:items-end justify-center gap-2.5">
                 <Link
                   href="/gear-finder"
-                  className="w-full sm:w-auto inline-flex items-center justify-center px-8 py-4 rounded-xl text-base font-bold text-white bg-[#F97316] hover:bg-[#ea580c] active:bg-[#c2410c] transition-all shadow-lg hover:shadow-orange-500/25"
+                  className="w-full sm:w-auto inline-flex items-center justify-center h-[52px] px-8 rounded-xl text-base font-bold text-white bg-[#F97316] hover:bg-[#ea580c] active:bg-[#c2410c] transition-all shadow-lg hover:shadow-orange-500/25"
                 >
-                  Tìm trang bị phù hợp
+                  Bắt đầu chọn trang bị
                   <svg className="w-5 h-5 ml-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
                   </svg>
                 </Link>
+                <span className="text-xs text-slate-400 text-center lg:text-right">
+                  Hoàn thành trong ~60 giây
+                </span>
               </div>
             </div>
           </div>
@@ -149,7 +185,7 @@ export default async function HomePage() {
 
       {/* SECTION 4: DANH MỤC HOẠT ĐỘNG */}
       <section id="activities" className="py-16 lg:py-20 bg-[#F8FAFC]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="pg-container">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-10">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-[#F97316]">
@@ -174,15 +210,15 @@ export default async function HomePage() {
                 <div className="relative flex-1 w-full bg-slate-900 overflow-hidden">
                   <Image
                     src={cat.image}
-                    alt={cat.title}
+                    alt={`${cat.title} - Danh mục trang bị PeakGear`}
                     fill
                     quality={95}
                     sizes="(max-width: 768px) 100vw, 33vw"
-                    className="object-cover group-hover:scale-105 transition-transform duration-500 opacity-80 group-hover:opacity-90"
+                    className="object-cover group-hover:scale-105 transition-transform duration-500 opacity-85 group-hover:opacity-95"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#111827] via-transparent to-transparent" />
                   <div className="absolute top-4 left-4">
-                    <span className="px-2.5 py-1 text-xs font-semibold rounded-md bg-[#111827]/80 text-white backdrop-blur-xs border border-white/10">
+                    <span className="px-2.5 py-1 text-xs font-semibold rounded-md bg-[#111827]/85 text-white backdrop-blur-xs border border-white/10">
                       {cat.badge}
                     </span>
                   </div>
@@ -208,9 +244,9 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* SECTION 5: SẢN PHẨM NỔI BẬT */}
+      {/* SECTION 5: SẢN PHẨM NỔI BẬT (4 cột cân đối trên desktop) */}
       <section className="py-16 lg:py-20 bg-white border-y border-[#CBD5E1]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="pg-container">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-[#F97316]">
@@ -231,7 +267,7 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {featuredProducts.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
@@ -239,10 +275,10 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* SECTION 6: BUNDLE NỔI BẬT (TỰ ẨN SẠCH NẾU RỖNG) */}
+      {/* SECTION 6: BUNDLE NỔI BẬT (Cấu trúc đối chiếu Near Zero - tự ẩn sạch nếu rỗng) */}
       {bundles && bundles.length > 0 && (
         <section className="py-16 lg:py-20 bg-[#F8FAFC]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="pg-container">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#F97316]">
@@ -252,12 +288,12 @@ export default async function HomePage() {
                   Gói Trang Bị Đồng Bộ (Smart Bundles)
                 </h2>
               </div>
-              <p className="text-sm text-[#64748B] max-w-md">
-                Được chuyên gia dã ngoại phối hợp sẵn theo tiêu chí đồng bộ trọng lượng và tương thích công năng.
+              <p className="text-sm text-[#64748B] max-w-lg">
+                Chọn gói tiêu chuẩn sẵn có để tối đa mức giảm, hoặc tùy chỉnh từng phân hệ theo đúng món bạn cần.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
               {bundles.map((bundle) => (
                 <BundleCard key={bundle.id} bundle={bundle} />
               ))}

@@ -87,11 +87,11 @@ export function MobileNav({ categories, onClose }: MobileNavProps) {
               Bảo vệ thông tin cá nhân
             </Link>
             <Link
-              href="/policies/phuong-thuc-thanh-toan"
+              href="/policies/bao-hanh"
               onClick={onClose}
               className="block px-3 py-2 text-xs text-[#64748B] hover:text-[#111827]"
             >
-              Phương thức thanh toán
+              Chính sách bảo hành kỹ thuật
             </Link>
           </div>
         </nav>
