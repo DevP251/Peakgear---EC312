@@ -38,9 +38,11 @@ export default function CheckoutPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [shippingOptions, setShippingOptions] = useState<ShippingOption[]>([]);
 
+  const netSubtotal = Math.max(0, cart.subtotal - (cart.bundleDiscount ?? 0));
+
   useEffect(() => {
-    storeApi.getShippingOptions(cart.subtotal).then(setShippingOptions).catch(() => {});
-  }, [cart.subtotal]);
+    storeApi.getShippingOptions(netSubtotal).then(setShippingOptions).catch(() => {});
+  }, [netSubtotal]);
 
   const formatPrice = (amount: number) => {
     return new Intl.NumberFormat("vi-VN").format(amount) + " đ";
@@ -56,6 +58,7 @@ export default function CheckoutPage() {
 
   const validate = () => {
     const errs: Record<string, string> = {};
+    const normalizedPhone = phone.replace(/[\s.-]/g, "");
 
     if (!email.trim() || !/\S+@\S+\.\S+/.test(email)) {
       errs.email = "Vui lòng nhập địa chỉ email hợp lệ để nhận thông tin đơn hàng.";
@@ -65,7 +68,7 @@ export default function CheckoutPage() {
       errs.fullName = "Vui lòng nhập họ và tên người nhận hàng.";
     }
 
-    if (!phone.trim() || !vnPhoneRegex.test(phone.trim())) {
+    if (!normalizedPhone || !vnPhoneRegex.test(normalizedPhone)) {
       errs.phone = "Vui lòng nhập số điện thoại Việt Nam hợp lệ (10 số, bắt đầu bằng 03, 05, 07, 08, 09).";
     }
 
@@ -125,6 +128,16 @@ export default function CheckoutPage() {
         total: grandTotal,
       });
 
+      // Persist created order in sessionStorage for SSR/client navigation continuity
+      if (typeof window !== "undefined") {
+        try {
+          sessionStorage.setItem(`pg_order_${order.id}`, JSON.stringify(order));
+          sessionStorage.setItem("pg_last_order", JSON.stringify(order));
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+
       // Clear local cart
       clearCart();
 
@@ -141,7 +154,7 @@ export default function CheckoutPage() {
     return (
       <div className="bg-[#F8FAFC] min-h-[60vh] flex items-center justify-center py-16">
         <div className="max-w-md w-full mx-auto px-4 text-center">
-          <h2 className="text-xl font-bold text-[#111827] mb-2">Giỏ hàng của bạn đang trống</h2>
+          <h1 className="text-xl font-bold text-[#111827] mb-2">Giỏ hàng của bạn đang trống</h1>
           <p className="text-xs text-[#64748B] mb-6">Vui lòng chọn sản phẩm trước khi tiến hành thanh toán.</p>
           <Link
             href="/collections/all"
@@ -156,7 +169,7 @@ export default function CheckoutPage() {
 
   return (
     <div className="bg-[#F8FAFC] py-8 lg:py-12 min-h-screen">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="pg-container">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-xs text-[#64748B] mb-8">
           <Link href="/" className="hover:text-[#111827] transition-colors">

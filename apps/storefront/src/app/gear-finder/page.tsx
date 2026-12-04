@@ -1,32 +1,62 @@
 import React, { Suspense } from "react";
+import type { Metadata } from "next";
 import { storeApi } from "@/lib/api";
 import { GearFinderWizard } from "@/components/finder/GearFinderWizard";
 
-export const metadata = {
-  title: "Smart Gear-Finder | PeakGear Equipment Advisor",
-  description: "Hệ thống tư vấn định vị trang bị dã ngoại 60s theo chuẩn tải trọng The Big Three.",
+export const metadata: Metadata = {
+  title: "Smart Gear-Finder — Định vị Trang bị Dã ngoại Theo Thông số | PeakGear",
+  description:
+    "Trả lời 5–10 câu hỏi thuộc tính kỹ thuật rẽ nhánh thông minh để lọc đúng balo, giày leo núi, lều và túi ngủ phù hợp với chuyến đi.",
+  alternates: {
+    canonical: "/gear-finder",
+  },
+  openGraph: {
+    title: "Smart Gear-Finder | PeakGear Equipment Advisor",
+    description:
+      "Hệ thống đối chiếu thông số kỹ thuật chuẩn hóa cho 200+ trang bị leo núi, trekking và cắm trại.",
+    url: "/gear-finder",
+    type: "website",
+    locale: "vi_VN",
+  },
 };
 
 export default async function GearFinderPage() {
   const questions = await storeApi.getFinderConfig("outdoor");
 
+  const webAppJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: "PeakGear Smart Gear-Finder",
+    applicationCategory: "ShoppingApplication",
+    operatingSystem: "Web",
+    description:
+      "Công cụ định vị trang bị leo núi, trekking và cắm trại theo thuộc tính kỹ thuật chuẩn hóa.",
+    url: "https://peakgear.vn/gear-finder",
+  };
+
   return (
-    <div className="bg-[#F8FAFC] min-h-screen py-10 lg:py-16">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="bg-[#F8FAFC] min-h-screen py-8 lg:py-12">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(webAppJsonLd) }}
+      />
+      <div className="pg-container">
         {/* Top Editorial Header */}
-        <div className="text-center mb-8">
-          <span className="inline-block text-[11px] font-bold uppercase tracking-widest text-[#F97316] mb-2">
-            TECHNICAL EDITORIAL ADVISOR • HYPERLITE METHOD
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-black text-[#111827] tracking-tight mb-3">
-            Hệ Thống Định Vị Trang Bị Dã Ngoại
-          </h1>
-          <p className="text-xs sm:text-sm text-[#64748B] max-w-xl mx-auto leading-relaxed">
-            Trả lời các câu hỏi kỹ thuật bên dưới. Hệ thống sẽ tính toán thể tích balo, khả năng kháng thời tiết và gợi ý bộ trang bị chính xác nhất cho chuyến đi của bạn.
+        <div className="mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div>
+            <span className="inline-block text-[11px] font-bold uppercase tracking-widest text-[#F97316] mb-1.5">
+              SMART GEAR-FINDER • ĐỐI CHIẾU THÔNG SỐ KỸ THUẬT
+            </span>
+            <h1 className="text-3xl sm:text-4xl font-black text-[#111827] tracking-tight">
+              Hệ Thống Định Vị Trang Bị Dã Ngoại
+            </h1>
+          </div>
+          <p className="text-xs sm:text-sm text-[#64748B] max-w-xl leading-relaxed">
+            Trả lời nhanh 5–10 câu hỏi thuộc tính kỹ thuật (rẽ nhánh thông minh theo nhóm trang bị). Hệ thống đối chiếu trực tiếp thông số thực tế để lọc đúng sản phẩm phù hợp nhất.
           </p>
         </div>
 
-        {/* Wizard Engine (Wrapped in Suspense for useSearchParams) */}
+        {/* Split-Screen Wizard Engine */}
         <Suspense
           fallback={
             <div className="p-12 text-center text-xs text-[#64748B]">

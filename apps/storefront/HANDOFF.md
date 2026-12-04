@@ -143,77 +143,44 @@ The following 5 endpoints are called by the FE's `src/lib/api/client.ts`. They a
 
 ### 5.1 `GET /store/gear-finder/config?activity=outdoor`
 
-**Purpose:** Returns the ordered list of Wizard questions for a given activity group.
+**Purpose:** Returns the ordered list of Wizard questions (`Q01`–`Q10`) for Smart Gear-Finder v2, including branching rules (`dependsOn`), exclusive options (`exclusive: true`), and compound sub-groups (`Q06`).
 
 **Request:** `GET /store/gear-finder/config?activity=outdoor`
 
-**Response (200):**
-```json
-[
-  {
-    "id": "activity_terrain",
-    "step": 1,
-    "eyebrow": "BƯỚC 1/8 — CUNG ĐƯỜNG",
-    "title": "Bạn thường chinh phục cung đường dạng nào?",
-    "type": "single_select",
-    "required": true,
-    "options": [
-      { "value": "weekend_trek", "label": "Trekking cuối tuần", "icon": "🌿" }
-    ]
-  }
-]
-```
-
-**Type definition:** `FinderQuestion[]` — see `src/types/storefront.ts`
+**Response (200):** `FinderQuestion[]` (see Section 10 for full `Q01`–`Q10` schema).
 
 ---
 
-### 5.2 `POST /store/gear-finder/recommendations`
+### 5.2 `POST /store/gear-finder/preview` *(New — Live Match Telemetry)*
 
-**Purpose:** Receives user answers, runs recommendation engine, returns a recommendation ID and product/bundle matches with reason tags.
+**Purpose:** Lightweight live preview called while the user interacts with `/gear-finder`. Returns exact `matchedCount`, active branch states, `narrowingCondition`, and 1-tap `relaxationSuggestions` when `matchedCount === 0`.
+
+**Request body:** Partial or full `Q01`–`Q10` answers (see Section 10.2.B).
+
+**Response (200):** `FinderPreviewResult` (see Section 10.2.B).
+
+---
+
+### 5.3 `POST /store/gear-finder/recommendations`
+
+**Purpose:** Receives `Q01`–`Q10` answers, applies Cross-group AND spec filtering against `spec_filters`, generates factual Vietnamese `reasonTags` (max 3–4 per product), returns matched products, `groupCounts`, `relaxationSuggestions` (when 0 results), and relevant bundles.
 
 **Request body:**
 ```json
 {
-  "activity_terrain": "weekend_trek",
-  "duration_days": 2,
-  "group_size": 2,
-  "climate_temp": "mild_temperate",
-  "need_cooking": true,
-  "carry_priority": "comfort"
+  "gear_groups": ["backpack", "tent"],
+  "activity": "trekking",
+  "weather": "rain",
+  "water_need": "waterproof",
+  "max_item_weight": "max_1000",
+  "capacity_backpack": "b_exact_20",
+  "tent_occupancy": "people_2",
+  "audience": "adult",
+  "max_item_price": "price_1500000"
 }
 ```
 
-**Response (201):**
-```json
-{
-  "id": "REC-ABC123",
-  "summary": {
-    "packVolume": "45L – 55L",
-    "totalEstimatedWeightGrams": 4200,
-    "totalEstimatedWeightFormatted": "4.2kg",
-    "weatherFit": "Kháng mưa PU 3000mm",
-    "rationale": "Phù hợp cung đường trekking 2 ngày..."
-  },
-  "products": [
-    {
-      "slotId": "pack",
-      "slotName": "1. Balo Chuyên Dụng",
-      "product": { "id": "...", "name": "...", "price": 1290000 },
-      "reasonTags": ["Khung trợ lực", "Thể tích 50L"],
-      "reasonText": "Balo kỹ thuật đáp ứng hoàn hảo..."
-    }
-  ],
-  "bundles": [
-    {
-      "id": "bundle-001",
-      "title": "Gói Trekking Cuối Tuần",
-      "reasonTags": ["Tiết kiệm 15%", "Đồng bộ trọng lượng"],
-      "reasonText": "Gói trang bị trọn bộ..."
-    }
-  ]
-}
-```
+**Response (201):** See Section 10.2.C for exact `FinderRecommendations` JSON contract.
 
 > [!CAUTION]
 > **STRICT:** Never include a `% match score` field. FE does not display it and the spec forbids it.
@@ -374,5 +341,201 @@ The following 5 endpoints are called by the FE's `src/lib/api/client.ts`. They a
 |------|---------|
 | [`src/config/site-legal.ts`](src/config/site-legal.ts) | Fill in real company legal info |
 | [`AGENTS.md`](AGENTS.md) | Design token rules & anti-fake constraints for future devs |
-| [`src/mocks/catalog.json`](src/mocks/catalog.json) | 200 normalized SKUs from Decathlon + FanFan (mock data) |
+| [`src/mocks/catalog.json`](src/mocks/catalog.json) | 400 SKUs (200 Decathlon synced with `spec_filters` + 200 FanFan) |
 | [`.env.example`](.env.example) | Env variables needed for deployment |
+
+---
+
+## 10. Gear-Finder v2 Contract & Supabase Schema Blueprint
+
+> **For Backend & Supabase Team** — Source dataset: `docs/gear-finder/decathlon_leo_nui_specs_chuan_hoa.json` (200 normalized Decathlon parent products, 2,730 normalized `specs` rows) and `docs/gear-finder/PeakGear_Quiz_Loc_Theo_Thuoc_Tinh.pdf` (`Q01`–`Q10` + 4 Golden Tests).
+
+### 10.1 Supabase / PostgreSQL Schema Proposal
+
+Backend can either store `spec_filters` inside Medusa's `product.metadata->'spec_filters'` (JSONB) or in a dedicated indexed table `product_spec_filters` (recommended for clean SQL filtering and cross-group queries):
+
+```sql
+create table if not exists public.product_spec_filters (
+  product_id text primary key,              -- Medusa product ID or handle/rawSku mapping
+  raw_sku text not null unique,             -- Decathlon parent id (e.g. '8606098')
+  "group" text not null check ("group" in (
+    'backpack', 'footwear', 'clothing', 'wearable_accessory',
+    'tent', 'sleeping_bag', 'pole', 'lighting', 'hydration', 'accessory'
+  )),
+  activity_tags text[] not null default '{}',
+  weather_tags text[] not null default '{}',
+  rain_levels text[] not null default '{}',
+  water_protection text[] not null default '{}',
+  surface_tags text[] not null default '{}',
+  audience_tags text[] not null default '{}',
+  capacity_l numeric(6,2),
+  compatible_capacity_l_min numeric(6,2),
+  compatible_capacity_l_max numeric(6,2),
+  weight_min_g integer,
+  weight_max_g integer,
+  weight_basis text,
+  tent_capacity_people integer,
+  sleep_comfort_c numeric(5,2),
+  ip_rating text,
+  price_vnd integer not null,
+  currency text not null default 'VND',
+  specs_json jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+-- GIN indexes for array containment (@> / &&)
+create index idx_psf_activity_tags on public.product_spec_filters using gin (activity_tags);
+create index idx_psf_weather_tags on public.product_spec_filters using gin (weather_tags);
+create index idx_psf_rain_levels on public.product_spec_filters using gin (rain_levels);
+create index idx_psf_water_protection on public.product_spec_filters using gin (water_protection);
+create index idx_psf_surface_tags on public.product_spec_filters using gin (surface_tags);
+create index idx_psf_audience_tags on public.product_spec_filters using gin (audience_tags);
+
+-- B-tree indexes for scalar / range / group filters
+create index idx_psf_group on public.product_spec_filters ("group");
+create index idx_psf_capacity_l on public.product_spec_filters (capacity_l) where capacity_l is not null;
+create index idx_psf_weight_max_g on public.product_spec_filters (weight_max_g) where weight_max_g is not null;
+create index idx_psf_tent_capacity on public.product_spec_filters (tent_capacity_people) where tent_capacity_people is not null;
+create index idx_psf_sleep_comfort on public.product_spec_filters (sleep_comfort_c) where sleep_comfort_c is not null;
+create index idx_psf_price_vnd on public.product_spec_filters (price_vnd);
+```
+
+If storing in Medusa `product.metadata`:
+- Put `spec_filters` under `product.metadata.spec_filters` and create a GIN index `(metadata->'spec_filters')` using `jsonb_path_ops`.
+
+### 10.2 Endpoint Contracts
+
+#### A. `GET /store/gear-finder/config?activity=outdoor`
+
+Returns `FinderQuestion[]` (`Q01`–`Q10`). Key schema extensions in `src/types/storefront.ts`:
+- `FinderOption.exclusive?: boolean` — used on `Q01` option `any` (`Xem tất cả các nhóm`); selecting `any` clears individual groups, and selecting any group clears `any`.
+- `FinderQuestion.dependsOn.operator: 'includesAny'` — shows `Q06` (`backpack | hydration | any`), `Q07` (`tent | any`), `Q08` (`sleeping_bag | any`), `Q09` (`backpack | footwear | clothing | wearable_accessory | any`).
+- `FinderQuestion.groups?: FinderQuestionGroup[]` — used on `Q06` (`capacity`) to render `capacity_backpack` and/or `capacity_hydration` independently on the same step.
+- `FinderQuestion.technicalNote?: string` — optional technical clarification rendered below options.
+
+#### B. `POST /store/gear-finder/preview` (Live Match Telemetry)
+
+**Request Payload:** Same shape as `/recommendations` (partial answers allowed; missing fields default to `"any"` / `"b_any"` / `"h_any"`).
+
+**Response Payload (`200`):**
+```json
+{
+  "matchedCount": 0,
+  "totalSpecCatalogCount": 200,
+  "groupCounts": {},
+  "activeBranches": {
+    "capacity_backpack": false,
+    "capacity_hydration": false,
+    "tent_occupancy": true,
+    "night_temperature": false,
+    "audience": false
+  },
+  "narrowingCondition": {
+    "questionId": "tent_occupancy",
+    "label": "Q07 Sức chứa lều"
+  },
+  "relaxationSuggestions": [
+    {
+      "id": "relax_tent_3p",
+      "label": "Chuyển sang Lều từ 3 người",
+      "description": "Danh mục hiện có lều tối đa 3 chỗ — phù hợp chia nhóm hoặc ngủ 3 người.",
+      "patch": { "tent_occupancy": "people_3" },
+      "estimatedCount": 2
+    }
+  ]
+}
+```
+
+#### C. `POST /store/gear-finder/recommendations`
+
+**Request Payload:**
+```json
+{
+  "gear_groups": ["backpack", "tent"],
+  "activity": "any",
+  "weather": "any",
+  "water_need": "any",
+  "max_item_weight": "any",
+  "capacity_backpack": "b_exact_20",
+  "capacity_hydration": "h_any",
+  "tent_occupancy": "people_2",
+  "night_temperature": "any",
+  "audience": "any",
+  "max_item_price": "price_500000"
+}
+```
+
+**Cross-Group AND Filtering Rules (Must match `mock-adapter.ts`):**
+1. Filter candidate set to products with non-null `spec_filters` (missing required attributes do NOT pass).
+2. **Q01 (`gear_groups`):** If non-empty and does not contain `"any"`, require `sf.group IN gear_groups`.
+3. **Q02 (`activity`):** If `!= "any"`, require `sf.activity_tags @> ARRAY[activity]`.
+4. **Q03 (`weather`):**
+   - `dry_fair`: `'dry' = ANY(sf.weather_tags) OR 'fair' = ANY(sf.weather_tags)`
+   - `cool_mild`: `'cool' = ANY(sf.weather_tags) OR 'mild' = ANY(sf.weather_tags)`
+   - `cold`: `'cold' = ANY(sf.weather_tags)`
+   - `rain`: `'rainy' = ANY(sf.weather_tags) OR coalesce(array_length(sf.rain_levels, 1), 0) >= 1`
+   - `windy`: `'windy' = ANY(sf.weather_tags)`
+5. **Q04 (`water_need`):**
+   - `waterproof`: `'waterproof' = ANY(sf.water_protection)`
+   - `resistant_only`: `'water_resistant' = ANY(sf.water_protection) AND NOT ('waterproof' = ANY(sf.water_protection))`
+   - `not_waterproof`: `'not_waterproof' = ANY(sf.water_protection) AND NOT ('waterproof' = ANY(sf.water_protection))`
+6. **Q05 (`max_item_weight`):** `sf.weight_max_g IS NOT NULL AND sf.weight_max_g <= threshold` (`250 | 500 | 1000 | 2000`).
+7. **Branched Group-Scoped Filters (do NOT exclude other groups):**
+   - **Q06 Backpack (`capacity_backpack`):** Apply ONLY when `sf.group = 'backpack'` (`b_up_to_10`: `<= 10`; `b_10_20`: `> 10 AND <= 20`; `b_21_30`: `21..30`; `b_31_40`: `31..40`; `b_exact_20`: `= 20`).
+   - **Q06 Hydration (`capacity_hydration`):** Apply ONLY when `sf.group = 'hydration'` (`h_under_05`: `< 0.5`; `h_05_1`: `>= 0.5 AND < 1`; `h_1_plus`: `>= 1`).
+   - **Q07 Tent (`tent_occupancy`):** Apply ONLY when `sf.group = 'tent'` (`sf.tent_capacity_people IS NOT NULL AND sf.tent_capacity_people >= N`).
+   - **Q08 Sleeping Bag (`night_temperature`):** Apply ONLY when `sf.group = 'sleeping_bag'` (`comfort_20`: `<= 20`; `comfort_10`: `<= 10`; `comfort_5`: `<= 5`; `below_5`: `< 5`).
+   - **Q09 Audience (`audience`):** Apply ONLY when `sf.group IN ('backpack','footwear','clothing','wearable_accessory')` (`male`, `female`, `adult` -> `'adult'|'male'|'female'`, `child`). Shared groups (`tent`, `sleeping_bag`, `pole`, `lighting`, `hydration`, `accessory`) bypass Q09.
+8. **Q10 (`max_item_price`):** `currency = 'VND' AND price <= threshold` (`250000 | 500000 | 1000000 | 1500000`).
+
+**Response Payload (`201`):**
+```json
+{
+  "id": "REC-ABC123",
+  "appliedAnswers": {
+    "gear_groups": ["backpack"],
+    "capacity_backpack": "b_exact_20",
+    "max_item_price": "price_500000"
+  },
+  "groupCounts": {
+    "backpack": 5
+  },
+  "relaxationSuggestions": [],
+  "summary": {
+    "packVolume": "Balo đúng 20 L",
+    "totalEstimatedWeightGrams": 470,
+    "totalEstimatedWeightFormatted": "440g – 470g",
+    "weatherFit": "Mọi điều kiện thời tiết",
+    "rationale": "Hệ thống đã đối chiếu...",
+    "matchedCount": 5,
+    "appliedGroups": ["Balo và ba lô nhỏ"],
+    "userChoices": [
+      {
+        "label": "Nhóm",
+        "valueText": "Balo và ba lô nhỏ",
+        "questionId": "gear_groups",
+        "removableKey": "gear_groups",
+        "removeValue": "backpack"
+      }
+    ]
+  },
+  "products": [
+    {
+      "slotId": "dec-8977165",
+      "slotName": "Balo và ba lô nhỏ",
+      "group": "backpack",
+      "product": { "...": "Full Product DTO" },
+      "reasons": ["Đúng dung tích 20L", "Trọng lượng 440g", "Phù hợp giá ≤ 500.000đ"],
+      "reasonTags": ["Đúng dung tích 20L", "Trọng lượng 440g", "Phù hợp giá ≤ 500.000đ"],
+      "reasonText": "Đạt tiêu chuẩn lọc nhóm Balo và ba lô nhỏ: ..."
+    }
+  ],
+  "bundles": []
+}
+```
+
+### 10.3 Seed & Golden Verification Reference
+
+- **Seed source file:** `docs/gear-finder/decathlon_leo_nui_specs_chuan_hoa.json` (cleaned: 0 `"NO_URL"`, cleaned `sizes[]`, 200 items).
+- **QA & Sync Log:** `docs/gear-finder/GEAR_FINDER_QA_AND_SYNC.md`
+- **8 Mandatory Verification Cases:** See `docs/gear-finder/GEAR_FINDER_QA_AND_SYNC.md` Section 3.

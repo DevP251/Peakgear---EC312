@@ -138,18 +138,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const addBundle = useCallback(
     (bundle: Bundle, quantity = 1) => {
-      bundle.components.forEach((comp) => {
-        setItems((prev) => {
+      const rate = bundle.tierDiscountRate ?? bundle.discountPercent ?? bundle.discountPercentage
+      setItems((prev) => {
+        const next = [...prev]
+        for (const comp of bundle.components) {
           const itemKey = `${comp.productId}_bundle_${bundle.id}`
-          const existing = prev.find((it) => it.id === itemKey)
-          if (existing) {
-            return prev.map((it) =>
-              it.id === itemKey ? { ...it, quantity: it.quantity + comp.quantity * quantity } : it
-            )
-          }
-          return [
-            ...prev,
-            {
+          const idx = next.findIndex((it) => it.id === itemKey)
+          if (idx !== -1) {
+            next[idx] = {
+              ...next[idx],
+              quantity: next[idx].quantity + comp.quantity * quantity,
+              bundleDiscountRate: rate,
+            }
+          } else {
+            next.push({
               id: itemKey,
               productId: comp.productId,
               sku: `BUNDLE-${bundle.id}-${comp.productId}`,
@@ -164,9 +166,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
               weightFormatted: comp.weightFormatted,
               bundleId: bundle.id,
               bundleTitle: bundle.title,
-            },
-          ]
-        })
+              bundleDiscountRate: rate,
+            })
+          }
+        }
+        return next
       })
       addToast(`Đã thêm gói "${bundle.title}" vào giỏ hàng`)
       openDrawer()

@@ -92,15 +92,18 @@ export function CartDrawer() {
         <div className="px-6 py-3 bg-[#F8FAFC] border-b border-[#CBD5E1]">
           <div className="flex items-center justify-between text-xs mb-1.5">
             {cart.isFreeShipping ? (
-              <span className="font-bold text-[#16A34A]">
-                🎉 Đơn hàng được Miễn phí vận chuyển toàn quốc!
+              <span className="font-bold text-[#16A34A] inline-flex items-center gap-1.5">
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+                Đơn hàng được Miễn phí vận chuyển toàn quốc!
               </span>
             ) : (
               <span className="text-[#64748B]">
                 Mua thêm <strong className="text-[#111827] price-num tabular-nums">{cart.amountForFreeShipping.toLocaleString('vi-VN')} đ</strong> để được <strong className="text-[#16A34A]">Freeship</strong>
               </span>
             )}
-            <span className="font-mono text-[11px] text-[#64748B]">{freeshipProgress}%</span>
+            <span className="font-mono text-[11px] text-[#64748B] tabular-nums">{freeshipProgress}%</span>
           </div>
           <div className="h-2 w-full bg-[#E2E8F0] rounded-full overflow-hidden">
             <div
@@ -116,7 +119,11 @@ export function CartDrawer() {
         <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
           {items.length === 0 ? (
             <div className="py-16 text-center text-sm text-[#64748B] space-y-3">
-              <span className="text-4xl block">🎒</span>
+              <div className="w-16 h-16 mx-auto rounded-2xl bg-[#F8FAFC] border border-[#CBD5E1] flex items-center justify-center text-[#64748B]">
+                <svg width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.6} aria-hidden>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+                </svg>
+              </div>
               <p className="font-semibold text-base text-[#111827]">Giỏ hàng của bạn đang trống</p>
               <p className="text-xs max-w-xs mx-auto">
                 Hãy khám phá các trang bị leo núi, dã ngoại hoặc bộ kit chọn sẵn từ PeakGear.
@@ -138,13 +145,24 @@ export function CartDrawer() {
               {bundleGroups.map(([bId, group]) => (
                 <div key={bId} className="rounded-lg border-2 border-[#111827]/15 bg-[#F8FAFC] p-3.5 space-y-3">
                   <div className="flex items-center justify-between pb-2 border-b border-[#CBD5E1]">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs">📦</span>
-                      <span className="text-xs font-extrabold text-[#111827]">{group.bundleTitle}</span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} className="text-[#F97316] shrink-0" aria-hidden>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                      </svg>
+                      <span className="text-xs font-extrabold text-[#111827] truncate">{group.bundleTitle}</span>
                     </div>
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#F97316]/10 text-[#F97316]">
-                      Gói Combo
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#F97316]/10 text-[#F97316]">
+                        Gói Combo
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => group.items.forEach((it) => removeItem(it.id))}
+                        className="text-[11px] font-semibold text-[#DC2626] hover:underline"
+                      >
+                        Xóa bộ
+                      </button>
+                    </div>
                   </div>
                   <ul className="space-y-2.5">
                     {group.items.map((it) => (
@@ -261,7 +279,8 @@ export function CartDrawer() {
                           stock: 50,
                           stockStatus: 'instock',
                           weightGrams: 45,
-                          images: ['/images/products/decathlon/placeholder.jpg'],
+                          images: ['/images/placeholder.svg'],
+                          thumbnail: '/images/placeholder.svg',
                           description: 'Chất liệu vi sợi thoáng khí chống phồng rộp bàn chân khi leo núi đường dài.',
                         })
                       }
@@ -284,6 +303,12 @@ export function CartDrawer() {
                 <dt>Tạm tính hàng hóa</dt>
                 <dd className="font-mono text-[#111827] tabular-nums price-num">{cart.subtotal.toLocaleString('vi-VN')} đ</dd>
               </div>
+              {(cart.bundleDiscount ?? 0) > 0 && (
+                <div className="flex justify-between text-[#16A34A] font-semibold">
+                  <dt>Ưu đãi gói Bundle</dt>
+                  <dd className="font-mono tabular-nums price-num">-{(cart.bundleDiscount ?? 0).toLocaleString('vi-VN')} đ</dd>
+                </div>
+              )}
               <div className="flex justify-between text-[#64748B]">
                 <dt>Phí vận chuyển</dt>
                 <dd className="font-mono tabular-nums">

@@ -1,19 +1,74 @@
-import React from "react";
+import React, { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { storeApi } from "@/lib/api";
 import { ProductCard } from "@/components/product/ProductCard";
 import { SortSelect } from "@/components/product/SortSelect";
 import { FilterDrawer } from "@/components/product/FilterDrawer";
 
+const ALL_COLLECTION_META = {
+  title: "Tất Cả Sản Phẩm",
+  desc: "Trang bị dã ngoại, leo núi, trekking và camping chính hãng từ Decathlon & FanFan.",
+};
+
+const COLLECTION_META: Record<string, { title: string; desc: string }> = {
+  all: ALL_COLLECTION_META,
+  "tat-ca-san-pham": ALL_COLLECTION_META,
+  trekking: {
+    title: "Trang Bị Trekking",
+    desc: "Dành cho hành trình dài ngày, địa hình dốc đá hiểm trở và điều kiện khắc nghiệt.",
+  },
+  hiking: {
+    title: "Trang Bị Hiking",
+    desc: "Gọn nhẹ, thoáng khí và cơ động cho những cung đường dốc ngắn và dạo bộ địa hình.",
+  },
+  camping: {
+    title: "Trang Bị Camping & Cắm Trại",
+    desc: "Lều trại chống thấm, túi ngủ ấm áp, bếp nấu dã ngoại và phụ kiện tiện nghi.",
+  },
+};
+
+const PRICE_LABELS: Record<string, string> = {
+  "under-500k": "Dưới 500.000 đ",
+  "500k-1m": "500.000 đ - 1.000.000 đ",
+  "1m-2m": "1.000.000 đ - 2.000.000 đ",
+  "above-2m": "Trên 2.000.000 đ",
+};
+
 interface CollectionPageProps {
   params: Promise<{ handle: string }>;
   searchParams: Promise<{
     brand?: string;
     price?: string;
-    sort?: "price_asc" | "price_desc" | "newest" | "rating";
+    priceRange?: string;
+    search?: string;
+    sort?: "price_asc" | "price_desc" | "newest" | "rating" | "default";
     stock?: string;
     page?: string;
   }>;
+}
+
+export async function generateMetadata({ params }: CollectionPageProps): Promise<Metadata> {
+  const { handle } = await params;
+  const info = COLLECTION_META[handle.toLowerCase()] || {
+    title: `Danh mục ${handle.toUpperCase()}`,
+    desc: "Khám phá danh sách trang bị dã ngoại chuẩn kỹ thuật của PeakGear.",
+  };
+
+  return {
+    title: `${info.title} | PeakGear`,
+    description: info.desc,
+    alternates: {
+      canonical: `/collections/${handle}`,
+    },
+    openGraph: {
+      title: `${info.title} | PeakGear`,
+      description: info.desc,
+      url: `/collections/${handle}`,
+      type: "website",
+      locale: "vi_VN",
+    },
+  };
 }
 
 export default async function CollectionPage({
@@ -22,91 +77,62 @@ export default async function CollectionPage({
 }: CollectionPageProps) {
   const { handle } = await params;
   const resolvedSearchParams = await searchParams;
+  const normalizedHandle = handle.toLowerCase();
 
-  // Resolve collection information
-  const collectionNames: Record<string, { title: string; desc: string }> = {
-    all: {
-      title: "Tất Cả Sản Phẩm",
-      desc: "Trang bị dã ngoại, leo núi, trekking và camping chính hãng từ Decathlon & FanFan.",
-    },
-    trekking: {
-      title: "Trang Bị Trekking",
-      desc: "Dành cho hành trình dài ngày, địa hình dốc đá hiểm trở và điều kiện khắc nghiệt.",
-    },
-    hiking: {
-      title: "Trang Bị Hiking",
-      desc: "Gọn nhẹ, thoáng khí và cơ động cho những cung đường dốc ngắn và dạo bộ địa hình.",
-    },
-    camping: {
-      title: "Trang Bị Camping & Cắm Trại",
-      desc: "Lều trại chống thấm, túi ngủ ấm áp, bếp nấu dã ngoại và phụ kiện tiện nghi.",
-    },
-  };
-
-  const currentCollection = collectionNames[handle] || {
+  const currentCollection = COLLECTION_META[normalizedHandle] || {
     title: `Danh mục: ${handle.toUpperCase()}`,
     desc: "Khám phá danh sách trang bị dã ngoại chuẩn kỹ thuật của PeakGear.",
   };
 
-  // Parse filters from searchParams
-  const selectedBrand = resolvedSearchParams.brand;
-  const selectedPrice = resolvedSearchParams.price;
+  // Parse & sanitize query params (default states never reject items)
+  const rawBrand = resolvedSearchParams.brand?.trim();
+  const selectedBrand =
+    rawBrand && !["all", "default"].includes(rawBrand.toLowerCase()) ? rawBrand : undefined;
+  const rawPrice = (resolvedSearchParams.price || resolvedSearchParams.priceRange)?.trim();
+  const selectedPrice =
+    rawPrice && !["all", "default"].includes(rawPrice.toLowerCase()) ? rawPrice : undefined;
+  const selectedSearch = resolvedSearchParams.search?.trim() || undefined;
   const selectedSort = resolvedSearchParams.sort || "newest";
   const inStockOnly = resolvedSearchParams.stock === "1";
-  const currentPage = Math.max(1, parseInt(resolvedSearchParams.page || "1", 10));
+  const rawPage = parseInt(resolvedSearchParams.page || "1", 10);
+  const requestedPage = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
   const limit = 24;
 
-  let minPrice: number | undefined;
-  let maxPrice: number | undefined;
-
-  if (selectedPrice === "under-500k") {
-    maxPrice = 500000;
-  } else if (selectedPrice === "500k-1m") {
-    minPrice = 500000;
-    maxPrice = 1000000;
-  } else if (selectedPrice === "1m-2m") {
-    minPrice = 1000000;
-    maxPrice = 2000000;
-  } else if (selectedPrice === "above-2m") {
-    minPrice = 2000000;
-  }
-
-  // Fetch filtered products
-  const productsRes = await storeApi.getProducts({
-    collection: handle,
-    brand: selectedBrand,
-    minPrice,
-    maxPrice,
-    stockOnly: inStockOnly,
-    sort: selectedSort,
-    page: currentPage,
-    limit,
-  });
+  // Fetch filtered products & real collection brand facets from adapter
+  const [productsRes, brands] = await Promise.all([
+    storeApi.getProducts({
+      collection: normalizedHandle,
+      search: selectedSearch,
+      brand: selectedBrand,
+      priceRange: selectedPrice,
+      stockOnly: inStockOnly,
+      sort: selectedSort,
+      page: requestedPage,
+      limit,
+    }),
+    storeApi.getCollectionBrands(normalizedHandle),
+  ]);
 
   const products = productsRes.products || [];
-  const total = productsRes.count ?? (productsRes as { total?: number }).total ?? products.length;
-  const totalPages = productsRes.totalPages || Math.ceil(total / limit) || 1;
+  const total = productsRes.count ?? 0;
+  const totalPages = productsRes.totalPages || 1;
+  const currentPage = Math.min(requestedPage, totalPages);
 
-  // Available brands for sidebar
-  const brands = [
-    { name: "Decathlon", value: "Decathlon" },
-    { name: "FanFan", value: "FanFan" },
-    { name: "Quechua", value: "Quechua" },
-    { name: "Forclaz", value: "Forclaz" },
-    { name: "Naturehike", value: "Naturehike" },
-    { name: "Black Diamond", value: "Black Diamond" },
-    { name: "Fire-Maple", value: "Fire-Maple" },
-  ];
+  // Sliding 5-page window centered around currentPage
+  const windowSize = Math.min(5, totalPages);
+  const startPage = Math.max(1, Math.min(currentPage - 2, totalPages - windowSize + 1));
+  const visiblePageNumbers = Array.from({ length: windowSize }, (_, i) => startPage + i);
 
   // Helper function to build URL queries while preserving other params
   const buildFilterUrl = (overrides: Record<string, string | undefined>) => {
     const nextParams = new URLSearchParams();
     const merged = {
+      search: selectedSearch,
       brand: selectedBrand,
       price: selectedPrice,
-      sort: selectedSort !== "newest" ? selectedSort : undefined,
+      sort: selectedSort && !["newest", "default"].includes(selectedSort) ? selectedSort : undefined,
       stock: inStockOnly ? "1" : undefined,
-      page: "1", // reset page on filter change
+      page: undefined as string | undefined, // always reset to page 1 on filter change
       ...overrides,
     };
 
@@ -124,13 +150,29 @@ export default async function CollectionPage({
     return buildFilterUrl({ page: pageNumber > 1 ? String(pageNumber) : undefined });
   };
 
-  const hasActiveFilters = Boolean(selectedBrand || selectedPrice || inStockOnly);
+  const hasActiveFilters = Boolean(selectedBrand || selectedPrice || inStockOnly || selectedSearch);
+  const isAllHandle = normalizedHandle === "all" || normalizedHandle === "tat-ca-san-pham";
+
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://peakgear.vn";
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Trang chủ", item: siteUrl },
+      { "@type": "ListItem", position: 2, name: "Danh mục", item: `${siteUrl}/collections/all` },
+      { "@type": "ListItem", position: 3, name: currentCollection.title, item: `${siteUrl}/collections/${handle}` },
+    ],
+  };
 
   return (
     <div className="bg-[#F8FAFC] min-h-screen py-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
+      <div className="pg-container">
         {/* Breadcrumb */}
-        <nav className="flex items-center gap-2 text-xs text-[#64748B] mb-6">
+        <nav aria-label="Đường dẫn" className="flex items-center gap-2 text-xs text-[#64748B] mb-6">
           <Link href="/" className="hover:text-[#111827] transition-colors">
             Trang chủ
           </Link>
@@ -160,9 +202,9 @@ export default async function CollectionPage({
         </div>
 
         {/* Main Grid Layout: Sidebar Filter + Product Area */}
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* LEFT SIDEBAR FILTERS */}
-          <aside className="lg:col-span-1 space-y-6">
+          <aside className="lg:col-span-3 space-y-6">
             <div className="bg-white border border-[#CBD5E1] rounded-2xl p-5 shadow-xs sticky top-24">
               <div className="flex items-center justify-between pb-4 border-b border-[#CBD5E1] mb-5">
                 <h2 className="text-sm font-bold uppercase tracking-wider text-[#111827] flex items-center gap-2">
@@ -188,16 +230,16 @@ export default async function CollectionPage({
                 </h3>
                 <div className="space-y-1 text-xs">
                   {[
-                    { label: "Tất cả sản phẩm", key: "all" },
-                    { label: "Trekking Khắc Nghiệt", key: "trekking" },
-                    { label: "Hiking Cơ Động", key: "hiking" },
-                    { label: "Camping & Dã Ngoại", key: "camping" },
+                    { label: "Tất cả sản phẩm", key: "all", active: isAllHandle },
+                    { label: "Trekking Khắc Nghiệt", key: "trekking", active: normalizedHandle === "trekking" },
+                    { label: "Hiking Cơ Động", key: "hiking", active: normalizedHandle === "hiking" },
+                    { label: "Camping & Dã Ngoại", key: "camping", active: normalizedHandle === "camping" },
                   ].map((cat) => (
                     <Link
                       key={cat.key}
                       href={`/collections/${cat.key}`}
                       className={`block py-1.5 px-2.5 rounded-lg transition-colors ${
-                        handle === cat.key
+                        cat.active
                           ? "bg-[#111827] text-white font-semibold"
                           : "text-[#64748B] hover:text-[#111827] hover:bg-slate-50"
                       }`}
@@ -255,7 +297,7 @@ export default async function CollectionPage({
                     <span>Tất cả thương hiệu</span>
                   </Link>
                   {brands.map((b) => {
-                    const isSelected = selectedBrand === b.value;
+                    const isSelected = selectedBrand?.toLowerCase() === b.value.toLowerCase();
                     return (
                       <Link
                         key={b.value}
@@ -266,8 +308,10 @@ export default async function CollectionPage({
                             : "text-[#64748B] hover:text-[#111827] hover:bg-slate-50"
                         }`}
                       >
-                        <span>{b.name}</span>
-                        {isSelected && <span>✓</span>}
+                        <span className="truncate">{b.name}</span>
+                        <span className={`text-[11px] tabular-nums shrink-0 ml-2 ${isSelected ? "text-[#FACC15]" : "text-slate-400"}`}>
+                          {isSelected ? "✓" : b.count}
+                        </span>
                       </Link>
                     );
                   })}
@@ -298,7 +342,7 @@ export default async function CollectionPage({
           </aside>
 
           {/* RIGHT PRODUCT GRID AREA */}
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-9">
             {/* Toolbar: Active chips & Sorting */}
             <div className="bg-white border border-[#CBD5E1] rounded-2xl p-4 mb-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
               {/* Mobile Filter Drawer Trigger */}
@@ -307,6 +351,8 @@ export default async function CollectionPage({
                   handle={handle}
                   selectedBrand={selectedBrand}
                   selectedPrice={selectedPrice}
+                  selectedSort={selectedSort}
+                  selectedSearch={selectedSearch}
                   inStockOnly={inStockOnly}
                   brands={brands}
                 />
@@ -316,6 +362,15 @@ export default async function CollectionPage({
                   <span className="hidden sm:inline text-xs text-[#64748B]">Bộ lọc:</span>
                   {!hasActiveFilters && (
                     <span className="text-xs text-slate-400 italic">Mặc định</span>
+                  )}
+                  {selectedSearch && (
+                    <Link
+                      href={buildFilterUrl({ search: undefined })}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-full bg-slate-100 text-[#111827] hover:bg-slate-200"
+                    >
+                      <span>Từ khóa: &ldquo;{selectedSearch}&rdquo;</span>
+                      <span className="font-bold text-slate-500">×</span>
+                    </Link>
                   )}
                   {selectedBrand && (
                     <Link
@@ -331,7 +386,7 @@ export default async function CollectionPage({
                       href={buildFilterUrl({ price: undefined })}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-full bg-slate-100 text-[#111827] hover:bg-slate-200"
                     >
-                      <span>Giá: {selectedPrice}</span>
+                      <span>Giá: {PRICE_LABELS[selectedPrice] || selectedPrice}</span>
                       <span className="font-bold text-slate-500">×</span>
                     </Link>
                   )}
@@ -356,7 +411,9 @@ export default async function CollectionPage({
               </div>
 
               {/* Reactive Sort Selector */}
-              <SortSelect currentSort={selectedSort} />
+              <Suspense fallback={null}>
+                <SortSelect currentSort={selectedSort} />
+              </Suspense>
             </div>
 
             {/* Product Grid */}
@@ -385,7 +442,8 @@ export default async function CollectionPage({
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6 mb-8">
+                <h2 className="sr-only">Danh sách sản phẩm</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 lg:gap-6 mb-8">
                   {products.map((product) => (
                     <ProductCard key={product.id} product={product} />
                   ))}
@@ -413,8 +471,7 @@ export default async function CollectionPage({
                       )}
 
                       <div className="flex items-center gap-1 text-xs">
-                        {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                          const p = i + 1;
+                        {visiblePageNumbers.map((p) => {
                           const isActive = p === currentPage;
                           return (
                             <Link

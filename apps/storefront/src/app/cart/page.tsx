@@ -27,9 +27,9 @@ export default function CartPage() {
     return new Intl.NumberFormat("vi-VN").format(amount) + " đ";
   };
 
-  const freeshipThreshold = 500000;
-  const progressPercent = Math.min(100, (cart.subtotal / freeshipThreshold) * 100);
-  const remainingForFreeship = Math.max(0, freeshipThreshold - cart.subtotal);
+  const freeshipThreshold = cart.freeShippingThreshold || 500000;
+  const remainingForFreeship = cart.amountForFreeShipping;
+  const progressPercent = Math.min(100, ((freeshipThreshold - remainingForFreeship) / freeshipThreshold) * 100);
   const itemCount = cart.itemCount ?? cart.items.reduce((acc, it) => acc + it.quantity, 0);
 
   // Group items by bundleId for BundleCartGroup rendering
@@ -92,7 +92,7 @@ export default function CartPage() {
 
   return (
     <div className="bg-[#F8FAFC] py-8 lg:py-12 min-h-screen">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="pg-container">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-xs text-[#64748B] mb-8">
           <Link href="/" className="hover:text-[#111827] transition-colors">
@@ -154,7 +154,10 @@ export default function CartPage() {
             {bundleGroups.length > 0 && (
               <div className="space-y-4">
                 <div className="text-xs font-bold uppercase tracking-wider text-[#111827] flex items-center gap-1.5">
-                  <span>📦</span> Các Gói Trang Bị Đồng Bộ ({bundleGroups.length} gói)
+                  <svg className="w-4 h-4 text-[#F97316]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                  </svg>
+                  <span>Các Gói Trang Bị Đồng Bộ ({bundleGroups.length} gói)</span>
                 </div>
 
                 {bundleGroups.map(([bId, group]) => (

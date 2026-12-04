@@ -37,6 +37,37 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Unified Storefront Container (1480px wide desktop grid) */
+.pg-container {
+  width: 100%;
+  max-width: 1480px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+@media (min-width: 640px) {
+  .pg-container {
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .pg-container {
+    padding-left: 2.5rem;
+    padding-right: 2.5rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  .pg-container {
+    padding-left: 3rem;
+    padding-right: 3rem;
+  }
+}
+
 /* Skeleton Loading Shimmer (Zero AI-Glow, Zero Spinners) */
 @keyframes shimmer {
   0% {

@@ -39,11 +39,11 @@ export function ProductCard({ product }: ProductCardProps) {
     : 0;
 
   return (
-    <div className="group relative flex flex-col bg-white border border-[#CBD5E1] rounded-xl overflow-hidden hover:border-[#111827] hover:shadow-md transition-all duration-200">
+    <article className="h-full group relative flex flex-col bg-white border border-[#CBD5E1] rounded-2xl overflow-hidden hover:border-[#111827] hover:shadow-md transition-all duration-200">
       {/* Top Badges */}
-      <div className="absolute top-2.5 left-2.5 right-2.5 z-10 flex items-center justify-between pointer-events-none">
+      <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between pointer-events-none">
         {discountPercent > 0 ? (
-          <span className="px-2 py-0.5 text-xs font-semibold bg-[#F97316] text-white rounded-md tracking-tight">
+          <span className="px-2 py-0.5 text-xs font-semibold bg-[#F97316] text-white rounded-md tracking-tight tabular-nums">
             -{discountPercent}%
           </span>
         ) : (
@@ -51,35 +51,35 @@ export function ProductCard({ product }: ProductCardProps) {
         )}
 
         {isOutOfStock ? (
-          <span className="px-2 py-0.5 text-xs font-medium bg-[#111827]/80 text-white rounded-md backdrop-blur-xs">
+          <span className="px-2 py-0.5 text-xs font-medium bg-[#111827]/85 text-white rounded-md backdrop-blur-xs">
             Hết hàng
           </span>
         ) : product.stock < 10 ? (
-          <span className="px-2 py-0.5 text-xs font-medium bg-[#FACC15] text-[#111827] rounded-md">
+          <span className="px-2 py-0.5 text-xs font-medium bg-[#FACC15] text-[#111827] rounded-md tabular-nums">
             Còn {product.stock} món
           </span>
         ) : null}
       </div>
 
       {/* Image Container with 1:1 Ratio */}
-      <Link href={`/products/${product.handle}`} className="relative block aspect-square bg-[#F8FAFC] overflow-hidden">
+      <Link href={`/products/${product.handle}`} className="relative block aspect-square bg-[#F8FAFC] overflow-hidden shrink-0">
         <Image
           src={imgSrc}
-          alt={productTitle}
+          alt={`${productTitle} - ${product.brand}`}
           fill
           quality={95}
-          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-          className="object-contain p-4 group-hover:scale-105 transition-transform duration-300"
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+          className="object-contain p-5 group-hover:scale-105 transition-transform duration-300"
           onError={() => setImgSrc("/images/placeholder.svg")}
           loading="lazy"
         />
       </Link>
 
       {/* Product Information */}
-      <div className="p-4 flex-1 flex flex-col justify-between">
+      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
         <div>
-          {/* Brand & Activity Tags */}
-          <div className="flex items-center gap-2 mb-1.5 text-xs text-[#64748B]">
+          {/* Brand & Weight Tags */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1.5 text-xs text-[#64748B]">
             <span className="font-semibold text-[#111827] uppercase tracking-wider">
               {product.brand}
             </span>
@@ -99,9 +99,9 @@ export function ProductCard({ product }: ProductCardProps) {
             )}
           </div>
 
-          {/* Product Title (Max 2 lines) */}
+          {/* Product Title (Max 2 lines, consistent height) */}
           <Link href={`/products/${product.handle}`}>
-            <h3 className="text-sm font-semibold text-[#111827] leading-snug line-clamp-2 hover:text-[#F97316] transition-colors mb-2">
+            <h3 className="text-sm font-semibold text-[#111827] leading-snug line-clamp-2 min-h-[2.5rem] hover:text-[#F97316] transition-colors mb-2">
               {productTitle}
             </h3>
           </Link>
@@ -125,26 +125,27 @@ export function ProductCard({ product }: ProductCardProps) {
           <div className="grid grid-cols-2 gap-2">
             <Link
               href={`/products/${product.handle}`}
-              className="w-full text-center py-2 px-3 text-xs font-semibold text-[#111827] bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg hover:bg-slate-100 hover:border-slate-400 transition-colors"
+              className="w-full h-11 px-3 text-xs font-semibold text-[#111827] bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl hover:bg-slate-100 hover:border-slate-400 transition-colors flex items-center justify-center"
             >
               Chi tiết
             </Link>
             {hasMultipleVariants && !isOutOfStock ? (
               <Link
                 href={`/products/${product.handle}`}
-                className="w-full py-2 px-3 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1 bg-[#111827] text-white hover:bg-[#F97316] text-center"
+                className="w-full h-11 px-3 text-xs font-semibold rounded-xl transition-colors flex items-center justify-center bg-[#111827] text-white hover:bg-[#F97316] text-center"
               >
                 Chọn loại
               </Link>
             ) : (
               <button
+                type="button"
                 onClick={handleQuickAdd}
                 disabled={isOutOfStock || isAdding}
-                className={`w-full py-2 px-3 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1 ${
+                className={`w-full h-11 px-3 text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-1 ${
                   isOutOfStock
                     ? "bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200"
                     : "bg-[#F97316] text-white hover:bg-[#ea580c] active:bg-[#c2410c]"
-                }`}
+                  }`}
               >
                 {isOutOfStock ? "Hết" : isAdding ? "Đã thêm" : "+ Giỏ hàng"}
               </button>
@@ -152,6 +153,6 @@ export function ProductCard({ product }: ProductCardProps) {
           </div>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

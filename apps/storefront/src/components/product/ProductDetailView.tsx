@@ -17,9 +17,15 @@ export function ProductDetailView({ product, relatedBundles }: ProductDetailView
   const router = useRouter();
   const { addItem, openDrawer } = useCart();
 
-  const [activeImage, setActiveImage] = useState(
-    product.images?.[0] || product.thumbnail || "/images/placeholder.svg"
+  const validImages = (product.images || []).filter(
+    (img) => typeof img === "string" && img.length > 0 && !img.includes("NO_URL")
   );
+  const initialImage =
+    (product.thumbnail && !product.thumbnail.includes("NO_URL") ? product.thumbnail : null) ||
+    validImages[0] ||
+    "/images/placeholder.svg";
+
+  const [activeImage, setActiveImage] = useState(initialImage);
   const [selectedVariant, setSelectedVariant] = useState(product.variants?.[0] || null);
   const [quantity, setQuantity] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
@@ -83,7 +89,7 @@ export function ProductDetailView({ product, relatedBundles }: ProductDetailView
 
   return (
     <div className="bg-[#F8FAFC] py-8 lg:py-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="pg-container">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-xs text-[#64748B] mb-8 overflow-x-auto whitespace-nowrap">
           <Link href="/" className="hover:text-[#111827] transition-colors">
@@ -122,11 +128,12 @@ export function ProductDetailView({ product, relatedBundles }: ProductDetailView
               </div>
 
               {/* Thumbnails Row */}
-              {product.images && product.images.length > 1 && (
+              {validImages.length > 1 && (
                 <div className="flex items-center gap-3 overflow-x-auto pb-2">
-                  {product.images.map((img, idx) => (
+                  {validImages.map((img, idx) => (
                     <button
                       key={idx}
+                      type="button"
                       onClick={() => setActiveImage(img)}
                       className={`relative w-20 h-20 rounded-xl overflow-hidden bg-[#F8FAFC] border-2 transition-all shrink-0 ${
                         activeImage === img ? "border-[#F97316] ring-2 ring-[#F97316]/20" : "border-[#CBD5E1] hover:border-slate-400"
@@ -340,34 +347,59 @@ export function ProductDetailView({ product, relatedBundles }: ProductDetailView
               Thông Số Kỹ Thuật (Specs)
             </h2>
             <div className="divide-y divide-[#CBD5E1]/60 text-xs">
-              <div className="py-2.5 flex justify-between">
+              <div className="py-2.5 flex justify-between gap-4">
                 <span className="text-[#64748B]">Thương hiệu</span>
-                <span className="font-semibold text-[#111827]">{product.brand}</span>
+                <span className="font-semibold text-[#111827] text-right">{product.brand}</span>
               </div>
-              <div className="py-2.5 flex justify-between">
+              <div className="py-2.5 flex justify-between gap-4">
                 <span className="text-[#64748B]">Trọng lượng</span>
-                <span className="font-mono font-semibold text-[#111827] tabular-nums">
+                <span className="font-mono font-semibold text-[#111827] tabular-nums text-right">
                   {product.weightFormatted || `${product.weightGrams}g`}
                 </span>
               </div>
-              <div className="py-2.5 flex justify-between">
-                <span className="text-[#64748B]">Hoạt động phù hợp</span>
-                <span className="font-semibold text-[#111827] capitalize">{product.activity}</span>
-              </div>
-              <div className="py-2.5 flex justify-between">
+              {product.color && (
+                <div className="py-2.5 flex justify-between gap-4">
+                  <span className="text-[#64748B]">Màu sắc</span>
+                  <span className="font-semibold text-[#111827] inline-flex items-center gap-1.5 text-right">
+                    {product.color_hex && (
+                      <span
+                        className="w-3 h-3 rounded-full border border-[#CBD5E1] inline-block"
+                        style={{ backgroundColor: product.color_hex }}
+                      />
+                    )}
+                    {product.color}
+                  </span>
+                </div>
+              )}
+              <div className="py-2.5 flex justify-between gap-4">
                 <span className="text-[#64748B]">Mã quản lý (SKU)</span>
-                <span className="font-mono font-semibold text-[#111827]">{product.sku}</span>
+                <span className="font-mono font-semibold text-[#111827] tabular-nums text-right">{product.sku}</span>
               </div>
-              {product.specs &&
-                Object.entries(product.specs).map(([k, v]) => (
-                  <div key={k} className="py-2.5 flex justify-between">
-                    <span className="text-[#64748B] capitalize">{k}</span>
-                    <span className="font-semibold text-[#111827]">{String(v)}</span>
-                  </div>
-                ))}
-              <div className="py-2.5 flex justify-between">
+              {product.specsList && product.specsList.length > 0
+                ? product.specsList.map((spec) => (
+                    <div key={spec.label} className="py-2.5 flex justify-between gap-4">
+                      <span className="text-[#64748B]">{spec.label}</span>
+                      <span className="font-semibold text-[#111827] text-right tabular-nums">{spec.value}</span>
+                    </div>
+                  ))
+                : product.specs &&
+                  Object.entries(product.specs).map(([k, v]) => (
+                    <div key={k} className="py-2.5 flex justify-between gap-4">
+                      <span className="text-[#64748B] capitalize">{k}</span>
+                      <span className="font-semibold text-[#111827] text-right tabular-nums">{String(v)}</span>
+                    </div>
+                  ))}
+              {product.materials && product.materials.length > 0 && (
+                <div className="py-2.5 flex justify-between gap-4">
+                  <span className="text-[#64748B] shrink-0">Chất liệu</span>
+                  <span className="font-semibold text-[#111827] text-right">
+                    {product.materials.join(" • ")}
+                  </span>
+                </div>
+              )}
+              <div className="py-2.5 flex justify-between gap-4">
                 <span className="text-[#64748B]">Bảo hành</span>
-                <span className="font-semibold text-[#111827]">12 - 24 tháng chính hãng</span>
+                <span className="font-semibold text-[#111827] text-right">12 - 24 tháng chính hãng</span>
               </div>
             </div>
           </div>

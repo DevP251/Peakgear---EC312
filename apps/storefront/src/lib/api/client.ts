@@ -9,6 +9,7 @@ import type {
   Collection,
   Bundle,
   FinderQuestion,
+  FinderPreviewResult,
   FinderRecommendations,
   Cart,
   ShippingOption,
@@ -57,9 +58,16 @@ export const medusaClient = {
     return medusaFetch<{ cart: Cart }>('/carts', { method: 'POST' })
   },
 
-  // 5 Proposed Custom Endpoints (Section 15.1 of Specification)
+  // 6 Custom Endpoints (Gear-Finder v2 + Bundles + Totals)
   async getFinderConfig(activity = 'outdoor'): Promise<FinderQuestion[]> {
     return medusaFetch<FinderQuestion[]>(`/gear-finder/config?activity=${encodeURIComponent(activity)}`)
+  },
+
+  async previewFinderMatch(answers: Record<string, unknown>): Promise<FinderPreviewResult> {
+    return medusaFetch<FinderPreviewResult>('/gear-finder/preview', {
+      method: 'POST',
+      body: JSON.stringify(answers),
+    })
   },
 
   async submitFinderAnswers(answers: Record<string, unknown>): Promise<FinderRecommendations> {
