@@ -4,11 +4,25 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Order } from "@/types/storefront";
 import { SITE_LEGAL } from "@/config/site-legal";
+import {
+  OrderStatusBadge,
+  OrderItemsBreakdown,
+  formatPaymentMethodLabel,
+  formatVnd,
+} from "@/components/account/OrderBreakdownView";
 
 interface OrderConfirmedViewProps {
   initialOrder: Order | null;
   orderIdParam?: string;
 }
+
+const CHECKOUT_STEPS = [
+  "1. Giao nhận",
+  "2. Vận chuyển",
+  "3. Thanh toán & VAT",
+  "4. Xác nhận & Pháp lý",
+  "5. Đặt hàng thành công",
+];
 
 export function OrderConfirmedView({ initialOrder, orderIdParam }: OrderConfirmedViewProps) {
   const [order, setOrder] = useState<Order | null>(initialOrder);
@@ -31,17 +45,39 @@ export function OrderConfirmedView({ initialOrder, orderIdParam }: OrderConfirme
     }
   }, [order, orderIdParam]);
 
-  const formatPrice = (amount: number) => {
-    return new Intl.NumberFormat("vi-VN").format(amount) + " đ";
-  };
-
-  const orderId = order?.id || orderIdParam || "PG-DON-HANG-MOI";
+  const orderId = order?.id || orderIdParam || "PG-2026-NEW";
 
   return (
-    <div className="bg-[#F8FAFC] py-12 lg:py-16 min-h-screen">
+    <div className="bg-[#F8FAFC] py-10 lg:py-14 min-h-screen">
       <div className="pg-container">
+        {/* 5-STEP STEPPER AT STEP 5 COMPLETE */}
+        <div className="max-w-4xl mx-auto mb-8">
+          <div className="bg-white border border-[#CBD5E1] rounded-2xl p-4 shadow-xs">
+            <ol className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+              {CHECKOUT_STEPS.map((label, idx) => {
+                const isFinal = idx === 4;
+                return (
+                  <li
+                    key={label}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-xl font-bold ${
+                      isFinal
+                        ? "bg-[#16A34A] text-white"
+                        : "bg-[#16A34A]/10 text-[#16A34A]"
+                    }`}
+                  >
+                    <span className="size-4 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
+                      ✓
+                    </span>
+                    <span className="truncate">{label}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </div>
+
         <div className="max-w-4xl mx-auto">
-          {/* Success Card */}
+          {/* Success Header Card */}
           <div className="bg-white border border-[#CBD5E1] rounded-3xl p-6 sm:p-10 shadow-xs text-center mb-8">
             <div className="w-16 h-16 bg-[#16A34A]/10 border border-[#16A34A]/20 rounded-full flex items-center justify-center mx-auto mb-4 text-[#16A34A]">
               <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -49,154 +85,122 @@ export function OrderConfirmedView({ initialOrder, orderIdParam }: OrderConfirme
               </svg>
             </div>
 
-            <span className="inline-block px-3 py-1 rounded-full bg-slate-100 text-[#111827] text-xs font-semibold mb-3">
-              Giao dịch thành công
+            <span className="inline-block px-3 py-1 rounded-full bg-[#16A34A]/10 text-[#16A34A] text-xs font-bold mb-3">
+              Bước 5/5 — Hoàn tất đặt hàng
             </span>
 
             <h1 className="text-2xl sm:text-3xl font-black text-[#111827] tracking-tight mb-2">
-              Cảm Ơn Quý Khách Đã Đặt Hàng!
+              Cảm Ơn Quý Khách Đã Đặt Hàng Tại PeakGear!
             </h1>
             <p className="text-sm text-[#64748B] max-w-lg mx-auto mb-6">
-              Đơn hàng của quý khách đã được tiếp nhận vào hệ thống kho vận PeakGear và đang được nhân viên chuẩn bị đóng gói.
+              Đơn hàng đã được ghi nhận vào hệ thống điều phối kho vận và sẵn sàng xác nhận giao hàng.
             </p>
 
-            <div className="inline-flex items-center gap-2 p-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-xs font-mono">
+            <div className="inline-flex flex-wrap items-center justify-center gap-3 p-3.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-2xl text-xs">
               <span className="text-[#64748B]">Mã đơn hàng:</span>
-              <span className="font-bold text-[#111827] text-sm">{orderId}</span>
+              <span className="font-mono font-black text-[#111827] text-sm">{orderId}</span>
+              {order && <OrderStatusBadge status={order.status} />}
+            </div>
+
+            {/* Primary Navigation CTAs */}
+            <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+              <Link
+                href="/account/orders"
+                className="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 rounded-xl text-xs font-bold bg-[#111827] text-white hover:bg-[#F97316] transition-colors"
+              >
+                Theo dõi đơn hàng trong Tài khoản
+              </Link>
+              <Link
+                href="/collections/all"
+                className="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 rounded-xl text-xs font-bold bg-[#F97316] text-white hover:bg-[#ea580c] transition-colors"
+              >
+                Tiếp tục mua sắm
+              </Link>
             </div>
           </div>
 
-          {/* Order Details Card */}
-          {order ? (
-            <div className="bg-white border border-[#CBD5E1] rounded-3xl p-6 sm:p-8 shadow-xs mb-8">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-[#111827] pb-3 border-b border-[#CBD5E1] mb-5">
-                Thông Tin Chi Tiết Đơn Hàng
+          {/* Detailed Invoice Summary */}
+          {order && (
+            <div className="bg-white border border-[#CBD5E1] rounded-3xl p-6 sm:p-8 shadow-xs mb-8 space-y-6">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-[#111827] pb-3 border-b border-[#CBD5E1]">
+                Hóa Đơn Tóm Tắt Đơn Hàng
               </h2>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs mb-6">
-                <div>
-                  <span className="text-[#64748B] block mb-1">Người nhận hàng:</span>
-                  <div className="font-bold text-[#111827]">{order.customer.first_name}</div>
-                  <div className="text-[#64748B]">{order.customer.phone}</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
+                <div className="space-y-1">
+                  <span className="text-[#64748B] block">Người nhận hàng:</span>
+                  <div className="font-bold text-sm text-[#111827]">{order.customer.first_name}</div>
+                  <div className="font-semibold text-[#111827] tabular-nums">{order.customer.phone}</div>
                   <div className="text-[#64748B]">{order.customer.email}</div>
                 </div>
 
-                <div>
-                  <span className="text-[#64748B] block mb-1">Địa chỉ nhận hàng:</span>
+                <div className="space-y-1">
+                  <span className="text-[#64748B] block">Địa chỉ giao nhận &amp; Vận chuyển:</span>
                   <div className="font-semibold text-[#111827]">{order.shipping_address.address_1}</div>
                   <div className="text-[#64748B]">
                     {order.shipping_address.province}, {order.shipping_address.city}
                   </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs pt-4 border-t border-[#CBD5E1]/60 mb-6">
-                <div>
-                  <span className="text-[#64748B] block mb-1">Phương thức vận chuyển:</span>
-                  <div className="font-semibold text-[#111827]">{order.shipping_method.name}</div>
-                  <div className="text-[#16A34A] font-medium mt-0.5">
-                    {order.shipping_total === 0 ? "Miễn phí vận chuyển" : `Phí vận chuyển: ${formatPrice(order.shipping_total)}`}
-                  </div>
-                </div>
-
-                <div>
-                  <span className="text-[#64748B] block mb-1">Phương thức thanh toán:</span>
-                  <div className="font-semibold text-[#111827] uppercase">
-                    {order.payment_method === "cod"
-                      ? "Thanh toán khi nhận hàng (COD)"
-                      : order.payment_method === "bank_transfer"
-                      ? "Chuyển khoản VietQR"
-                      : "Thẻ ngân hàng"}
-                  </div>
-                  <div className="text-[#64748B] mt-0.5">
-                    {order.payment_status === "captured" ? "Đã thanh toán" : "Chờ thanh toán khi nhận hàng"}
+                  <div className="text-[#16A34A] font-semibold">
+                    {order.shipping_method.name} • {formatPaymentMethodLabel(order.payment_method)}
                   </div>
                 </div>
               </div>
 
-              {order.items && order.items.length > 0 && (
-                <div className="pt-4 border-t border-[#CBD5E1]/60 mb-6">
-                  <span className="text-xs font-bold text-[#111827] block mb-3">Sản phẩm trong đơn:</span>
-                  <div className="space-y-2 text-xs">
-                    {order.items.map((item, idx) => (
-                      <div key={idx} className="flex justify-between items-center py-1">
-                        <span className="text-[#111827]">
-                          {item.title} <span className="text-[#64748B]">x{item.quantity}</span>
-                        </span>
-                        <span className="font-semibold text-[#111827] tabular-nums">
-                          {formatPrice(item.unit_price * item.quantity)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+              {order.vatInvoice && (
+                <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#CBD5E1] text-xs space-y-1">
+                  <p className="font-bold text-[#111827]">Thông tin xuất Hóa đơn điện tử (VAT):</p>
+                  <p>
+                    Đơn vị: <strong>{order.vatInvoice.companyName}</strong> • MST:{" "}
+                    <span className="font-mono font-bold">{order.vatInvoice.taxId}</span> • Email nhận:{" "}
+                    {order.vatInvoice.email}
+                  </p>
                 </div>
               )}
+
+              <div>
+                <span className="text-xs font-bold text-[#111827] block mb-3">
+                  Chi tiết sản phẩm &amp; Cụm Smart Bundle:
+                </span>
+                <OrderItemsBreakdown order={order} />
+              </div>
 
               <div className="pt-4 border-t border-[#CBD5E1] space-y-2 text-xs">
                 <div className="flex justify-between text-[#64748B]">
                   <span>Tạm tính hàng hóa</span>
-                  <span className="tabular-nums font-semibold text-[#111827]">{formatPrice(order.subtotal)}</span>
+                  <span className="tabular-nums font-semibold text-[#111827]">{formatVnd(order.subtotal)}</span>
                 </div>
                 {order.discount_total > 0 && (
                   <div className="flex justify-between text-[#16A34A] font-semibold">
-                    <span>Ưu đãi gói Bundle</span>
-                    <span className="tabular-nums">-{formatPrice(order.discount_total)}</span>
+                    <span>Chiết khấu gói Smart Bundle</span>
+                    <span className="tabular-nums">-{formatVnd(order.discount_total)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-[#64748B]">
                   <span>Phí vận chuyển</span>
                   <span className="tabular-nums font-semibold text-[#111827]">
-                    {order.shipping_total === 0 ? "Miễn phí" : formatPrice(order.shipping_total)}
+                    {order.shipping_total === 0 ? "Miễn phí (0 đ)" : formatVnd(order.shipping_total)}
                   </span>
                 </div>
                 <div className="pt-3 border-t border-[#CBD5E1] flex justify-between items-baseline">
                   <div>
-                    <span className="text-sm font-bold text-[#111827]">Tổng số tiền thanh toán:</span>
+                    <span className="text-sm font-bold text-[#111827]">Tổng thanh toán cuối cùng:</span>
                     <div className="text-[11px] text-[#16A34A]">Đã bao gồm thuế GTGT (VAT 8%)</div>
                   </div>
-                  <span className="text-2xl font-black text-[#111827] tabular-nums">
-                    {formatPrice(order.total)}
+                  <span className="text-2xl font-black text-[#F97316] tabular-nums">
+                    {formatVnd(order.total)}
                   </span>
                 </div>
               </div>
             </div>
-          ) : (
-            <div className="bg-white border border-[#CBD5E1] rounded-3xl p-6 sm:p-8 shadow-xs mb-8 text-center">
-              <p className="text-sm font-semibold text-[#111827] mb-1">
-                Đơn hàng đang được xử lý tại hệ thống kho vận PeakGear
-              </p>
-              <p className="text-xs text-[#64748B]">
-                Vui lòng kiểm tra email xác nhận đơn hàng hoặc liên hệ bộ phận hỗ trợ nếu bạn cần tra cứu thêm thông tin.
-              </p>
-            </div>
           )}
 
-          {/* Customer Support Notice & Navigation */}
-          <div className="bg-[#111827] text-white rounded-2xl p-6 text-center mb-8">
-            <h3 className="text-sm font-bold uppercase tracking-wider mb-2 text-[#FACC15]">
-              Hỗ Trợ Khách Hàng 24/7
+          <div className="bg-[#111827] text-white rounded-2xl p-6 text-center">
+            <h3 className="text-sm font-bold uppercase tracking-wider mb-1.5 text-[#FACC15]">
+              Hỗ Trợ Khách Hàng PeakGear
             </h3>
-            <p className="text-xs text-slate-300 mb-3">
-              Nếu cần thay đổi địa chỉ hoặc thời gian nhận hàng, quý khách vui lòng liên hệ tổng đài:
+            <p className="text-xs text-slate-300">
+              Hotline: <strong className="text-[#F97316] font-mono">{SITE_LEGAL.hotline}</strong> ({SITE_LEGAL.operatingHours})
             </p>
-            <div className="text-base font-bold tracking-wider text-[#F97316]">
-              HOTLINE: {SITE_LEGAL.hotline}
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link
-              href="/collections/all"
-              className="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 rounded-xl text-xs font-bold bg-[#F97316] text-white hover:bg-[#ea580c] transition-colors"
-            >
-              Tiếp tục mua sắm trang bị
-            </Link>
-            <Link
-              href="/policies/doi-tra-hoan-tien"
-              className="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 rounded-xl text-xs font-semibold bg-white border border-[#CBD5E1] text-[#111827] hover:bg-slate-50 transition-colors"
-            >
-              Chính sách đổi trả &amp; Bảo hành
-            </Link>
           </div>
         </div>
       </div>
