@@ -20,8 +20,18 @@ import type {
   Cart,
   CartItem,
   Order,
+  OrderStatus,
   ShippingOption,
   CheckoutTotals,
+  SafeUserSession,
+  RegisterCustomerPayload,
+  UpdateProfilePayload,
+  AdminCustomerRecord,
+  AdminDashboardMetrics,
+  AdminProductUpdatePayload,
+  AdminBundleUpdatePayload,
+  SiteOperationalSettings,
+  UserRole,
 } from '@/types/storefront'
 import { SITE_LEGAL } from '@/config/site-legal'
 
@@ -386,6 +396,516 @@ function buildPresetBundles(): Bundle[] {
 }
 
 const PRESET_BUNDLES = buildPresetBundles()
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Isolated Credential Vault (In-Memory ONLY — Never serialized to storage)
+// & Operational Store (Non-Sensitive Data Only: Orders, Profiles, Overrides)
+// ─────────────────────────────────────────────────────────────────────────────
+const AUTH_SESSION_STORAGE_KEY = 'peakgear-auth-session-v1'
+const OPS_STORE_STORAGE_KEY = 'peakgear-ops-store-v1'
+const VN_PHONE_REGEX = /^(0|\+84)(3|5|7|8|9)[0-9]{8}$/
+
+interface InternalAccountRecord {
+  id: string
+  email: string
+  fullName: string
+  phone?: string
+  role: UserRole
+  createdAt: string
+  defaultAddress?: SafeUserSession['defaultAddress']
+}
+
+interface OpsStoreState {
+  accounts: InternalAccountRecord[]
+  orders: Order[]
+  productOverrides: Record<string, AdminProductUpdatePayload>
+  bundleOverrides: Record<string, AdminBundleUpdatePayload>
+  settings: SiteOperationalSettings
+  finderStarts: number
+  finderCompletions: number
+}
+
+// Strict In-Memory Password Store: NEVER written to localStorage, sessionStorage, cookies, or logs
+const CREDENTIAL_VAULT = new Map<string, string>([
+  ['khachhang@peakgear.vn', 'PeakGear@2026'],
+  ['minhtuan.trek@gmail.com', 'MinhTuan@2026'],
+  ['admin@peakgear.vn', 'Admin@2026'],
+])
+
+const ACTIVE_SESSIONS = new Map<string, SafeUserSession>()
+
+function buildDefaultAccounts(): InternalAccountRecord[] {
+  return [
+    {
+      id: 'cust-demo-01',
+      email: 'khachhang@peakgear.vn',
+      fullName: 'Nguyễn Minh Khang',
+      phone: '0909123456',
+      role: 'customer',
+      createdAt: '2026-10-12T08:30:00.000Z',
+      defaultAddress: {
+        province: 'Thành phố Hồ Chí Minh',
+        district: 'Thành phố Thủ Đức',
+        ward: 'Phường Linh Trung',
+        address: 'Khu phố 6, Đường Hàn Thuyên',
+      },
+    },
+    {
+      id: 'cust-demo-02',
+      email: 'minhtuan.trek@gmail.com',
+      fullName: 'Trần Minh Tuấn',
+      phone: '0918456789',
+      role: 'customer',
+      createdAt: '2026-11-04T14:15:00.000Z',
+      defaultAddress: {
+        province: 'Thành phố Hà Nội',
+        district: 'Quận Cầu Giấy',
+        ward: 'Phường Dịch Vọng',
+        address: '128 Trần Thái Tông',
+      },
+    },
+    {
+      id: 'admin-01',
+      email: 'admin@peakgear.vn',
+      fullName: 'Lê Hoàng Quản Trị',
+      phone: '0988000111',
+      role: 'admin',
+      createdAt: '2026-09-01T00:00:00.000Z',
+    },
+  ]
+}
+
+function buildDefaultOrders(): Order[] {
+  const b2 = PRESET_BUNDLES.find((b) => b.id === 'bundle-weekend-trek') || PRESET_BUNDLES[0]
+  const packItem = allProducts.find((p) => p.id === 'dec-8529024') || allProducts[0]
+  const lampItem = allProducts.find((p) => p.id === 'dec-8505682') || allProducts[1]
+  const tentItem = allProducts.find((p) => p.id === 'dec-8553542') || allProducts[2]
+  const sleepItem = allProducts.find((p) => p.id === 'dec-8799899') || allProducts[3]
+
+  const b2Orig = b2.originalPrice
+  const b2Discount = b2.savings
+  const b2Total = b2.price
+
+  return [
+    {
+      id: 'PG-2026-8412',
+      createdAt: '2026-12-04T10:15:00.000Z',
+      status: 'pending',
+      customer: {
+        customerId: 'cust-demo-01',
+        email: 'khachhang@peakgear.vn',
+        first_name: 'Nguyễn Minh Khang',
+        phone: '0909123456',
+      },
+      shipping_address: {
+        first_name: 'Nguyễn Minh Khang',
+        address_1: 'Khu phố 6, Đường Hàn Thuyên, Phường Linh Trung',
+        city: 'Thành phố Hồ Chí Minh',
+        province: 'Thành phố Thủ Đức',
+        postal_code: '70000',
+        country_code: 'vn',
+        phone: '0909123456',
+      },
+      items: [
+        {
+          productId: packItem.id,
+          sku: packItem.sku,
+          title: packItem.name,
+          quantity: 1,
+          unit_price: packItem.price,
+          thumbnail: packItem.thumbnail || packItem.images[0],
+        },
+        {
+          productId: lampItem.id,
+          sku: lampItem.sku,
+          title: lampItem.name,
+          quantity: 1,
+          unit_price: lampItem.price,
+          thumbnail: lampItem.thumbnail || lampItem.images[0],
+        },
+      ],
+      shipping_method: { name: 'Giao tiêu chuẩn (2–4 ngày)', price: 35000 },
+      payment_method: 'cod',
+      payment_status: 'awaiting_payment',
+      subtotal: packItem.price + lampItem.price,
+      discount_total: 0,
+      shipping_total: packItem.price + lampItem.price >= 500000 ? 0 : 35000,
+      vat_total: Math.round(((packItem.price + lampItem.price) * 0.08) / 1.08),
+      total:
+        packItem.price +
+        lampItem.price +
+        (packItem.price + lampItem.price >= 500000 ? 0 : 35000),
+      note: 'Giao giờ hành chính, gọi trước 15 phút',
+    },
+    {
+      id: 'PG-2026-8390',
+      createdAt: '2026-12-02T14:40:00.000Z',
+      status: 'shipping',
+      customer: {
+        customerId: 'cust-demo-01',
+        email: 'khachhang@peakgear.vn',
+        first_name: 'Nguyễn Minh Khang',
+        phone: '0909123456',
+      },
+      shipping_address: {
+        first_name: 'Nguyễn Minh Khang',
+        address_1: 'Khu phố 6, Đường Hàn Thuyên, Phường Linh Trung',
+        city: 'Thành phố Hồ Chí Minh',
+        province: 'Thành phố Thủ Đức',
+        postal_code: '70000',
+        country_code: 'vn',
+        phone: '0909123456',
+      },
+      items: b2.components.map((c) => ({
+        productId: c.productId,
+        sku: `BUNDLE-${b2.id}-${c.productId}`,
+        title: c.title || c.name,
+        quantity: c.quantity,
+        unit_price: c.originalPrice || c.price,
+        thumbnail: c.thumbnail || c.image,
+        bundleId: b2.id,
+        bundleTitle: b2.title,
+        bundleDiscountRate: b2.discountPercent ?? 20,
+      })),
+      shipping_method: { name: 'Giao tiêu chuẩn (2–4 ngày)', price: 0 },
+      payment_method: 'bank_transfer',
+      payment_status: 'captured',
+      subtotal: b2Orig,
+      discount_total: b2Discount,
+      shipping_total: 0,
+      vat_total: Math.round((b2Total * 0.08) / 1.08),
+      total: b2Total,
+    },
+    {
+      id: 'PG-2026-8350',
+      createdAt: '2026-12-01T09:20:00.000Z',
+      status: 'confirmed',
+      customer: {
+        customerId: 'cust-demo-02',
+        email: 'minhtuan.trek@gmail.com',
+        first_name: 'Trần Minh Tuấn',
+        phone: '0918456789',
+      },
+      shipping_address: {
+        first_name: 'Trần Minh Tuấn',
+        address_1: '128 Trần Thái Tông, Phường Dịch Vọng',
+        city: 'Thành phố Hà Nội',
+        province: 'Quận Cầu Giấy',
+        postal_code: '10000',
+        country_code: 'vn',
+        phone: '0918456789',
+      },
+      items: [
+        {
+          productId: tentItem.id,
+          sku: tentItem.sku,
+          title: tentItem.name,
+          quantity: 1,
+          unit_price: tentItem.price,
+          thumbnail: tentItem.thumbnail || tentItem.images[0],
+        },
+      ],
+      shipping_method: { name: 'Giao nhanh 24h', price: 55000 },
+      payment_method: 'ewallet',
+      payment_status: 'captured',
+      subtotal: tentItem.price,
+      discount_total: 0,
+      shipping_total: 55000,
+      vat_total: Math.round((tentItem.price * 0.08) / 1.08),
+      total: tentItem.price + 55000,
+    },
+    {
+      id: 'PG-2026-8105',
+      createdAt: '2026-11-26T16:05:00.000Z',
+      status: 'completed',
+      customer: {
+        customerId: 'cust-demo-01',
+        email: 'khachhang@peakgear.vn',
+        first_name: 'Nguyễn Minh Khang',
+        phone: '0909123456',
+      },
+      shipping_address: {
+        first_name: 'Nguyễn Minh Khang',
+        address_1: 'Khu phố 6, Đường Hàn Thuyên, Phường Linh Trung',
+        city: 'Thành phố Hồ Chí Minh',
+        province: 'Thành phố Thủ Đức',
+        postal_code: '70000',
+        country_code: 'vn',
+        phone: '0909123456',
+      },
+      items: [
+        {
+          productId: sleepItem.id,
+          sku: sleepItem.sku,
+          title: sleepItem.name,
+          quantity: 1,
+          unit_price: sleepItem.price,
+          thumbnail: sleepItem.thumbnail || sleepItem.images[0],
+        },
+      ],
+      shipping_method: { name: 'Giao tiêu chuẩn (2–4 ngày)', price: 0 },
+      payment_method: 'bank_transfer',
+      payment_status: 'captured',
+      subtotal: sleepItem.price,
+      discount_total: 0,
+      shipping_total: 0,
+      vat_total: Math.round((sleepItem.price * 0.08) / 1.08),
+      total: sleepItem.price,
+      vatInvoice: {
+        companyName: 'Công ty Cổ phần Dịch vụ Du lịch Dã ngoại Việt',
+        taxId: '0316891234',
+        email: 'ketoan@dangoaiviet.vn',
+      },
+    },
+  ]
+}
+
+function buildDefaultSettings(): SiteOperationalSettings {
+  return {
+    companyName: SITE_LEGAL.companyName,
+    taxId: SITE_LEGAL.taxId,
+    headquartersAddress: SITE_LEGAL.headquartersAddress,
+    hotline: SITE_LEGAL.hotline,
+    email: SITE_LEGAL.email,
+    operatingHours: SITE_LEGAL.operatingHours,
+    freeShippingThreshold: SITE_LEGAL.freeShippingThreshold,
+    flatShippingFee: SITE_LEGAL.flatShippingFee,
+    expressShippingFee: 55000,
+    vatRate: SITE_LEGAL.vatRate,
+  }
+}
+
+let inMemoryOpsState: OpsStoreState | null = null
+
+function getOpsState(): OpsStoreState {
+  if (!inMemoryOpsState) {
+    inMemoryOpsState = {
+      accounts: buildDefaultAccounts(),
+      orders: buildDefaultOrders(),
+      productOverrides: {},
+      bundleOverrides: {},
+      settings: buildDefaultSettings(),
+      finderStarts: 128,
+      finderCompletions: 109,
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(OPS_STORE_STORAGE_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<OpsStoreState>
+        // Merge safely, stripping any stray password properties defensively
+        const safeAccounts = Array.isArray(parsed.accounts)
+          ? parsed.accounts.map((acc) => ({
+            id: acc.id,
+            email: acc.email,
+            fullName: acc.fullName,
+            phone: acc.phone,
+            role: acc.role,
+            createdAt: acc.createdAt,
+            defaultAddress: acc.defaultAddress,
+          }))
+          : inMemoryOpsState.accounts
+        inMemoryOpsState = {
+          accounts: safeAccounts.length > 0 ? safeAccounts : inMemoryOpsState.accounts,
+          orders: Array.isArray(parsed.orders) && parsed.orders.length > 0 ? parsed.orders : inMemoryOpsState.orders,
+          productOverrides: parsed.productOverrides || {},
+          bundleOverrides: parsed.bundleOverrides || {},
+          settings: { ...buildDefaultSettings(), ...(parsed.settings || {}) },
+          finderStarts: typeof parsed.finderStarts === 'number' ? parsed.finderStarts : inMemoryOpsState.finderStarts,
+          finderCompletions:
+            typeof parsed.finderCompletions === 'number'
+              ? parsed.finderCompletions
+              : inMemoryOpsState.finderCompletions,
+        }
+      }
+    } catch {
+      // Ignore storage access errors in restricted environments
+    }
+  }
+
+  return inMemoryOpsState
+}
+
+function saveOpsState(next: OpsStoreState): void {
+  // Never persist passwords — double-sanitize accounts before persisting
+  const sanitized: OpsStoreState = {
+    ...next,
+    accounts: next.accounts.map((a) => ({
+      id: a.id,
+      email: a.email,
+      fullName: a.fullName,
+      phone: a.phone,
+      role: a.role,
+      createdAt: a.createdAt,
+      defaultAddress: a.defaultAddress,
+    })),
+  }
+  inMemoryOpsState = sanitized
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(OPS_STORE_STORAGE_KEY, JSON.stringify(sanitized))
+    } catch {
+      // Ignore quota errors
+    }
+  }
+}
+
+function sanitizeUserToSession(account: InternalAccountRecord, sessionToken: string): SafeUserSession {
+  return {
+    id: account.id,
+    email: account.email,
+    fullName: account.fullName,
+    phone: account.phone,
+    role: account.role,
+    createdAt: account.createdAt,
+    sessionToken,
+    ...(account.defaultAddress ? { defaultAddress: { ...account.defaultAddress } } : {}),
+  }
+}
+
+function persistSafeSession(session: SafeUserSession | null): void {
+  if (typeof window === 'undefined') return
+  try {
+    if (!session) {
+      window.sessionStorage.removeItem(AUTH_SESSION_STORAGE_KEY)
+      window.localStorage.removeItem(AUTH_SESSION_STORAGE_KEY)
+      return
+    }
+    // Strictly persist ONLY safe fields (zero password fields)
+    const safePayload: SafeUserSession = {
+      id: session.id,
+      email: session.email,
+      fullName: session.fullName,
+      phone: session.phone,
+      role: session.role,
+      createdAt: session.createdAt,
+      sessionToken: session.sessionToken,
+      ...(session.defaultAddress ? { defaultAddress: session.defaultAddress } : {}),
+    }
+    const serialized = JSON.stringify(safePayload)
+    window.sessionStorage.setItem(AUTH_SESSION_STORAGE_KEY, serialized)
+    window.localStorage.setItem(AUTH_SESSION_STORAGE_KEY, serialized)
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function readPersistedSafeSession(): SafeUserSession | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw =
+      window.sessionStorage.getItem(AUTH_SESSION_STORAGE_KEY) ||
+      window.localStorage.getItem(AUTH_SESSION_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as SafeUserSession
+    if (!parsed?.id || !parsed?.email || !parsed?.role || !parsed?.sessionToken) return null
+    ACTIVE_SESSIONS.set(parsed.sessionToken, parsed)
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function requireAdminSession(actorSession?: SafeUserSession | null): SafeUserSession {
+  const resolved = actorSession !== undefined ? actorSession : readPersistedSafeSession()
+  if (!resolved || !resolved.sessionToken || resolved.role !== 'admin') {
+    throw new Error('FORBIDDEN: Chỉ quản trị viên mới có quyền thực hiện thao tác này.')
+  }
+  const state = getOpsState()
+  const account = state.accounts.find(
+    (a) => a.id === resolved.id && a.email.toLowerCase() === resolved.email.toLowerCase() && a.role === 'admin'
+  )
+  if (!account) {
+    throw new Error('FORBIDDEN: Phiên quản trị không hợp lệ hoặc không đủ quyền.')
+  }
+  return resolved
+}
+
+function validateStrongPassword(password: string): string | null {
+  if (typeof password !== 'string' || password.length < 8) {
+    return 'Mật khẩu phải có tối thiểu 8 ký tự.'
+  }
+  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+    return 'Mật khẩu cần bao gồm cả chữ cái và chữ số.'
+  }
+  return null
+}
+
+function getEffectiveProduct(base: Product): Product {
+  const state = getOpsState()
+  const ov = state.productOverrides[base.id]
+  if (!ov) return base
+  const price = ov.price !== undefined ? Math.max(0, Math.round(ov.price)) : base.price
+  const stock = ov.stock !== undefined ? Math.max(0, Math.floor(ov.stock)) : base.stock
+  const stockStatus: Product['stockStatus'] =
+    stock <= 0 ? 'outofstock' : stock < 10 ? 'lowstock' : 'instock'
+  const variants = base.variants?.map((v) => ({
+    ...v,
+    price: ov.price !== undefined ? price : v.price,
+    stock: ov.stock !== undefined ? (stock <= 0 ? 0 : stock) : v.stock,
+  }))
+  return {
+    ...base,
+    price,
+    stock,
+    stockStatus,
+    availability: stock <= 0 ? 'OutOfStock' : 'InStock',
+    variants,
+    isHidden: ov.isHidden !== undefined ? ov.isHidden : base.isHidden,
+  }
+}
+
+function getEffectiveCatalog(): Product[] {
+  return allProducts.map(getEffectiveProduct)
+}
+
+function getEffectiveBundle(base: Bundle): Bundle {
+  const state = getOpsState()
+  const ov = state.bundleOverrides[base.id]
+  const effectiveComponents = base.components.map((comp) => {
+    const prod = allProducts.find((p) => p.id === comp.productId)
+    if (!prod) return comp
+    const effProd = getEffectiveProduct(prod)
+    return {
+      ...comp,
+      price: effProd.price,
+      originalPrice: effProd.price,
+    }
+  })
+
+  const orig = effectiveComponents.reduce((acc, c) => acc + (c.originalPrice ?? c.price) * c.quantity, 0)
+  const rate =
+    ov?.discountPercent !== undefined
+      ? Math.max(0, Math.min(50, ov.discountPercent))
+      : base.discountPercent ?? base.discountPercentage
+  const finalPrice = Math.round(orig * (1 - rate / 100))
+  const savings = orig - finalPrice
+  const stockAvailable = effectiveComponents.every((c) => {
+    const prod = allProducts.find((p) => p.id === c.productId)
+    if (!prod) return true
+    const eff = getEffectiveProduct(prod)
+    return eff.stock > 0 && eff.stockStatus !== 'outofstock' && !eff.isHidden
+  })
+  const isAvailable = ov?.isAvailable !== undefined ? ov.isAvailable && stockAvailable : stockAvailable
+
+  return {
+    ...base,
+    price: finalPrice,
+    bundlePrice: finalPrice,
+    originalPrice: orig,
+    savings,
+    savingsAmount: savings,
+    discountPercentage: rate,
+    discountPercent: rate,
+    tierDiscountRate: rate,
+    isCustomizable: ov?.isCustomizable !== undefined ? ov.isCustomizable : base.isCustomizable,
+    isAvailable,
+    components: effectiveComponents,
+  }
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Smart Gear-Finder v2 Questions (Q01–Q10 Attribute-Based Spec Filter Schema)
@@ -1699,7 +2219,10 @@ export const mockAdapter = {
     page?: number
     limit?: number
   }): Promise<{ products: Product[]; count: number; totalPages: number }> {
-    let list = filterProductsByCollection([...allProducts], params?.collection)
+    let list = filterProductsByCollection(
+      getEffectiveCatalog().filter((p) => !p.isHidden),
+      params?.collection
+    )
 
     const category = (params?.category || '').trim().toLowerCase()
     if (category && category !== 'all' && category !== 'default') {
@@ -1763,7 +2286,10 @@ export const mockAdapter = {
   },
 
   async getCollectionBrands(collection?: string): Promise<Array<{ name: string; value: string; count: number }>> {
-    const scoped = filterProductsByCollection(allProducts, collection)
+    const scoped = filterProductsByCollection(
+      getEffectiveCatalog().filter((p) => !p.isHidden),
+      collection
+    )
     const counts = new Map<string, number>()
     for (const p of scoped) {
       const b = p.brand?.trim()
@@ -1778,7 +2304,9 @@ export const mockAdapter = {
 
   async getProductByHandle(handle: string): Promise<Product | null> {
     const p = allProducts.find((x) => x.handle === handle || x.id === handle || x.slug === handle || x.sku === handle)
-    return p || null
+    if (!p) return null
+    const eff = getEffectiveProduct(p)
+    return eff.isHidden ? null : eff
   },
 
   async getCollections(): Promise<Collection[]> {
@@ -1786,20 +2314,25 @@ export const mockAdapter = {
   },
 
   async getBundles(activity?: string): Promise<Bundle[]> {
-    if (!activity) return PRESET_BUNDLES
-    return PRESET_BUNDLES.filter((b) => b.activity.toLowerCase() === activity.toLowerCase())
+    const bundles = PRESET_BUNDLES.map(getEffectiveBundle)
+    if (!activity) return bundles
+    return bundles.filter((b) => b.activity.toLowerCase() === activity.toLowerCase())
   },
 
   async getBundleByHandle(handle: string): Promise<Bundle | null> {
-    return PRESET_BUNDLES.find((b) => b.handle === handle || b.id === handle) || null
+    const found = PRESET_BUNDLES.find((b) => b.handle === handle || b.id === handle)
+    return found ? getEffectiveBundle(found) : null
   },
 
   async getBundlesForProduct(productId: string): Promise<Bundle[]> {
-    return PRESET_BUNDLES.filter((b) => b.components.some((c) => c.productId === productId))
+    return PRESET_BUNDLES.map(getEffectiveBundle).filter((b) =>
+      b.components.some((c) => c.productId === productId)
+    )
   },
 
   async previewBundleCustomization(bundleId: string, selectedProductIds: string[]): Promise<Bundle> {
-    const baseBundle = PRESET_BUNDLES.find((b) => b.id === bundleId || b.handle === bundleId) || PRESET_BUNDLES[0]
+    const rawBase = PRESET_BUNDLES.find((b) => b.id === bundleId || b.handle === bundleId) || PRESET_BUNDLES[0]
+    const baseBundle = getEffectiveBundle(rawBase)
 
     // Ready-made bundles have locked components
     if (!baseBundle.isCustomizable) {
@@ -1813,11 +2346,16 @@ export const mockAdapter = {
     const selectedProducts: Product[] = effectiveSelectedIds
       .map((id) => allProducts.find((p) => p.id === id))
       .filter((p): p is Product => !!p)
+      .map(getEffectiveProduct)
 
     const orig = selectedProducts.reduce((acc, p) => acc + p.price, 0)
 
     // Tiered discount rule: 3 items: 10%, 4 items: 15%, 5+ items: 20%, < 3 items: 0%
-    const discountPercent = calculateBundleTierDiscount(selectedProducts.length)
+    const adminOverrideRate = getOpsState().bundleOverrides[baseBundle.id]?.discountPercent
+    const discountPercent =
+      adminOverrideRate !== undefined && selectedProducts.length === baseBundle.components.length
+        ? adminOverrideRate
+        : calculateBundleTierDiscount(selectedProducts.length)
     const finalPrice = Math.round(orig * (1 - discountPercent / 100))
     const savings = orig - finalPrice
     const weightGrams = selectedProducts.reduce((acc, p) => acc + (p.weightGrams || 500), 0)
@@ -1835,7 +2373,9 @@ export const mockAdapter = {
       )
     })
 
-    const isAvailable = selectedProducts.every((p) => p.stock > 0 && p.stockStatus !== 'outofstock')
+    const adminDisabled = getOpsState().bundleOverrides[baseBundle.id]?.isAvailable === false
+    const isAvailable =
+      !adminDisabled && selectedProducts.every((p) => p.stock > 0 && p.stockStatus !== 'outofstock' && !p.isHidden)
 
     return {
       ...baseBundle,
@@ -2056,17 +2596,18 @@ export const mockAdapter = {
         explicitRate !== undefined
           ? explicitRate
           : basePreset && !basePreset.isCustomizable
-          ? basePreset.discountPercent ?? basePreset.discountPercentage
-          : calculateBundleTierDiscount(groupItems.length)
+            ? basePreset.discountPercent ?? basePreset.discountPercentage
+            : calculateBundleTierDiscount(groupItems.length)
       bundleDiscount += Math.round((groupSubtotal * ratePercent) / 100)
     }
 
+    const settings = getOpsState().settings
     const netSubtotal = Math.max(0, subtotal - bundleDiscount)
-    const isFreeShipping = netSubtotal >= SITE_LEGAL.freeShippingThreshold
-    const shipping = netSubtotal === 0 ? 0 : isFreeShipping ? 0 : SITE_LEGAL.flatShippingFee
+    const isFreeShipping = netSubtotal >= settings.freeShippingThreshold
+    const shipping = netSubtotal === 0 ? 0 : isFreeShipping ? 0 : settings.flatShippingFee
     const total = netSubtotal + shipping
-    const vatAmount = Math.round((netSubtotal * SITE_LEGAL.vatRate) / (1 + SITE_LEGAL.vatRate))
-    const amountForFreeShipping = Math.max(0, SITE_LEGAL.freeShippingThreshold - netSubtotal)
+    const vatAmount = Math.round((netSubtotal * settings.vatRate) / (1 + settings.vatRate))
+    const amountForFreeShipping = Math.max(0, settings.freeShippingThreshold - netSubtotal)
 
     return {
       id: 'cart-session-active',
@@ -2077,7 +2618,7 @@ export const mockAdapter = {
       total,
       itemCount,
       bundleDiscount,
-      freeShippingThreshold: SITE_LEGAL.freeShippingThreshold,
+      freeShippingThreshold: settings.freeShippingThreshold,
       isFreeShipping,
       amountForFreeShipping,
       vatAmount,
@@ -2085,32 +2626,41 @@ export const mockAdapter = {
   },
 
   async getShippingOptions(subtotal: number): Promise<ShippingOption[]> {
-    const isFree = subtotal >= SITE_LEGAL.freeShippingThreshold
+    const settings = getOpsState().settings
+    const isFree = subtotal >= settings.freeShippingThreshold
     return [
       {
         id: 'standard',
-        name: 'Giao Tiêu Chuẩn Toàn Quốc',
-        description: 'Vận chuyển liên tỉnh 2 - 4 ngày làm việc',
-        price: isFree ? 0 : SITE_LEGAL.flatShippingFee,
+        name: 'Giao tiêu chuẩn (2–4 ngày)',
+        description: 'Vận chuyển liên tỉnh toàn quốc 2 - 4 ngày làm việc',
+        price: isFree ? 0 : settings.flatShippingFee,
         estimatedDelivery: '2 - 4 ngày làm việc',
       },
       {
         id: 'express',
-        name: 'Giao Hỏa Tốc 2H Nội Thành',
-        description: 'Áp dụng cho đơn hàng nội thành Hà Nội & TP.HCM',
-        price: 55000,
-        estimatedDelivery: 'Nhận hàng trong 2 giờ',
+        name: 'Giao nhanh 24h',
+        description: 'Ưu tiên xử lý đóng gói và giao nhanh nội thành / liên tỉnh trọng điểm trong 24h',
+        price: settings.expressShippingFee,
+        estimatedDelivery: 'Nhận hàng trong 24 giờ',
       },
     ]
   },
 
   calculateCheckoutTotals(cart: Cart, shippingMethodId: 'standard' | 'express' = 'standard'): CheckoutTotals {
+    const settings = getOpsState().settings
     const discountTotal = cart.bundleDiscount ?? 0
     const netSubtotal = Math.max(0, cart.subtotal - discountTotal)
-    const isFree = netSubtotal >= SITE_LEGAL.freeShippingThreshold
-    const shippingFee = netSubtotal === 0 ? 0 : shippingMethodId === 'express' ? 55000 : isFree ? 0 : SITE_LEGAL.flatShippingFee
+    const isFree = netSubtotal >= settings.freeShippingThreshold
+    const shippingFee =
+      netSubtotal === 0
+        ? 0
+        : shippingMethodId === 'express'
+          ? settings.expressShippingFee
+          : isFree
+            ? 0
+            : settings.flatShippingFee
     const total = netSubtotal + shippingFee
-    const vatAmount = Math.round((netSubtotal * SITE_LEGAL.vatRate) / (1 + SITE_LEGAL.vatRate))
+    const vatAmount = Math.round((netSubtotal * settings.vatRate) / (1 + settings.vatRate))
 
     return {
       subtotal: cart.subtotal,
@@ -2124,24 +2674,517 @@ export const mockAdapter = {
   recentOrders: [] as Order[],
 
   async getOrder(id: string): Promise<Order | null> {
-    const found = this.recentOrders.find((o) => o.id === id)
-    if (found) return found
-    return null
+    const state = getOpsState()
+    const found =
+      state.orders.find((o) => o.id === id) ||
+      this.recentOrders.find((o) => o.id === id)
+    return found || null
   },
 
   async createOrder(orderData: Omit<Order, 'id' | 'createdAt' | 'status'>): Promise<Order> {
     const d = new Date()
-    const ymd = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
-    const randomHex = Math.random().toString(36).slice(2, 6).toUpperCase()
-    const id = `PG-${ymd}-${randomHex}`
+    const randomCode = Math.random().toString(36).slice(2, 6).toUpperCase()
+    const id = `PG-${d.getFullYear()}-${randomCode}`
 
     const newOrder: Order = {
       ...orderData,
       id,
       createdAt: d.toISOString(),
-      status: 'confirmed',
+      status: 'pending',
+      payment_status: orderData.payment_method === 'cod' ? 'awaiting_payment' : 'captured',
     }
-    this.recentOrders.push(newOrder)
+    this.recentOrders.unshift(newOrder)
+    const state = getOpsState()
+    saveOpsState({
+      ...state,
+      orders: [newOrder, ...state.orders.filter((o) => o.id !== newOrder.id)],
+    })
     return newOrder
+  },
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Auth, Customer Profile & Orders (Zero Password Leakage)
+  // ───────────────────────────────────────────────────────────────────────────
+  async login(emailInput: string, passwordInput: string, requiredRole?: UserRole): Promise<SafeUserSession> {
+    const email = (emailInput || '').trim().toLowerCase()
+    if (!email || !/\S+@\S+\.\S+/.test(email)) {
+      throw new Error('Vui lòng nhập địa chỉ email hợp lệ.')
+    }
+    if (!passwordInput) {
+      throw new Error('Vui lòng nhập mật khẩu.')
+    }
+
+    const storedPassword = CREDENTIAL_VAULT.get(email)
+    const state = getOpsState()
+    const account = state.accounts.find((a) => a.email.toLowerCase() === email)
+
+    if (!account || storedPassword !== passwordInput) {
+      throw new Error('Email hoặc mật khẩu không chính xác.')
+    }
+
+    if (requiredRole === 'admin' && account.role !== 'admin') {
+      throw new Error('Tài khoản khách hàng không có quyền truy cập hệ thống quản trị.')
+    }
+    if (requiredRole === 'customer' && account.role === 'admin') {
+      throw new Error('Tài khoản quản trị vui lòng đăng nhập tại Cổng vận hành (/admin/login).')
+    }
+
+    const token = `pg_sess_${account.role}_${Math.random().toString(36).slice(2, 12)}`
+    const safeSession = sanitizeUserToSession(account, token)
+    ACTIVE_SESSIONS.set(token, safeSession)
+    persistSafeSession(safeSession)
+    return safeSession
+  },
+
+  async loginCustomer(email: string, password: string): Promise<SafeUserSession> {
+    return this.login(email, password, 'customer')
+  },
+
+  async loginAdmin(email: string, password: string): Promise<SafeUserSession> {
+    return this.login(email, password, 'admin')
+  },
+
+  async register(payload: RegisterCustomerPayload): Promise<SafeUserSession> {
+    const fullName = (payload.fullName || '').trim()
+    const email = (payload.email || '').trim().toLowerCase()
+    const normalizedPhone = (payload.phone || '').replace(/[\s.-]/g, '')
+
+    if (fullName.length < 2) {
+      throw new Error('Vui lòng nhập họ và tên tối thiểu 2 ký tự.')
+    }
+    if (!email || !/\S+@\S+\.\S+/.test(email)) {
+      throw new Error('Địa chỉ email không hợp lệ.')
+    }
+    if (!VN_PHONE_REGEX.test(normalizedPhone)) {
+      throw new Error('Số điện thoại Việt Nam phải gồm 10 số bắt đầu bằng 03, 05, 07, 08, 09 hoặc +84.')
+    }
+    const pwErr = validateStrongPassword(payload.password)
+    if (pwErr) {
+      throw new Error(pwErr)
+    }
+    if (!payload.agreeTerms) {
+      throw new Error('Quý khách cần đồng ý Điều khoản dịch vụ & Chính sách bảo vệ dữ liệu cá nhân theo NĐ 13/2023.')
+    }
+
+    const state = getOpsState()
+    if (state.accounts.some((a) => a.email.toLowerCase() === email)) {
+      throw new Error('Email này đã được đăng ký. Vui lòng đăng nhập hoặc sử dụng email khác.')
+    }
+
+    const newAccount: InternalAccountRecord = {
+      id: `cust-${Math.random().toString(36).slice(2, 8)}`,
+      email,
+      fullName,
+      phone: normalizedPhone,
+      role: 'customer',
+      createdAt: new Date().toISOString(),
+    }
+
+    // Store password ONLY in ephemeral in-memory CREDENTIAL_VAULT, NEVER in account/session/storage
+    CREDENTIAL_VAULT.set(email, payload.password)
+    saveOpsState({
+      ...state,
+      accounts: [...state.accounts, newAccount],
+    })
+
+    const token = `pg_sess_customer_${Math.random().toString(36).slice(2, 12)}`
+    const safeSession = sanitizeUserToSession(newAccount, token)
+    ACTIVE_SESSIONS.set(token, safeSession)
+    persistSafeSession(safeSession)
+    return safeSession
+  },
+
+  async registerCustomer(payload: RegisterCustomerPayload): Promise<SafeUserSession> {
+    return this.register(payload)
+  },
+
+  async getSession(): Promise<SafeUserSession | null> {
+    return readPersistedSafeSession()
+  },
+
+  async logout(sessionToken?: string): Promise<void> {
+    if (sessionToken) {
+      ACTIVE_SESSIONS.delete(sessionToken)
+    }
+    persistSafeSession(null)
+  },
+
+  async updateProfile(session: SafeUserSession, patch: UpdateProfilePayload): Promise<SafeUserSession> {
+    const fullName = (patch.fullName || '').trim()
+    const normalizedPhone = (patch.phone || '').replace(/[\s.-]/g, '')
+    if (fullName.length < 2) {
+      throw new Error('Họ và tên phải có tối thiểu 2 ký tự.')
+    }
+    if (!VN_PHONE_REGEX.test(normalizedPhone)) {
+      throw new Error('Số điện thoại Việt Nam không hợp lệ.')
+    }
+
+    const state = getOpsState()
+    const idx = state.accounts.findIndex(
+      (a) => a.id === session.id || a.email.toLowerCase() === session.email.toLowerCase()
+    )
+    if (idx === -1) {
+      throw new Error('Không tìm thấy hồ sơ tài khoản.')
+    }
+
+    const updatedAccount: InternalAccountRecord = {
+      ...state.accounts[idx],
+      fullName,
+      phone: normalizedPhone,
+      ...(patch.defaultAddress ? { defaultAddress: { ...patch.defaultAddress } } : {}),
+    }
+
+    const nextAccounts = [...state.accounts]
+    nextAccounts[idx] = updatedAccount
+    saveOpsState({ ...state, accounts: nextAccounts })
+
+    const updatedSession = sanitizeUserToSession(updatedAccount, session.sessionToken)
+    ACTIVE_SESSIONS.set(session.sessionToken, updatedSession)
+    persistSafeSession(updatedSession)
+    return updatedSession
+  },
+
+  async changePassword(session: SafeUserSession, currentPassword: string, newPassword: string): Promise<void> {
+    const email = session.email.toLowerCase()
+    const existing = CREDENTIAL_VAULT.get(email)
+    if (!existing || existing !== currentPassword) {
+      throw new Error('Mật khẩu hiện tại không chính xác.')
+    }
+    const pwErr = validateStrongPassword(newPassword)
+    if (pwErr) {
+      throw new Error(pwErr)
+    }
+    if (newPassword === currentPassword) {
+      throw new Error('Mật khẩu mới phải khác mật khẩu hiện tại.')
+    }
+    CREDENTIAL_VAULT.set(email, newPassword)
+  },
+
+  async getCustomerOrders(customer: SafeUserSession | { id?: string; email: string }): Promise<Order[]> {
+    const state = getOpsState()
+    const emailLower = (customer.email || '').trim().toLowerCase()
+    return state.orders
+      .filter(
+        (o) =>
+          (customer.id && o.customer.customerId === customer.id) ||
+          o.customer.email.toLowerCase() === emailLower
+      )
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+  },
+
+  async cancelCustomerOrder(orderId: string, customer: SafeUserSession): Promise<Order> {
+    const state = getOpsState()
+    const idx = state.orders.findIndex((o) => o.id === orderId)
+    if (idx === -1) {
+      throw new Error('Không tìm thấy đơn hàng.')
+    }
+    const target = state.orders[idx]
+    const ownsOrder =
+      target.customer.customerId === customer.id ||
+      target.customer.email.toLowerCase() === customer.email.toLowerCase()
+    if (!ownsOrder) {
+      throw new Error('FORBIDDEN: Bạn không có quyền thao tác trên đơn hàng này.')
+    }
+    if (target.status !== 'pending') {
+      throw new Error('Chỉ có thể hủy đơn hàng khi đang ở trạng thái Chờ xác nhận.')
+    }
+
+    const updated: Order = { ...target, status: 'cancelled' }
+    const nextOrders = [...state.orders]
+    nextOrders[idx] = updated
+    saveOpsState({ ...state, orders: nextOrders })
+    return updated
+  },
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Admin Operational APIs (Strict RBAC Enforced)
+  // ───────────────────────────────────────────────────────────────────────────
+  async getAdminDashboardMetrics(actorSession?: SafeUserSession | null): Promise<AdminDashboardMetrics> {
+    requireAdminSession(actorSession)
+    const state = getOpsState()
+    const activeOrders = state.orders.filter((o) => o.status !== 'cancelled')
+    const netRevenue = activeOrders.reduce((acc, o) => acc + o.total, 0)
+    const totalOrders = state.orders.length
+    const pendingOrdersCount = state.orders.filter((o) => o.status === 'pending').length
+    const confirmedOrdersCount = state.orders.filter((o) => o.status === 'confirmed').length
+    const shippingOrdersCount = state.orders.filter((o) => o.status === 'shipping').length
+    const completedOrdersCount = state.orders.filter((o) => o.status === 'completed').length
+    const aov = activeOrders.length > 0 ? Math.round(netRevenue / activeOrders.length) : 0
+    const finderCompletionRate =
+      state.finderStarts > 0 ? Math.round((state.finderCompletions / state.finderStarts) * 100) : 0
+
+    // Real product & revenue breakdown by activity
+    const effCatalog = getEffectiveCatalog()
+    const activityLabels: Record<'trekking' | 'hiking' | 'camping', string> = {
+      trekking: 'Trekking',
+      hiking: 'Hiking',
+      camping: 'Camping',
+    }
+    const activityRevenueMap: Record<'trekking' | 'hiking' | 'camping', number> = {
+      trekking: 0,
+      hiking: 0,
+      camping: 0,
+    }
+
+    for (const order of activeOrders) {
+      for (const item of order.items) {
+        const prod = effCatalog.find((p) => p.id === item.productId || p.sku === item.sku || p.name === item.title)
+        const acts = prod?.activities || []
+        const key: 'trekking' | 'hiking' | 'camping' = acts.includes('trekking')
+          ? 'trekking'
+          : acts.includes('camping')
+            ? 'camping'
+            : 'hiking'
+        activityRevenueMap[key] += item.unit_price * item.quantity
+      }
+    }
+
+    const totalActRevenue = Object.values(activityRevenueMap).reduce((a, b) => a + b, 0) || 1
+    const activityBreakdown = (['trekking', 'hiking', 'camping'] as const).map((act) => ({
+      activity: act,
+      label: activityLabels[act],
+      productCount: filterProductsByCollection(effCatalog, act).length,
+      revenue: activityRevenueMap[act],
+      sharePercent: Math.round((activityRevenueMap[act] / totalActRevenue) * 100),
+    }))
+
+    const lowStockProducts = effCatalog
+      .filter((p) => p.stock <= 10 || p.stockStatus === 'outofstock' || p.stockStatus === 'lowstock')
+      .sort((a, b) => a.stock - b.stock)
+      .slice(0, 8)
+
+    const recentOrders = [...state.orders]
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 5)
+
+    return {
+      netRevenue,
+      totalOrders,
+      pendingOrdersCount,
+      confirmedOrdersCount,
+      shippingOrdersCount,
+      completedOrdersCount,
+      aov,
+      finderCompletionRate,
+      activityBreakdown,
+      lowStockProducts,
+      recentOrders,
+    }
+  },
+
+  async getAdminOrders(
+    params?: { status?: OrderStatus | 'all'; search?: string },
+    actorSession?: SafeUserSession | null
+  ): Promise<Order[]> {
+    requireAdminSession(actorSession)
+    const state = getOpsState()
+    let list = [...state.orders].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    )
+    if (params?.status && params.status !== 'all') {
+      list = list.filter((o) => o.status === params.status)
+    }
+    if (params?.search && params.search.trim()) {
+      const q = params.search.trim().toLowerCase()
+      list = list.filter(
+        (o) =>
+          o.id.toLowerCase().includes(q) ||
+          o.customer.phone.toLowerCase().includes(q) ||
+          o.customer.first_name.toLowerCase().includes(q) ||
+          o.customer.email.toLowerCase().includes(q)
+      )
+    }
+    return list
+  },
+
+  async updateOrderStatus(
+    orderId: string,
+    status: OrderStatus,
+    actorSession?: SafeUserSession | null
+  ): Promise<Order> {
+    requireAdminSession(actorSession)
+    const state = getOpsState()
+    const idx = state.orders.findIndex((o) => o.id === orderId)
+    if (idx === -1) {
+      throw new Error('Không tìm thấy đơn hàng.')
+    }
+    const updated: Order = { ...state.orders[idx], status }
+    const nextOrders = [...state.orders]
+    nextOrders[idx] = updated
+    saveOpsState({ ...state, orders: nextOrders })
+    return updated
+  },
+
+  async getAdminProducts(
+    params?: {
+      search?: string
+      source?: 'all' | 'decathlon' | 'fanfan'
+      specGroup?: string
+      stockFilter?: 'all' | 'instock' | 'lowstock' | 'outofstock' | 'hidden'
+      page?: number
+      limit?: number
+    },
+    actorSession?: SafeUserSession | null
+  ): Promise<{ products: Product[]; count: number; totalPages: number }> {
+    requireAdminSession(actorSession)
+    let list = getEffectiveCatalog()
+
+    if (params?.source && params.source !== 'all') {
+      list = list.filter((p) => p.source === params.source)
+    }
+    if (params?.specGroup && params.specGroup !== 'all') {
+      if (params.specGroup === 'untagged') {
+        list = list.filter((p) => !p.hasSpecFilters)
+      } else {
+        list = list.filter((p) => p.spec_filters?.group === params.specGroup)
+      }
+    }
+    if (params?.stockFilter && params.stockFilter !== 'all') {
+      if (params.stockFilter === 'outofstock') list = list.filter((p) => p.stock <= 0)
+      else if (params.stockFilter === 'lowstock') list = list.filter((p) => p.stock > 0 && p.stock < 10)
+      else if (params.stockFilter === 'instock') list = list.filter((p) => p.stock >= 10)
+      else if (params.stockFilter === 'hidden') list = list.filter((p) => Boolean(p.isHidden))
+    }
+    if (params?.search && params.search.trim()) {
+      const q = params.search.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      list = list.filter((p) => {
+        const hay = `${p.name} ${p.sku} ${p.rawSku || ''} ${p.brand}`
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+        return hay.includes(q)
+      })
+    }
+
+    const count = list.length
+    const limit = params?.limit && params.limit > 0 ? params.limit : 20
+    const totalPages = Math.ceil(count / limit) || 1
+    const page = Math.min(Math.max(1, params?.page || 1), totalPages)
+    const paginated = list.slice((page - 1) * limit, page * limit)
+    return { products: paginated, count, totalPages }
+  },
+
+  async updateProductInventory(
+    productId: string,
+    patch: AdminProductUpdatePayload,
+    actorSession?: SafeUserSession | null
+  ): Promise<Product> {
+    requireAdminSession(actorSession)
+    const base = allProducts.find((p) => p.id === productId)
+    if (!base) {
+      throw new Error('Không tìm thấy sản phẩm trong danh mục.')
+    }
+    const state = getOpsState()
+    const prevOverride = state.productOverrides[productId] || {}
+    const nextOverride: AdminProductUpdatePayload = {
+      ...prevOverride,
+      ...(patch.price !== undefined ? { price: Math.max(1000, Math.round(patch.price)) } : {}),
+      ...(patch.stock !== undefined ? { stock: Math.max(0, Math.floor(patch.stock)) } : {}),
+      ...(patch.isHidden !== undefined ? { isHidden: patch.isHidden } : {}),
+    }
+    saveOpsState({
+      ...state,
+      productOverrides: {
+        ...state.productOverrides,
+        [productId]: nextOverride,
+      },
+    })
+    return getEffectiveProduct(base)
+  },
+
+  async getAdminBundles(actorSession?: SafeUserSession | null): Promise<Bundle[]> {
+    requireAdminSession(actorSession)
+    return PRESET_BUNDLES.map(getEffectiveBundle)
+  },
+
+  async toggleBundleStatus(
+    bundleId: string,
+    actorSession?: SafeUserSession | null
+  ): Promise<Bundle> {
+    requireAdminSession(actorSession)
+    const base = PRESET_BUNDLES.find((b) => b.id === bundleId || b.handle === bundleId)
+    if (!base) {
+      throw new Error('Không tìm thấy gói Smart Bundle.')
+    }
+    const state = getOpsState()
+    const currentEffective = getEffectiveBundle(base)
+    const nextAvailable = !currentEffective.isAvailable
+    saveOpsState({
+      ...state,
+      bundleOverrides: {
+        ...state.bundleOverrides,
+        [base.id]: {
+          ...state.bundleOverrides[base.id],
+          isAvailable: nextAvailable,
+        },
+      },
+    })
+    return getEffectiveBundle(base)
+  },
+
+  async updateBundleConfig(
+    bundleId: string,
+    patch: AdminBundleUpdatePayload,
+    actorSession?: SafeUserSession | null
+  ): Promise<Bundle> {
+    requireAdminSession(actorSession)
+    const base = PRESET_BUNDLES.find((b) => b.id === bundleId || b.handle === bundleId)
+    if (!base) {
+      throw new Error('Không tìm thấy gói Smart Bundle.')
+    }
+    const state = getOpsState()
+    saveOpsState({
+      ...state,
+      bundleOverrides: {
+        ...state.bundleOverrides,
+        [base.id]: {
+          ...state.bundleOverrides[base.id],
+          ...patch,
+        },
+      },
+    })
+    return getEffectiveBundle(base)
+  },
+
+  async getAdminCustomers(actorSession?: SafeUserSession | null): Promise<AdminCustomerRecord[]> {
+    requireAdminSession(actorSession)
+    const state = getOpsState()
+    const customers = state.accounts.filter((a) => a.role === 'customer')
+    return customers.map((c) => {
+      const custOrders = state.orders.filter(
+        (o) =>
+          o.customer.customerId === c.id ||
+          o.customer.email.toLowerCase() === c.email.toLowerCase()
+      )
+      const validOrders = custOrders.filter((o) => o.status !== 'cancelled')
+      return {
+        id: c.id,
+        email: c.email,
+        fullName: c.fullName,
+        phone: c.phone,
+        createdAt: c.createdAt,
+        orderCount: custOrders.length,
+        totalSpent: validOrders.reduce((acc, o) => acc + o.total, 0),
+        defaultAddress: c.defaultAddress,
+      }
+    })
+  },
+
+  async getSiteSettings(): Promise<SiteOperationalSettings> {
+    return getOpsState().settings
+  },
+
+  async updateSiteSettings(
+    patch: Partial<SiteOperationalSettings>,
+    actorSession?: SafeUserSession | null
+  ): Promise<SiteOperationalSettings> {
+    requireAdminSession(actorSession)
+    const state = getOpsState()
+    const nextSettings: SiteOperationalSettings = {
+      ...state.settings,
+      ...patch,
+    }
+    saveOpsState({ ...state, settings: nextSettings })
+    return nextSettings
   },
 }

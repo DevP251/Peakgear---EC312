@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { AuthProvider } from "@/lib/auth-context";
 import { CartProvider } from "@/lib/cart-context";
-import { SiteHeader } from "@/components/layout/SiteHeader";
-import { Footer } from "@/components/layout/Footer";
-import { CartDrawer } from "@/components/cart/CartDrawer";
+import { StorefrontFrame } from "@/components/layout/StorefrontFrame";
 import { ToastContainer } from "@/components/ui/ToastContainer";
 
 const inter = Inter({
@@ -37,15 +36,12 @@ export default function RootLayout({
         className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#111827] antialiased selection:bg-[#F97316]/20 selection:text-[#111827]"
         suppressHydrationWarning
       >
-        <CartProvider>
-          <SiteHeader />
-          <main className="flex-1">
-            {children}
-          </main>
-          <Footer />
-          <CartDrawer />
-          <ToastContainer />
-        </CartProvider>
+        <AuthProvider>
+          <CartProvider>
+            <StorefrontFrame>{children}</StorefrontFrame>
+            <ToastContainer />
+          </CartProvider>
+        </AuthProvider>
       </body>
     </html>
   );

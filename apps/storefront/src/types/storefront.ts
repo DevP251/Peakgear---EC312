@@ -117,6 +117,7 @@ export interface Product {
   tags?: string[]
   hasSpecFilters?: boolean
   spec_filters?: SpecFilters
+  isHidden?: boolean
 }
 
 export interface Collection {
@@ -331,10 +332,15 @@ export interface FinderRecommendations {
 }
 
 export interface OrderItem {
+  productId?: string
+  sku?: string
   title: string
   quantity: number
   unit_price: number
   thumbnail?: string
+  bundleId?: string
+  bundleTitle?: string
+  bundleDiscountRate?: number
 }
 
 export interface ShippingOption {
@@ -354,6 +360,7 @@ export interface CheckoutTotals {
 }
 
 export interface OrderCustomer {
+  customerId?: string
   email: string
   first_name: string
   phone: string
@@ -369,10 +376,18 @@ export interface OrderAddress {
   phone: string
 }
 
+export interface OrderVatInvoice {
+  companyName: string
+  taxId: string
+  email: string
+}
+
+export type OrderStatus = 'pending' | 'confirmed' | 'shipping' | 'completed' | 'cancelled'
+
 export interface Order {
   id: string
   createdAt: string
-  status: 'pending' | 'confirmed' | 'shipping' | 'completed' | 'cancelled'
+  status: OrderStatus
   customer: OrderCustomer
   shipping_address: OrderAddress
   items: OrderItem[]
@@ -385,5 +400,103 @@ export interface Order {
   subtotal: number
   discount_total: number
   shipping_total: number
+  vat_total?: number
   total: number
+  note?: string
+  vatInvoice?: OrderVatInvoice
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Auth, Customer Profile & Admin Operational Types (Zero Password Fields)
+// ─────────────────────────────────────────────────────────────────────────────
+export type UserRole = 'customer' | 'admin'
+
+export interface UserAddress {
+  province: string
+  district: string
+  ward: string
+  address: string
+}
+
+export interface SafeUserSession {
+  id: string
+  email: string
+  fullName: string
+  phone?: string
+  role: UserRole
+  createdAt: string
+  sessionToken: string
+  defaultAddress?: UserAddress
+}
+
+export interface RegisterCustomerPayload {
+  fullName: string
+  email: string
+  phone: string
+  password: string
+  agreeTerms: boolean
+}
+
+export interface UpdateProfilePayload {
+  fullName: string
+  phone: string
+  defaultAddress?: UserAddress
+}
+
+export interface AdminCustomerRecord {
+  id: string
+  email: string
+  fullName: string
+  phone?: string
+  createdAt: string
+  orderCount: number
+  totalSpent: number
+  defaultAddress?: UserAddress
+}
+
+export interface AdminActivityBreakdown {
+  activity: 'trekking' | 'hiking' | 'camping'
+  label: string
+  productCount: number
+  revenue: number
+  sharePercent: number
+}
+
+export interface AdminDashboardMetrics {
+  netRevenue: number
+  totalOrders: number
+  pendingOrdersCount: number
+  confirmedOrdersCount: number
+  shippingOrdersCount: number
+  completedOrdersCount: number
+  aov: number
+  finderCompletionRate: number
+  activityBreakdown: AdminActivityBreakdown[]
+  lowStockProducts: Product[]
+  recentOrders: Order[]
+}
+
+export interface AdminProductUpdatePayload {
+  price?: number
+  stock?: number
+  isHidden?: boolean
+}
+
+export interface AdminBundleUpdatePayload {
+  isAvailable?: boolean
+  isCustomizable?: boolean
+  discountPercent?: number
+}
+
+export interface SiteOperationalSettings {
+  companyName: string
+  taxId: string
+  headquartersAddress: string
+  hotline: string
+  email: string
+  operatingHours: string
+  freeShippingThreshold: number
+  flatShippingFee: number
+  expressShippingFee: number
+  vatRate: number
 }

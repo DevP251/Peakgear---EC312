@@ -96,17 +96,24 @@ export function MobileNav({ categories, onClose }: MobileNavProps) {
           </div>
         </nav>
 
-        <div className="pt-4 border-t border-[#CBD5E1] text-xs text-[#64748B]">
+        <div className="pt-4 border-t border-[#CBD5E1] text-xs text-[#64748B] space-y-2">
+          <Link
+            href="/account"
+            onClick={onClose}
+            className="flex items-center justify-between py-2 px-3 rounded-lg bg-[#111827] text-white font-bold"
+          >
+            <span>Tài khoản &amp; Đơn hàng</span>
+            <span>→</span>
+          </Link>
           <Link
             href="/cart"
             onClick={onClose}
-            className="flex items-center justify-between py-2 px-3 rounded-lg bg-[#F8FAFC] text-[#111827] font-bold mb-3 border border-[#CBD5E1]"
+            className="flex items-center justify-between py-2 px-3 rounded-lg bg-[#F8FAFC] text-[#111827] font-bold border border-[#CBD5E1]"
           >
-            <span>Tài khoản &amp; Giỏ hàng</span>
+            <span>Giỏ hàng của tôi</span>
             <span>→</span>
           </Link>
-          <p>Hotline hỗ trợ: <strong className="text-[#111827]">[Chờ PO cập nhật]</strong></p>
-          <p className="mt-0.5">08:00 – 21:00 hàng ngày</p>
+          <p className="pt-1">08:00 – 21:00 hàng ngày</p>
         </div>
       </div>
     </div>

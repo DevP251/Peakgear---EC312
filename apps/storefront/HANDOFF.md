@@ -1,7 +1,7 @@
 # PeakGear Storefront – Technical Handoff Document
 
-> **Version:** 1.0 · **Date:** 2026-11-24  
-> **FE Status:** Phase P2 complete — 0 TypeScript errors, 0 ESLint warnings  
+> **Version:** 1.2 · **Date:** 2026-12-06  
+> **FE Status:** Phase P3 complete (Customer Auth, 6-Module Admin Portal, 5-Step Checkout, E2E Order Sync) — 0 TypeScript errors, 0 ESLint warnings  
 > **Audience:** Backend Team (MedusaJS v2) · Product Owner (PO)
 
 ---
@@ -539,3 +539,123 @@ Returns `FinderQuestion[]` (`Q01`–`Q10`). Key schema extensions in `src/types/
 - **Seed source file:** `docs/gear-finder/decathlon_leo_nui_specs_chuan_hoa.json` (cleaned: 0 `"NO_URL"`, cleaned `sizes[]`, 200 items).
 - **QA & Sync Log:** `docs/gear-finder/GEAR_FINDER_QA_AND_SYNC.md`
 - **8 Mandatory Verification Cases:** See `docs/gear-finder/GEAR_FINDER_QA_AND_SYNC.md` Section 3.
+
+---
+
+## 11. Authentication, Customer Account, 5-Step Checkout & Admin Operations Contracts (MedusaJS v2)
+
+### 11.1 Security-First Frontend Session Invariant
+
+- **Zero Client Password Persistence:** The storefront NEVER writes `password`, `passwordHash`, `currentPassword`, or `newPassword` to `localStorage`, `sessionStorage`, `document.cookie`, URL query parameters, `console.log`, or React global stores.
+- **`SafeUserSession` DTO** (`peakgear-auth-session-v1` in mock mode; Bearer JWT / HTTP-only session cookie in MedusaJS v2 live mode):
+  ```json
+  {
+    "id": "cust-demo-01",
+    "email": "khachhang@peakgear.vn",
+    "fullName": "Nguyễn Minh Quân",
+    "phone": "0901234567",
+    "role": "customer",
+    "createdAt": "2026-01-15T08:00:00.000Z",
+    "sessionToken": "pg_tok_...",
+    "defaultAddress": {
+      "address": "125 Lê Lợi, Phường Bến Thành",
+      "ward": "Phường Bến Thành",
+      "district": "Quận 1",
+      "province": "TP. Hồ Chí Minh"
+    }
+  }
+  ```
+- **Role-Based Access Control (RBAC):**
+  - `role === 'customer'`: Allowed on `/account/*` and `/checkout`. Blocked from `/admin/login` (`"Tài khoản khách hàng không có quyền truy cập hệ thống quản trị."`) and rendered with `403 — Không Có Quyền Truy Cập` on `/admin/*`, plus rejected (`FORBIDDEN`) at Adapter level for every Admin mutation/query.
+  - `role === 'admin'`: Authenticated via `/admin/login` (`POST /auth/user/emailpass` in MedusaJS v2) and granted access to `/admin`, `/admin/orders`, `/admin/products`, `/admin/bundles-finder`, `/admin/customers`, and `/admin/settings`.
+
+---
+
+### 11.2 Store Customer Auth & Account Endpoints (MedusaJS v2)
+
+#### `POST /auth/customer/emailpass` — Customer Login
+- **Request:** `{ "email": "khachhang@peakgear.vn", "password": "<input-only>" }`
+- **Response (`200`):** `{ "token": "<jwt>" }`, followed by `GET /store/customers/me` with `Authorization: Bearer <jwt>` + `x-publishable-api-key` to hydrate `SafeUserSession`.
+
+#### `POST /auth/customer/emailpass/register` + `POST /store/customers` — Customer Registration
+- **Frontend Validation Rules (enforced in both UI and Adapter):**
+  - `email`: Standard email format, case-insensitive uniqueness.
+  - `phone`: Vietnam 10-digit mobile regex `^(03|05|07|08|09)\d{8}$`.
+  - `password`: Minimum 8 characters, containing both letters and digits (`PasswordInput` strength meter).
+  - `agreeTerms`: Must be `true` (unchecked by default per Nghị định 13/2023/NĐ-CP).
+- **Medusa Flow:**
+  1. `POST /auth/customer/emailpass/register` with `{ email, password }` -> returns registration `{ token }`.
+  2. `POST /store/customers` (with Bearer registration token) -> `{ email, first_name, last_name, phone, metadata: { agree_privacy_nd13: true } }`.
+
+#### `GET /store/customers/me` & `POST /store/customers/me` — Customer Profile & Default Address
+- **Read (`GET`):** Hydrates `SafeUserSession` (`id`, `email`, `first_name`/`last_name`, `phone`, `addresses[0]`).
+- **Update (`POST`):** Updates `fullName`, `phone` (validated against VN 10-digit mobile format), and `defaultAddress` (`address`, `ward`, `district`, `province`).
+
+#### `GET /store/customers/me/orders` & `POST /store/orders/{id}/cancel` — Customer Order History
+- **Read (`GET`):** Returns customer orders sorted newest-first, preserving `BundleCartGroup` metadata (`bundleId`, `bundleTitle`, `bundleDiscountRate`) alongside standalone items so `/account` and `/account/orders` render grouped bundle clusters and savings accurately.
+- **Cancel (`POST`):** Allowed only while `order.status === 'pending'`; transitions `status` to `'cancelled'` and syncs immediately to `/admin/orders`.
+
+---
+
+### 11.3 5-Step Checkout & Electronic VAT Invoice Contract (`/checkout` -> `/checkout/success`)
+
+- **Steps:** `(1) Thông tin nhận hàng` -> `(2) Phương thức vận chuyển` -> `(3) Thanh toán & Hóa đơn VAT` -> `(4) Rà soát minh bạch & Xác nhận pháp lý (NĐ 52/2013 & NĐ 13/2023)` -> `(5) Đặt hàng thành công (/checkout/success?id=PG-2026-XXXX)`.
+- **Shipping Rules (`VND` integer amounts, never multiplied by 100):**
+  - `standard`: `0` when post-bundle merchandise subtotal `>= freeshipThresholdVnd` (default `500000`), otherwise `standardShippingFeeVnd` (`30000`).
+  - `express`: `expressShippingFeeVnd` (`55000`).
+- **Order Creation Payload (`createOrder` / Medusa Cart Completion Metadata):**
+  ```json
+  {
+    "customer": {
+      "fullName": "Nguyễn Minh Quân",
+      "phone": "0901234567",
+      "email": "khachhang@peakgear.vn",
+      "address": "125 Lê Lợi",
+      "ward": "Phường Bến Thành",
+      "district": "Quận 1",
+      "province": "TP. Hồ Chí Minh"
+    },
+    "shippingMethodId": "standard",
+    "paymentMethod": "cod",
+    "note": "Giao giờ hành chính",
+    "vatInvoice": {
+      "companyName": "CÔNG TY TNHH OUTDOOR VIỆT NAM",
+      "taxId": "0312345678",
+      "companyEmail": "ketoan@outdoor.vn",
+      "companyAddress": "125 Lê Lợi, Quận 1, TP.HCM"
+    },
+    "items": [
+      {
+        "productId": "dec-8977165",
+        "variantId": "dec-8977165-default",
+        "title": "Balo leo núi Quechua NH Arpenaz 100 20L",
+        "variantTitle": "Tiêu chuẩn",
+        "quantity": 1,
+        "unitPrice": 299000,
+        "bundleId": "bundle-trekking-starter",
+        "bundleTitle": "Combo Trekking Khởi Đầu",
+        "bundleDiscountRate": 0.1
+      }
+    ]
+  }
+  ```
+  - `vatInvoice.taxId` is validated against Vietnam Tax ID format (`^\d{10}(-\d{3})?$`).
+
+---
+
+### 11.4 Admin Auth & Operations Portal Endpoints (`/admin/*` -> MedusaJS v2 Admin API)
+
+All Admin API calls require `Authorization: Bearer <admin_jwt>` obtained from `POST /auth/user/emailpass` (`role === 'admin'`).
+
+| Storefront Adapter Method | MedusaJS v2 Target Endpoint | Purpose |
+| --- | --- | --- |
+| `loginAdmin(email, password)` | `POST /auth/user/emailpass` + `GET /admin/users/me` | Authenticate internal Admin user; reject customer credentials |
+| `getAdminDashboardMetrics()` | `GET /admin/orders` + `GET /admin/products` (aggregated) | KPI telemetry (Net Revenue, Total/Pending Orders, AOV, Gear-Finder completion rate, Activity breakdown, Low-stock alerts) |
+| `getAdminOrders(params)` | `GET /admin/orders?status=...&q=...` | Filter orders by status (`pending`, `confirmed`, `shipping`, `completed`, `cancelled`) and search by Order ID / Phone |
+| `updateOrderStatus(orderId, status)` | `POST /admin/orders/{id}` / fulfillment workflows | Transition order status; immediately reflected in Customer `/account/orders` |
+| `getAdminProducts(params)` | `GET /admin/products?limit=...&offset=...&q=...` | Paginated catalog with brand, `spec_filters.group`, stock status, and visibility filters |
+| `updateProductInventory(productId, patch)` | `POST /admin/products/{id}` + `POST /admin/inventory-items/{id}/location-levels/{loc}` | Live inline update of `price`, `stock`, and `isHidden`; setting `stock = 0` immediately switches Storefront PLP/PDP to `outofstock` |
+| `getAdminBundles()` / `toggleBundleStatus()` / `updateBundleConfig()` | `GET /admin/bundles` · `POST /admin/bundles/{id}` (Custom `bundle` module) | Enable/disable Smart Bundles and adjust tier discount (`10%`, `15%`, `20%`) synced with `/bundles` |
+| `getAdminCustomers(search)` | `GET /admin/customers?q=...` | Customer directory with order count and total spend (`tabular-nums`) |
+| `getSiteSettings()` / `updateSiteSettings(patch)` | Custom `store/metadata` (`POST /admin/stores/{id}`) | Operational thresholds (`freeshipThresholdVnd`, `standardShippingFeeVnd`, `expressShippingFeeVnd`) and legal contact info |
+
