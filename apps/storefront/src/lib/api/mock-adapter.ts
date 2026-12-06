@@ -20,14 +20,11 @@ import type {
   Cart,
   CartItem,
   Order,
-  OrderStatus,
   ShippingOption,
   CheckoutTotals,
   SafeUserSession,
   RegisterCustomerPayload,
   UpdateProfilePayload,
-  AdminCustomerRecord,
-  AdminDashboardMetrics,
   AdminProductUpdatePayload,
   AdminBundleUpdatePayload,
   SiteOperationalSettings,
@@ -429,7 +426,6 @@ interface OpsStoreState {
 const CREDENTIAL_VAULT = new Map<string, string>([
   ['khachhang@peakgear.vn', 'PeakGear@2026'],
   ['minhtuan.trek@gmail.com', 'MinhTuan@2026'],
-  ['admin@peakgear.vn', 'Admin@2026'],
 ])
 
 const ACTIVE_SESSIONS = new Map<string, SafeUserSession>()
@@ -463,14 +459,6 @@ function buildDefaultAccounts(): InternalAccountRecord[] {
         ward: 'Phường Dịch Vọng',
         address: '128 Trần Thái Tông',
       },
-    },
-    {
-      id: 'admin-01',
-      email: 'admin@peakgear.vn',
-      fullName: 'Lê Hoàng Quản Trị',
-      phone: '0988000111',
-      role: 'admin',
-      createdAt: '2026-09-01T00:00:00.000Z',
     },
   ]
 }
@@ -807,21 +795,6 @@ function readPersistedSafeSession(): SafeUserSession | null {
   } catch {
     return null
   }
-}
-
-function requireAdminSession(actorSession?: SafeUserSession | null): SafeUserSession {
-  const resolved = actorSession !== undefined ? actorSession : readPersistedSafeSession()
-  if (!resolved || !resolved.sessionToken || resolved.role !== 'admin') {
-    throw new Error('FORBIDDEN: Chỉ quản trị viên mới có quyền thực hiện thao tác này.')
-  }
-  const state = getOpsState()
-  const account = state.accounts.find(
-    (a) => a.id === resolved.id && a.email.toLowerCase() === resolved.email.toLowerCase() && a.role === 'admin'
-  )
-  if (!account) {
-    throw new Error('FORBIDDEN: Phiên quản trị không hợp lệ hoặc không đủ quyền.')
-  }
-  return resolved
 }
 
 function validateStrongPassword(password: string): string | null {
@@ -2722,11 +2695,8 @@ export const mockAdapter = {
       throw new Error('Email hoặc mật khẩu không chính xác.')
     }
 
-    if (requiredRole === 'admin' && account.role !== 'admin') {
-      throw new Error('Tài khoản khách hàng không có quyền truy cập hệ thống quản trị.')
-    }
     if (requiredRole === 'customer' && account.role === 'admin') {
-      throw new Error('Tài khoản quản trị vui lòng đăng nhập tại Cổng vận hành (/admin/login).')
+      throw new Error('Vui lòng sử dụng tài khoản khách hàng để đăng nhập.')
     }
 
     const token = `pg_sess_${account.role}_${Math.random().toString(36).slice(2, 12)}`
@@ -2738,10 +2708,6 @@ export const mockAdapter = {
 
   async loginCustomer(email: string, password: string): Promise<SafeUserSession> {
     return this.login(email, password, 'customer')
-  },
-
-  async loginAdmin(email: string, password: string): Promise<SafeUserSession> {
-    return this.login(email, password, 'admin')
   },
 
   async register(payload: RegisterCustomerPayload): Promise<SafeUserSession> {
@@ -2896,295 +2862,8 @@ export const mockAdapter = {
     return updated
   },
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // Admin Operational APIs (Strict RBAC Enforced)
-  // ───────────────────────────────────────────────────────────────────────────
-  async getAdminDashboardMetrics(actorSession?: SafeUserSession | null): Promise<AdminDashboardMetrics> {
-    requireAdminSession(actorSession)
-    const state = getOpsState()
-    const activeOrders = state.orders.filter((o) => o.status !== 'cancelled')
-    const netRevenue = activeOrders.reduce((acc, o) => acc + o.total, 0)
-    const totalOrders = state.orders.length
-    const pendingOrdersCount = state.orders.filter((o) => o.status === 'pending').length
-    const confirmedOrdersCount = state.orders.filter((o) => o.status === 'confirmed').length
-    const shippingOrdersCount = state.orders.filter((o) => o.status === 'shipping').length
-    const completedOrdersCount = state.orders.filter((o) => o.status === 'completed').length
-    const aov = activeOrders.length > 0 ? Math.round(netRevenue / activeOrders.length) : 0
-    const finderCompletionRate =
-      state.finderStarts > 0 ? Math.round((state.finderCompletions / state.finderStarts) * 100) : 0
-
-    // Real product & revenue breakdown by activity
-    const effCatalog = getEffectiveCatalog()
-    const activityLabels: Record<'trekking' | 'hiking' | 'camping', string> = {
-      trekking: 'Trekking',
-      hiking: 'Hiking',
-      camping: 'Camping',
-    }
-    const activityRevenueMap: Record<'trekking' | 'hiking' | 'camping', number> = {
-      trekking: 0,
-      hiking: 0,
-      camping: 0,
-    }
-
-    for (const order of activeOrders) {
-      for (const item of order.items) {
-        const prod = effCatalog.find((p) => p.id === item.productId || p.sku === item.sku || p.name === item.title)
-        const acts = prod?.activities || []
-        const key: 'trekking' | 'hiking' | 'camping' = acts.includes('trekking')
-          ? 'trekking'
-          : acts.includes('camping')
-            ? 'camping'
-            : 'hiking'
-        activityRevenueMap[key] += item.unit_price * item.quantity
-      }
-    }
-
-    const totalActRevenue = Object.values(activityRevenueMap).reduce((a, b) => a + b, 0) || 1
-    const activityBreakdown = (['trekking', 'hiking', 'camping'] as const).map((act) => ({
-      activity: act,
-      label: activityLabels[act],
-      productCount: filterProductsByCollection(effCatalog, act).length,
-      revenue: activityRevenueMap[act],
-      sharePercent: Math.round((activityRevenueMap[act] / totalActRevenue) * 100),
-    }))
-
-    const lowStockProducts = effCatalog
-      .filter((p) => p.stock <= 10 || p.stockStatus === 'outofstock' || p.stockStatus === 'lowstock')
-      .sort((a, b) => a.stock - b.stock)
-      .slice(0, 8)
-
-    const recentOrders = [...state.orders]
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-      .slice(0, 5)
-
-    return {
-      netRevenue,
-      totalOrders,
-      pendingOrdersCount,
-      confirmedOrdersCount,
-      shippingOrdersCount,
-      completedOrdersCount,
-      aov,
-      finderCompletionRate,
-      activityBreakdown,
-      lowStockProducts,
-      recentOrders,
-    }
-  },
-
-  async getAdminOrders(
-    params?: { status?: OrderStatus | 'all'; search?: string },
-    actorSession?: SafeUserSession | null
-  ): Promise<Order[]> {
-    requireAdminSession(actorSession)
-    const state = getOpsState()
-    let list = [...state.orders].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    )
-    if (params?.status && params.status !== 'all') {
-      list = list.filter((o) => o.status === params.status)
-    }
-    if (params?.search && params.search.trim()) {
-      const q = params.search.trim().toLowerCase()
-      list = list.filter(
-        (o) =>
-          o.id.toLowerCase().includes(q) ||
-          o.customer.phone.toLowerCase().includes(q) ||
-          o.customer.first_name.toLowerCase().includes(q) ||
-          o.customer.email.toLowerCase().includes(q)
-      )
-    }
-    return list
-  },
-
-  async updateOrderStatus(
-    orderId: string,
-    status: OrderStatus,
-    actorSession?: SafeUserSession | null
-  ): Promise<Order> {
-    requireAdminSession(actorSession)
-    const state = getOpsState()
-    const idx = state.orders.findIndex((o) => o.id === orderId)
-    if (idx === -1) {
-      throw new Error('Không tìm thấy đơn hàng.')
-    }
-    const updated: Order = { ...state.orders[idx], status }
-    const nextOrders = [...state.orders]
-    nextOrders[idx] = updated
-    saveOpsState({ ...state, orders: nextOrders })
-    return updated
-  },
-
-  async getAdminProducts(
-    params?: {
-      search?: string
-      source?: 'all' | 'decathlon' | 'fanfan'
-      specGroup?: string
-      stockFilter?: 'all' | 'instock' | 'lowstock' | 'outofstock' | 'hidden'
-      page?: number
-      limit?: number
-    },
-    actorSession?: SafeUserSession | null
-  ): Promise<{ products: Product[]; count: number; totalPages: number }> {
-    requireAdminSession(actorSession)
-    let list = getEffectiveCatalog()
-
-    if (params?.source && params.source !== 'all') {
-      list = list.filter((p) => p.source === params.source)
-    }
-    if (params?.specGroup && params.specGroup !== 'all') {
-      if (params.specGroup === 'untagged') {
-        list = list.filter((p) => !p.hasSpecFilters)
-      } else {
-        list = list.filter((p) => p.spec_filters?.group === params.specGroup)
-      }
-    }
-    if (params?.stockFilter && params.stockFilter !== 'all') {
-      if (params.stockFilter === 'outofstock') list = list.filter((p) => p.stock <= 0)
-      else if (params.stockFilter === 'lowstock') list = list.filter((p) => p.stock > 0 && p.stock < 10)
-      else if (params.stockFilter === 'instock') list = list.filter((p) => p.stock >= 10)
-      else if (params.stockFilter === 'hidden') list = list.filter((p) => Boolean(p.isHidden))
-    }
-    if (params?.search && params.search.trim()) {
-      const q = params.search.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      list = list.filter((p) => {
-        const hay = `${p.name} ${p.sku} ${p.rawSku || ''} ${p.brand}`
-          .toLowerCase()
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '')
-        return hay.includes(q)
-      })
-    }
-
-    const count = list.length
-    const limit = params?.limit && params.limit > 0 ? params.limit : 20
-    const totalPages = Math.ceil(count / limit) || 1
-    const page = Math.min(Math.max(1, params?.page || 1), totalPages)
-    const paginated = list.slice((page - 1) * limit, page * limit)
-    return { products: paginated, count, totalPages }
-  },
-
-  async updateProductInventory(
-    productId: string,
-    patch: AdminProductUpdatePayload,
-    actorSession?: SafeUserSession | null
-  ): Promise<Product> {
-    requireAdminSession(actorSession)
-    const base = allProducts.find((p) => p.id === productId)
-    if (!base) {
-      throw new Error('Không tìm thấy sản phẩm trong danh mục.')
-    }
-    const state = getOpsState()
-    const prevOverride = state.productOverrides[productId] || {}
-    const nextOverride: AdminProductUpdatePayload = {
-      ...prevOverride,
-      ...(patch.price !== undefined ? { price: Math.max(1000, Math.round(patch.price)) } : {}),
-      ...(patch.stock !== undefined ? { stock: Math.max(0, Math.floor(patch.stock)) } : {}),
-      ...(patch.isHidden !== undefined ? { isHidden: patch.isHidden } : {}),
-    }
-    saveOpsState({
-      ...state,
-      productOverrides: {
-        ...state.productOverrides,
-        [productId]: nextOverride,
-      },
-    })
-    return getEffectiveProduct(base)
-  },
-
-  async getAdminBundles(actorSession?: SafeUserSession | null): Promise<Bundle[]> {
-    requireAdminSession(actorSession)
-    return PRESET_BUNDLES.map(getEffectiveBundle)
-  },
-
-  async toggleBundleStatus(
-    bundleId: string,
-    actorSession?: SafeUserSession | null
-  ): Promise<Bundle> {
-    requireAdminSession(actorSession)
-    const base = PRESET_BUNDLES.find((b) => b.id === bundleId || b.handle === bundleId)
-    if (!base) {
-      throw new Error('Không tìm thấy gói Smart Bundle.')
-    }
-    const state = getOpsState()
-    const currentEffective = getEffectiveBundle(base)
-    const nextAvailable = !currentEffective.isAvailable
-    saveOpsState({
-      ...state,
-      bundleOverrides: {
-        ...state.bundleOverrides,
-        [base.id]: {
-          ...state.bundleOverrides[base.id],
-          isAvailable: nextAvailable,
-        },
-      },
-    })
-    return getEffectiveBundle(base)
-  },
-
-  async updateBundleConfig(
-    bundleId: string,
-    patch: AdminBundleUpdatePayload,
-    actorSession?: SafeUserSession | null
-  ): Promise<Bundle> {
-    requireAdminSession(actorSession)
-    const base = PRESET_BUNDLES.find((b) => b.id === bundleId || b.handle === bundleId)
-    if (!base) {
-      throw new Error('Không tìm thấy gói Smart Bundle.')
-    }
-    const state = getOpsState()
-    saveOpsState({
-      ...state,
-      bundleOverrides: {
-        ...state.bundleOverrides,
-        [base.id]: {
-          ...state.bundleOverrides[base.id],
-          ...patch,
-        },
-      },
-    })
-    return getEffectiveBundle(base)
-  },
-
-  async getAdminCustomers(actorSession?: SafeUserSession | null): Promise<AdminCustomerRecord[]> {
-    requireAdminSession(actorSession)
-    const state = getOpsState()
-    const customers = state.accounts.filter((a) => a.role === 'customer')
-    return customers.map((c) => {
-      const custOrders = state.orders.filter(
-        (o) =>
-          o.customer.customerId === c.id ||
-          o.customer.email.toLowerCase() === c.email.toLowerCase()
-      )
-      const validOrders = custOrders.filter((o) => o.status !== 'cancelled')
-      return {
-        id: c.id,
-        email: c.email,
-        fullName: c.fullName,
-        phone: c.phone,
-        createdAt: c.createdAt,
-        orderCount: custOrders.length,
-        totalSpent: validOrders.reduce((acc, o) => acc + o.total, 0),
-        defaultAddress: c.defaultAddress,
-      }
-    })
-  },
-
   async getSiteSettings(): Promise<SiteOperationalSettings> {
     return getOpsState().settings
   },
 
-  async updateSiteSettings(
-    patch: Partial<SiteOperationalSettings>,
-    actorSession?: SafeUserSession | null
-  ): Promise<SiteOperationalSettings> {
-    requireAdminSession(actorSession)
-    const state = getOpsState()
-    const nextSettings: SiteOperationalSettings = {
-      ...state.settings,
-      ...patch,
-    }
-    saveOpsState({ ...state, settings: nextSettings })
-    return nextSettings
-  },
 }

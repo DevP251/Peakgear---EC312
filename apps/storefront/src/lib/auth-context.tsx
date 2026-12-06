@@ -14,10 +14,8 @@ interface AuthContextValue {
   session: SafeUserSession | null
   isLoading: boolean
   isAuthenticated: boolean
-  isAdmin: boolean
   isCustomer: boolean
   loginCustomer: (email: string, password: string) => Promise<SafeUserSession>
-  loginAdmin: (email: string, password: string) => Promise<SafeUserSession>
   registerCustomer: (payload: RegisterCustomerPayload) => Promise<SafeUserSession>
   updateProfile: (patch: UpdateProfilePayload) => Promise<SafeUserSession>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
@@ -48,12 +46,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loginCustomer = useCallback(async (email: string, password: string) => {
     const safeSession = await storeApi.loginCustomer(email, password)
-    setSession(safeSession)
-    return safeSession
-  }, [])
-
-  const loginAdmin = useCallback(async (email: string, password: string) => {
-    const safeSession = await storeApi.loginAdmin(email, password)
     setSession(safeSession)
     return safeSession
   }, [])
@@ -93,10 +85,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         session,
         isLoading,
         isAuthenticated: Boolean(session),
-        isAdmin: session?.role === 'admin',
         isCustomer: session?.role === 'customer',
         loginCustomer,
-        loginAdmin,
         registerCustomer,
         updateProfile,
         changePassword,
