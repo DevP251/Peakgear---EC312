@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // MedusaJS v2 Store API Client
-// Standard prefix: /store
-// Publishable Key: x-publishable-api-key
+// Store prefix: /store (x-publishable-api-key + customer Bearer token)
+// Note: Admin operations use Medusa's built-in Admin Dashboard (/app on backend).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type {
@@ -14,23 +14,34 @@ import type {
   Cart,
   ShippingOption,
   CheckoutTotals,
+  SafeUserSession,
+  RegisterCustomerPayload,
+  UpdateProfilePayload,
+  Order,
 } from '@/types/storefront'
 
 const MEDUSA_BACKEND_URL = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || 'http://localhost:9000'
 const PUBLISHABLE_API_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || 'pk_test_peakgear_storefront'
 
-async function medusaFetch<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const url = `${MEDUSA_BACKEND_URL}/store${endpoint}`
-  const headers = {
+async function medusaFetch<T>(
+  endpoint: string,
+  options: RequestInit = {},
+  scope: 'store' | 'auth' = 'store',
+  bearerToken?: string
+): Promise<T> {
+  const prefix = scope === 'auth' ? '/auth' : '/store'
+  const url = `${MEDUSA_BACKEND_URL}${prefix}${endpoint}`
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'x-publishable-api-key': PUBLISHABLE_API_KEY,
-    ...options.headers,
+    ...(scope === 'store' ? { 'x-publishable-api-key': PUBLISHABLE_API_KEY } : {}),
+    ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
+    ...(options.headers as Record<string, string> | undefined),
   }
 
   const res = await fetch(url, { ...options, headers })
   if (!res.ok) {
     const errorBody = await res.text()
-    throw new Error(`Medusa API Error [${res.status}] ${endpoint}: ${errorBody}`)
+    throw new Error(`Medusa API Error [${res.status}] ${prefix}${endpoint}: ${errorBody}`)
   }
   return res.json()
 }
@@ -58,7 +69,7 @@ export const medusaClient = {
     return medusaFetch<{ cart: Cart }>('/carts', { method: 'POST' })
   },
 
-  // 6 Custom Endpoints (Gear-Finder v2 + Bundles + Totals)
+  // Custom Storefront Endpoints (Gear-Finder v2 + Bundles + Totals)
   async getFinderConfig(activity = 'outdoor'): Promise<FinderQuestion[]> {
     return medusaFetch<FinderQuestion[]>(`/gear-finder/config?activity=${encodeURIComponent(activity)}`)
   },
@@ -105,5 +116,61 @@ export const medusaClient = {
 
   async calculateCheckoutTotals(cartId: string, shippingOptionId: string): Promise<CheckoutTotals> {
     return medusaFetch<CheckoutTotals>(`/carts/${encodeURIComponent(cartId)}/totals?shipping_option_id=${encodeURIComponent(shippingOptionId)}`)
+  },
+
+  // Store Auth & Customer Account Endpoints (MedusaJS v2)
+  async loginCustomer(email: string, password: string): Promise<{ token: string }> {
+    return medusaFetch<{ token: string }>(
+      '/customer/emailpass',
+      { method: 'POST', body: JSON.stringify({ email, password }) },
+      'auth'
+    )
+  },
+
+  async registerCustomer(payload: RegisterCustomerPayload): Promise<SafeUserSession> {
+    const authRes = await medusaFetch<{ token: string }>(
+      '/customer/emailpass/register',
+      { method: 'POST', body: JSON.stringify({ email: payload.email, password: payload.password }) },
+      'auth'
+    )
+    const custRes = await medusaFetch<{ customer: { id: string; email: string; first_name: string; phone?: string; created_at: string } }>(
+      '/customers',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          email: payload.email,
+          first_name: payload.fullName,
+          phone: payload.phone,
+        }),
+      },
+      'store',
+      authRes.token
+    )
+    return {
+      id: custRes.customer.id,
+      email: custRes.customer.email,
+      fullName: custRes.customer.first_name,
+      phone: custRes.customer.phone,
+      role: 'customer',
+      createdAt: custRes.customer.created_at,
+      sessionToken: authRes.token,
+    }
+  },
+
+  async getCustomerMe(token: string): Promise<{ customer: SafeUserSession }> {
+    return medusaFetch<{ customer: SafeUserSession }>('/customers/me', {}, 'store', token)
+  },
+
+  async updateCustomerMe(token: string, patch: UpdateProfilePayload): Promise<{ customer: SafeUserSession }> {
+    return medusaFetch<{ customer: SafeUserSession }>(
+      '/customers/me',
+      { method: 'POST', body: JSON.stringify(patch) },
+      'store',
+      token
+    )
+  },
+
+  async getCustomerOrders(token: string): Promise<{ orders: Order[] }> {
+    return medusaFetch<{ orders: Order[] }>('/customers/me/orders', {}, 'store', token)
   },
 }

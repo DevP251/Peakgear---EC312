@@ -1,13 +1,13 @@
 # PeakGear Storefront – Technical Handoff Document
 
-> **Hợp đồng hiện tại (2026-12-05).** Phần API phía dưới mô tả bản frontend cũ và không còn là việc backend phải làm. Lấy nghiệp vụ từ [`docs/PROJECT_SPEC.md`](../../docs/PROJECT_SPEC.md).
+> **Hợp đồng hiện tại (2026-12-06).** Catalog, combo và bundle Gear-Finder lấy từ Medusa Store API. Lấy nghiệp vụ từ [`docs/PROJECT_SPEC.md`](../../docs/PROJECT_SPEC.md). Mục 11 là hợp đồng Auth và Checkout; giao diện đó vẫn gọi mock adapter cho đến khi nối customer API.
 >
 > - Gear-Finder lọc trên client sau `GET /store/products`. Không có `POST /store/gear-finder`.
 > - Bundle từ kết quả lọc cần từ 3 nhóm trở lên, có thể nhiều hơn. `POST /store/carts/:id/bundles` giảm 10% không công khai chỉ trên các dòng của bộ đó.
 > - Combo cố định là một sản phẩm với giá bán cố định. Không tùy chỉnh món, không giảm bậc 10/15/20. Mã giảm công khai áp như sản phẩm thường khi combo đủ điều kiện.
 >
-> **Version:** 1.0 · **Date:** 2026-11-24  
-> **FE Status:** Phase P2 complete — 0 TypeScript errors, 0 ESLint warnings  
+> **Version:** 1.2 · **Date:** 2026-12-06  
+> **FE Status:** Phase P3 (Customer Auth, Account Center, Checkout 5 bước, Medusa Admin ở `apps/backend`) và catalog/combo/bundle đã nối Medusa.
 > **Audience:** Backend Team (MedusaJS v2) · Product Owner (PO)
 
 ---
@@ -545,3 +545,104 @@ Returns `FinderQuestion[]` (`Q01`–`Q10`). Key schema extensions in `src/types/
 - **Seed source file:** `docs/gear-finder/decathlon_leo_nui_specs_chuan_hoa.json` (cleaned: 0 `"NO_URL"`, cleaned `sizes[]`, 200 items).
 - **QA & Sync Log:** `docs/gear-finder/GEAR_FINDER_QA_AND_SYNC.md`
 - **8 Mandatory Verification Cases:** See `docs/gear-finder/GEAR_FINDER_QA_AND_SYNC.md` Section 3.
+
+---
+
+## 11. Authentication, Customer Account & 5-Step Checkout Contracts (MedusaJS v2)
+
+### 11.1 Security-First Frontend Session Invariant & Admin Architecture
+
+- **Zero Client Password Persistence:** The storefront NEVER writes `password`, `passwordHash`, `currentPassword`, or `newPassword` to `localStorage`, `sessionStorage`, `document.cookie`, URL query parameters, `console.log`, or React global stores.
+- **Admin Operations:** Handled directly by **Medusa Admin Dashboard** (`http://localhost:9000/app` in `apps/backend/`, connected to the team's shared Supabase PostgreSQL database), not duplicated inside `apps/storefront/`.
+- **`SafeUserSession` DTO** (`peakgear-auth-session-v1` in mock mode; Bearer JWT / HTTP-only session cookie in MedusaJS v2 live mode):
+  ```json
+  {
+    "id": "cust-demo-01",
+    "email": "khachhang@peakgear.vn",
+    "fullName": "Nguyễn Minh Quân",
+    "phone": "0901234567",
+    "role": "customer",
+    "createdAt": "2026-01-15T08:00:00.000Z",
+    "sessionToken": "pg_tok_...",
+    "defaultAddress": {
+      "address": "125 Lê Lợi, Phường Bến Thành",
+      "ward": "Phường Bến Thành",
+      "district": "Quận 1",
+      "province": "TP. Hồ Chí Minh"
+    }
+  }
+  ```
+- **Storefront Customer Role:** Allowed on `/account/*` and `/checkout`. Admin operations are managed in Medusa Admin Dashboard (`apps/backend`, `/app`).
+
+---
+
+### 11.2 Store Customer Auth & Account Endpoints (MedusaJS v2)
+
+#### `POST /auth/customer/emailpass` — Customer Login
+- **Request:** `{ "email": "khachhang@peakgear.vn", "password": "<input-only>" }`
+- **Response (`200`):** `{ "token": "<jwt>" }`, followed by `GET /store/customers/me` with `Authorization: Bearer <jwt>` + `x-publishable-api-key` to hydrate `SafeUserSession`.
+
+#### `POST /auth/customer/emailpass/register` + `POST /store/customers` — Customer Registration
+- **Frontend Validation Rules (enforced in both UI and Adapter):**
+  - `email`: Standard email format, case-insensitive uniqueness.
+  - `phone`: Vietnam 10-digit mobile regex `^(03|05|07|08|09)\d{8}$`.
+  - `password`: Minimum 8 characters, containing both letters and digits (`PasswordInput` strength meter).
+  - `agreeTerms`: Must be `true` (unchecked by default per Nghị định 13/2023/NĐ-CP).
+- **Medusa Flow:**
+  1. `POST /auth/customer/emailpass/register` with `{ email, password }` -> returns registration `{ token }`.
+  2. `POST /store/customers` (with Bearer registration token) -> `{ email, first_name, last_name, phone, metadata: { agree_privacy_nd13: true } }`.
+
+#### `GET /store/customers/me` & `POST /store/customers/me` — Customer Profile & Default Address
+- **Read (`GET`):** Hydrates `SafeUserSession` (`id`, `email`, `first_name`/`last_name`, `phone`, `addresses[0]`).
+- **Update (`POST`):** Updates `fullName`, `phone` (validated against VN 10-digit mobile format), and `defaultAddress` (`address`, `ward`, `district`, `province`).
+
+#### `GET /store/customers/me/orders` & `POST /store/orders/{id}/cancel` — Customer Order History
+- **Read (`GET`):** Returns customer orders sorted newest-first, preserving `BundleCartGroup` metadata (`bundleId`, `bundleTitle`, `bundleDiscountRate`) alongside standalone items so `/account` and `/account/orders` render grouped bundle clusters and savings accurately.
+- **Cancel (`POST`):** Allowed only while `order.status === 'pending'`; transitions `status` to `'cancelled'` and syncs immediately to `/admin/orders`.
+
+---
+
+### 11.3 5-Step Checkout & Electronic VAT Invoice Contract (`/checkout` -> `/checkout/success`)
+
+- **Steps:** `(1) Thông tin nhận hàng` -> `(2) Phương thức vận chuyển` -> `(3) Thanh toán & Hóa đơn VAT` -> `(4) Rà soát minh bạch & Xác nhận pháp lý (NĐ 52/2013 & NĐ 13/2023)` -> `(5) Đặt hàng thành công (/checkout/success?id=PG-2026-XXXX)`.
+- **Shipping Rules (`VND` integer amounts, never multiplied by 100):**
+  - `standard`: `0` when post-bundle merchandise subtotal `>= freeshipThresholdVnd` (default `500000`), otherwise `standardShippingFeeVnd` (`30000`).
+  - `express`: `expressShippingFeeVnd` (`55000`).
+- **Order Creation Payload (`createOrder` / Medusa Cart Completion Metadata):**
+  ```json
+  {
+    "customer": {
+      "fullName": "Nguyễn Minh Quân",
+      "phone": "0901234567",
+      "email": "khachhang@peakgear.vn",
+      "address": "125 Lê Lợi",
+      "ward": "Phường Bến Thành",
+      "district": "Quận 1",
+      "province": "TP. Hồ Chí Minh"
+    },
+    "shippingMethodId": "standard",
+    "paymentMethod": "cod",
+    "note": "Giao giờ hành chính",
+    "vatInvoice": {
+      "companyName": "CÔNG TY TNHH OUTDOOR VIỆT NAM",
+      "taxId": "0312345678",
+      "companyEmail": "ketoan@outdoor.vn",
+      "companyAddress": "125 Lê Lợi, Quận 1, TP.HCM"
+    },
+    "items": [
+      {
+        "productId": "dec-8977165",
+        "variantId": "dec-8977165-default",
+        "title": "Balo leo núi Quechua NH Arpenaz 100 20L",
+        "variantTitle": "Tiêu chuẩn",
+        "quantity": 1,
+        "unitPrice": 299000,
+        "bundleId": "bundle-trekking-starter",
+        "bundleTitle": "Combo Trekking Khởi Đầu",
+        "bundleDiscountRate": 0.1
+      }
+    ]
+  }
+  ```
+  - `vatInvoice.taxId` is validated against Vietnam Tax ID format (`^\d{10}(-\d{3})?$`).
+

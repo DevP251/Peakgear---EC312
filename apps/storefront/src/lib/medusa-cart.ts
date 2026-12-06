@@ -188,6 +188,7 @@ export function mapMedusaCart(cart: MedusaCart): CartItem[] {
         bundleId: finder ? bundleId : undefined,
         bundleTitle: isCombo ? name : finder ? "Bộ trang bị Gear-Finder" : undefined,
         bundleSource: isCombo ? ("preset" as const) : finder ? ("finder" as const) : undefined,
+        bundleDiscountRate: finder ? 10 : undefined,
         discountAmount: finder ? finderLineDiscount(line) : undefined,
       },
     ]

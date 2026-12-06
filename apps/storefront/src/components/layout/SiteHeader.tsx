@@ -6,12 +6,14 @@
 // - NO Smart Finder in Header
 // - NO Finder in Search overlay
 // - NO Bundle in Global Nav for MVP
+// - NO Admin link in Global Nav
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useCart } from '@/lib/cart-context'
+import { useAuth } from '@/lib/auth-context'
 import { SearchOverlay } from './SearchOverlay'
 import { MobileNav } from './MobileNav'
 
@@ -23,12 +25,20 @@ const NAV_CATEGORIES = [
 
 export function SiteHeader() {
   const pathname = usePathname()
+  const router = useRouter()
   const { cart, openDrawer } = useCart()
+  const { session, logout } = useAuth()
+
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
-  const [isAccountOpen, setIsAccountOpen] = useState(false)
+  const [isAccountDropdownOpen, setIsAccountDropdownOpen] = useState(false)
+  const accountMenuRef = useRef<HTMLDivElement>(null)
 
   const totalItemCount = cart.items.reduce((acc, it) => acc + it.quantity, 0)
+
+  const shortDisplayName = session?.fullName
+    ? session.fullName.trim().split(/\s+/).slice(-2).join(' ')
+    : ''
 
   // Global Ctrl+K / Cmd+K shortcut to open Search Overlay
   useEffect(() => {
@@ -37,10 +47,31 @@ export function SiteHeader() {
         e.preventDefault()
         setIsSearchOpen(true)
       }
+      if (e.key === 'Escape') {
+        setIsAccountDropdownOpen(false)
+      }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
+
+  // Close dropdown on click outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setIsAccountDropdownOpen(false)
+      }
+    }
+    if (isAccountDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside)
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [isAccountDropdownOpen])
+
+  const loginHref =
+    pathname && pathname !== '/account/login' && pathname !== '/account/register' && pathname !== '/'
+      ? `/account/login?returnTo=${encodeURIComponent(pathname)}`
+      : '/account/login'
 
   return (
     <>
@@ -82,7 +113,7 @@ export function SiteHeader() {
           {/* Middle: Only High-level Activity Categories (Trekking, Hiking, Camping) */}
           <nav className="hidden lg:flex items-center gap-8 lg:gap-10" aria-label="Danh mục hoạt động">
             {NAV_CATEGORIES.map((cat) => {
-              const isActive = pathname.startsWith(cat.href)
+              const isActive = pathname?.startsWith(cat.href)
               return (
                 <Link
                   key={cat.href}
@@ -105,7 +136,7 @@ export function SiteHeader() {
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
-              className="flex items-center justify-between gap-3 h-11 px-3 sm:px-4 sm:w-64 xl:w-80 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] text-sm text-[#64748B] hover:border-[#111827] hover:text-[#111827] transition-all"
+              className="flex items-center justify-between gap-3 h-11 px-3 sm:px-4 sm:w-56 xl:w-72 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] text-sm text-[#64748B] hover:border-[#111827] hover:text-[#111827] transition-all"
               aria-label="Tìm kiếm sản phẩm"
             >
               <span className="flex items-center gap-2.5 min-w-0">
@@ -120,18 +151,99 @@ export function SiteHeader() {
               </kbd>
             </button>
 
-            {/* Account Trigger Button */}
-            <button
-              type="button"
-              onClick={() => setIsAccountOpen(true)}
-              className="h-11 w-11 inline-flex items-center justify-center rounded-xl text-[#111827] hover:bg-[#F8FAFC] hover:text-[#F97316] transition-colors"
-              aria-label="Tài khoản khách hàng"
-              title="Tài khoản"
-            >
-              <svg width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-              </svg>
-            </button>
+            {/* Account Action (Login Link or Authenticated Dropdown) */}
+            {!session ? (
+              <Link
+                href={loginHref}
+                className="h-11 px-3 inline-flex items-center gap-2 rounded-xl text-[#111827] hover:bg-[#F8FAFC] hover:text-[#F97316] transition-colors"
+                aria-label="Đăng nhập tài khoản"
+                title="Đăng nhập / Đăng ký"
+              >
+                <svg width="21" height="21" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+                <span className="hidden xl:inline text-xs font-bold">Đăng nhập</span>
+              </Link>
+            ) : (
+              <div className="relative" ref={accountMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsAccountDropdownOpen((v) => !v)}
+                  className="h-11 px-3 inline-flex items-center gap-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] text-[#111827] hover:border-[#111827] transition-colors"
+                  aria-expanded={isAccountDropdownOpen}
+                  aria-label="Menu tài khoản"
+                >
+                  <span className="size-6 rounded-full bg-[#111827] text-[#FACC15] text-[11px] font-black flex items-center justify-center shrink-0">
+                    {session.fullName.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="hidden sm:inline text-xs font-bold max-w-[110px] truncate">
+                    {shortDisplayName}
+                  </span>
+                  <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+
+                {isAccountDropdownOpen && (
+                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-[#CBD5E1] py-2 z-50 text-xs">
+                    <div className="px-4 py-2.5 border-b border-[#CBD5E1]">
+                      <p className="font-bold text-[#111827] truncate">{session.fullName}</p>
+                      <p className="text-[11px] text-[#64748B] truncate">{session.email}</p>
+                    </div>
+
+                    {session.role === 'admin' ? (
+                      <div className="py-1">
+                        <Link
+                          href="/admin"
+                          onClick={() => setIsAccountDropdownOpen(false)}
+                          className="block px-4 py-2 font-semibold text-[#111827] hover:bg-[#F8FAFC] hover:text-[#F97316]"
+                        >
+                          Trung tâm Quản trị (/admin)
+                        </Link>
+                        <Link
+                          href="/admin/orders"
+                          onClick={() => setIsAccountDropdownOpen(false)}
+                          className="block px-4 py-2 font-semibold text-[#111827] hover:bg-[#F8FAFC]"
+                        >
+                          Điều phối Đơn hàng
+                        </Link>
+                      </div>
+                    ) : (
+                      <div className="py-1">
+                        <Link
+                          href="/account"
+                          onClick={() => setIsAccountDropdownOpen(false)}
+                          className="block px-4 py-2 font-semibold text-[#111827] hover:bg-[#F8FAFC] hover:text-[#F97316]"
+                        >
+                          Tài khoản của tôi
+                        </Link>
+                        <Link
+                          href="/account/orders"
+                          onClick={() => setIsAccountDropdownOpen(false)}
+                          className="block px-4 py-2 font-semibold text-[#111827] hover:bg-[#F8FAFC]"
+                        >
+                          Đơn hàng của tôi
+                        </Link>
+                      </div>
+                    )}
+
+                    <div className="pt-1 border-t border-[#CBD5E1]">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setIsAccountDropdownOpen(false)
+                          await logout()
+                          router.push('/')
+                        }}
+                        className="w-full text-left px-4 py-2 font-bold text-[#DC2626] hover:bg-red-50"
+                      >
+                        Đăng xuất
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Cart Icon & Drawer Trigger */}
             <button
@@ -167,50 +279,6 @@ export function SiteHeader() {
           categories={NAV_CATEGORIES}
           onClose={() => setIsMobileNavOpen(false)}
         />
-      )}
-
-      {/* Account Info Modal */}
-      {isAccountOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111827]/60 backdrop-blur-xs" role="dialog" aria-modal="true">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-[#CBD5E1]">
-            <div className="flex items-center justify-between pb-3 border-b border-[#CBD5E1]">
-              <div className="flex items-center gap-2">
-                <span className="flex items-center justify-center size-8 rounded-full bg-[#111827] text-white text-sm font-bold">
-                  <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
-                </span>
-                <h3 className="text-sm font-bold text-[#111827]">Tài Khoản PeakGear</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsAccountOpen(false)}
-                className="text-[#64748B] hover:text-[#111827] p-1 text-sm font-bold"
-                aria-label="Đóng"
-              >
-                <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            <div className="py-4 space-y-3 text-xs">
-              <p className="text-[#64748B]">
-                Hệ thống hiện đang hỗ trợ thanh toán nhanh không cần đăng nhập (Guest Checkout).
-              </p>
-              <div className="p-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl space-y-1">
-                <p className="font-semibold text-[#111827]">Trạng thái: Khách vãng lai</p>
-                <p className="text-[11px] text-[#64748B]">Đơn hàng được gửi mã tra cứu qua Email &amp; SMS.</p>
-              </div>
-              <Link
-                href="/cart"
-                onClick={() => setIsAccountOpen(false)}
-                className="block text-center py-2.5 px-4 rounded-xl bg-[#111827] text-white font-bold hover:bg-[#F97316] transition-colors"
-              >
-                Xem giỏ hàng &amp; Thanh toán
-              </Link>
-            </div>
-          </div>
-        </div>
       )}
     </>
   )
