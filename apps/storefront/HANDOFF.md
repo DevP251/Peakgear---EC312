@@ -1,7 +1,13 @@
 # PeakGear Storefront – Technical Handoff Document
 
+> **Hợp đồng hiện tại (2026-12-06).** Catalog, combo và bundle Gear-Finder lấy từ Medusa Store API. Lấy nghiệp vụ từ [`docs/PROJECT_SPEC.md`](../../docs/PROJECT_SPEC.md). Mục 11 là hợp đồng Auth và Checkout; giao diện đó vẫn gọi mock adapter cho đến khi nối customer API.
+>
+> - Gear-Finder lọc trên client sau `GET /store/products`. Không có `POST /store/gear-finder`.
+> - Bundle từ kết quả lọc cần từ 3 nhóm trở lên, có thể nhiều hơn. `POST /store/carts/:id/bundles` giảm 10% không công khai chỉ trên các dòng của bộ đó.
+> - Combo cố định là một sản phẩm với giá bán cố định. Không tùy chỉnh món, không giảm bậc 10/15/20. Mã giảm công khai áp như sản phẩm thường khi combo đủ điều kiện.
+>
 > **Version:** 1.2 · **Date:** 2026-12-06  
-> **FE Status:** Phase P3 complete (Customer Auth & Account Center, 5-Step Checkout, Medusa Admin Dashboard via `apps/backend`) — 0 TypeScript errors, 0 ESLint warnings  
+> **FE Status:** Phase P3 (Customer Auth, Account Center, Checkout 5 bước, Medusa Admin ở `apps/backend`) và catalog/combo/bundle đã nối Medusa.
 > **Audience:** Backend Team (MedusaJS v2) · Product Owner (PO)
 
 ---

@@ -236,7 +236,7 @@ claude mcp add --transport http medusa-cloud https://cloud.medusajs.com/mcp # or
 
 ## Peakgear Project Context & Skills Directory (EC312 & EC402)
 
-- **Project Domain:** Peakgear — Headless Trekking & Outdoor E-Commerce (~500 SKUs), Vietnam market (`vnd`, integer amounts, never multiply by 100).
+- **Project Domain:** Peakgear — Headless Trekking & Outdoor E-Commerce, Vietnam market (`vnd`, integer amounts, never multiply by 100).
 - **Business Spec:** Always read `PROJECT_SPEC.md` at the repo root before designing or modifying features.
 - **Mobile Companion App (`apps/mobile` - EC402):** React Native / Expo app running on Android Emulator (`EXPO_PUBLIC_MEDUSA_BACKEND_URL=http://10.0.2.2:9000`), using `expo-sqlite` for offline product/checklist caching and `expo-notifications` triggered by Medusa event subscribers.
 
@@ -246,5 +246,5 @@ Agent skills are split across two standard directories (both are actively loaded
 2. **Peakgear Custom Business Skills (`.cursor/skills/`):**
    - `medusa-custom-modules` — Scaffold custom modules, DML models, workflows, and Store API routes in `apps/backend`.
    - `storefront-medusa-wiring` — Replace mock data in `apps/storefront` with live `@medusajs/js-sdk` calls.
-   - `peakgear-smart-features` — Business logic & API contracts for **Smart Gear-Finder** (`POST /store/gear-finder`) and **Smart Bundles** (`GET /store/bundles`, `POST /store/carts/:id/bundles`).
+   - `peakgear-smart-features` — Gear-Finder lọc trên client. Bundle từ kết quả lọc cần từ 3 nhóm trở lên và giảm 10% không công khai qua `POST /store/carts/:id/bundles`. Combo cố định là một sản phẩm giá cố định, nhận mã giảm công khai như sản phẩm thường. Không có `POST /store/gear-finder`.
    - `peakgear-docs-writer` — Generate `docs/API.md`, `README.md`, and Mermaid diagrams from actual codebase.

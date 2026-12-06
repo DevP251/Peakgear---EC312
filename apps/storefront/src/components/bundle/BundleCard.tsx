@@ -19,20 +19,18 @@ const GROUP_SHORT_NAMES: Record<string, string> = {
 };
 
 export function BundleCard({ bundle }: BundleCardProps) {
-  const { addBundle, openDrawer } = useCart();
+  const { addBundle } = useCart();
 
   const formatPrice = (amount: number) => {
     return new Intl.NumberFormat("vi-VN").format(amount) + " đ";
   };
 
   const handleAddBundle = () => {
-    addBundle(bundle);
-    openDrawer();
+    void addBundle(bundle);
   };
 
-  const discount = bundle.discountPercent ?? bundle.discountPercentage;
   const bundlePrice = bundle.bundlePrice ?? bundle.price;
-  const savings = bundle.savingsAmount ?? bundle.savings;
+  const savingsPercent = bundle.discountPercentage;
   const weightFormatted =
     bundle.totalWeightFormatted ??
     (bundle.totalWeightGrams > 1000
@@ -54,26 +52,20 @@ export function BundleCard({ bundle }: BundleCardProps) {
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-2 h-2 rounded-full bg-[#FACC15] shrink-0" />
           <span className="text-xs font-bold uppercase tracking-wider text-[#FACC15] truncate">
-            Tiết kiệm {discount}%
+            {savingsPercent > 0 ? `Tiết kiệm ${savingsPercent}%` : "Giá cố định"}
           </span>
         </div>
         <span className="text-xs font-mono tabular-nums text-slate-300 shrink-0">
-          Tổng TL: {weightFormatted}
+          Tổng TL: {bundle.totalWeightGrams > 0 ? weightFormatted : "—"}
         </span>
       </div>
 
       {/* Mode Badge (Pre-made vs Customizable) */}
       <div className="px-5 pt-4 flex items-center justify-between gap-2">
         <span
-          className={`inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold ${
-            bundle.isCustomizable
-              ? "bg-[#F97316]/10 text-[#F97316] border border-[#F97316]/25"
-              : "bg-[#111827]/10 text-[#111827] border border-[#111827]/20"
-          }`}
+          className="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#111827]/10 text-[#111827] border border-[#111827]/20"
         >
-          {bundle.isCustomizable
-            ? "Tùy chỉnh linh hoạt — Chọn đúng món cần"
-            : "Gói tiêu chuẩn — Tiết kiệm tối đa"}
+          Combo giá cố định
         </span>
       </div>
 
@@ -110,7 +102,7 @@ export function BundleCard({ bundle }: BundleCardProps) {
                 const title = comp.title || comp.name;
                 const weight =
                   comp.weightFormatted ||
-                  (comp.weightGrams ? `${comp.weightGrams}g` : "400g");
+                  (comp.weightGrams ? `${comp.weightGrams}g` : "—");
 
                 return (
                   <div
@@ -152,20 +144,20 @@ export function BundleCard({ bundle }: BundleCardProps) {
               <div className="text-xl font-extrabold text-[#111827] tabular-nums">
                 {formatPrice(bundlePrice)}
               </div>
-              <span className="text-xs font-bold text-[#16A34A] tabular-nums">
-                Tiết kiệm {formatPrice(savings)}
-              </span>
             </div>
-            <div className="text-xs text-[#64748B] line-through tabular-nums">
-              Giá lẻ: {formatPrice(bundle.originalPrice)}
-            </div>
+            {bundle.originalPrice > bundlePrice ? (
+              <div className="text-xs text-[#64748B] line-through tabular-nums">
+                Giá lẻ: {formatPrice(bundle.originalPrice)}
+              </div>
+            ) : null}
           </div>
 
           <div className="space-y-2">
             <button
               type="button"
               onClick={handleAddBundle}
-              className="w-full h-11 px-4 text-sm font-semibold rounded-xl bg-[#F97316] text-white hover:bg-[#ea580c] active:bg-[#c2410c] transition-colors flex items-center justify-center gap-1.5 shadow-xs"
+              disabled={!bundle.isAvailable || !bundle.variantId}
+              className="w-full h-11 px-4 text-sm font-semibold rounded-xl bg-[#F97316] text-white hover:bg-[#ea580c] active:bg-[#c2410c] transition-colors flex items-center justify-center gap-1.5 shadow-xs disabled:bg-slate-300 disabled:text-slate-500"
             >
               + Chọn trọn bộ
             </button>
@@ -173,7 +165,7 @@ export function BundleCard({ bundle }: BundleCardProps) {
               href={`/bundles/${bundle.handle}`}
               className="w-full h-10 px-4 text-xs font-semibold text-[#111827] bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl hover:bg-slate-100 hover:border-[#111827] transition-colors flex items-center justify-center"
             >
-              {bundle.isCustomizable ? "Tùy chỉnh thành phần gói" : "Xem chi tiết gói"}
+              Xem chi tiết gói
             </Link>
           </div>
         </div>

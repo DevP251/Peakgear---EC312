@@ -1,0 +1,127 @@
+import type { FinderRecommendations, Product } from "@/types/storefront"
+import {
+  findCatalogProduct,
+  previewFinderOnCatalog,
+  queryCollectionBrands,
+  queryProductList,
+  recommendFinderOnCatalog,
+  type CatalogQuery,
+} from "./mock-adapter"
+import { mapMedusaProduct, type MedusaCatalogProduct } from "./map-medusa-product"
+import { sdk } from "./sdk"
+
+const PRODUCT_FIELDS = [
+  "id",
+  "title",
+  "handle",
+  "description",
+  "thumbnail",
+  "weight",
+  "metadata",
+  "*images",
+  "*variants",
+  "*variants.calculated_price",
+  "*variants.options",
+  "*variants.options.option",
+  "+variants.inventory_quantity",
+].join(",")
+
+const PAGE_SIZE = 50
+
+let regionIdPromise: Promise<string> | null = null
+let catalogPromise: Promise<Product[]> | null = null
+const recentRecommendations = new Map<string, FinderRecommendations>()
+
+export async function getVietnamRegionId(): Promise<string> {
+  if (!regionIdPromise) {
+    regionIdPromise = sdk.store.region
+      .list({ limit: 20, fields: "id,currency_code,*countries" })
+      .then(({ regions }) => {
+        const region = regions.find(
+          (item) =>
+            item.currency_code === "vnd" ||
+            (item.countries || []).some((country) => country.iso_2 === "vn")
+        )
+        if (!region) {
+          throw new Error("Không tìm thấy khu vực Việt Nam trên Medusa.")
+        }
+        return region.id
+      })
+      .catch((error) => {
+        regionIdPromise = null
+        throw error
+      })
+  }
+  return regionIdPromise
+}
+
+async function fetchLiveCatalog(): Promise<Product[]> {
+  const regionId = await getVietnamRegionId()
+  const products: Product[] = []
+  let offset = 0
+  let count = Number.POSITIVE_INFINITY
+
+  while (offset < count) {
+    const page = await sdk.store.product.list({
+      limit: PAGE_SIZE,
+      offset,
+      region_id: regionId,
+      order: "-created_at",
+      fields: PRODUCT_FIELDS,
+    })
+    const batch = (page.products || []) as MedusaCatalogProduct[]
+    if (batch.length === 0) break
+    for (const product of batch) {
+      const mapped = mapMedusaProduct(product)
+      if (mapped) products.push(mapped)
+    }
+    count = typeof page.count === "number" ? page.count : offset + batch.length
+    offset += batch.length
+  }
+
+  return products
+}
+
+export function loadLiveCatalog(): Promise<Product[]> {
+  if (!catalogPromise) {
+    catalogPromise = fetchLiveCatalog().catch((error) => {
+      catalogPromise = null
+      throw error
+    })
+  }
+  return catalogPromise
+}
+
+export const liveCatalog = {
+  async getProducts(params?: CatalogQuery) {
+    return queryProductList(await loadLiveCatalog(), params)
+  },
+
+  async getProductByHandle(handle: string): Promise<Product | null> {
+    return findCatalogProduct(await loadLiveCatalog(), handle)
+  },
+
+  async getCollectionBrands(collection?: string) {
+    return queryCollectionBrands(await loadLiveCatalog(), collection)
+  },
+
+  async previewFinderMatch(answers: Record<string, unknown>) {
+    return previewFinderOnCatalog(await loadLiveCatalog(), answers)
+  },
+
+  async submitFinderAnswers(answers: Record<string, unknown>): Promise<FinderRecommendations> {
+    const rec = recommendFinderOnCatalog(await loadLiveCatalog(), answers)
+    if (rec.id) recentRecommendations.set(rec.id, rec)
+    return rec
+  },
+
+  async getFinderRecommendationsById(id: string): Promise<FinderRecommendations> {
+    const found = recentRecommendations.get(id)
+    if (found) return found
+    const fallback = recommendFinderOnCatalog(await loadLiveCatalog(), {})
+    fallback.id = id
+    fallback.isFallback = true
+    recentRecommendations.set(id, fallback)
+    return fallback
+  },
+}

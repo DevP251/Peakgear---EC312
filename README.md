@@ -1,33 +1,34 @@
 # Peakgear
 
-Hệ thống thương mại điện tử **headless** chuyên thiết bị trekking, leo núi và cắm trại, quy mô danh mục khoảng **500 SKU** (balo, lều, giày, trang phục, bếp và dụng cụ sinh tồn). Cùng một lõi backend và một cơ sở dữ liệu phục vụ đồng thời hai đồ án:
+Hệ thống thương mại điện tử **headless** chuyên thiết bị trekking, leo núi và cắm trại (balo, lều, giày, trang phục, bếp và dụng cụ sinh tồn). Cùng một lõi backend và một cơ sở dữ liệu phục vụ đồng thời hai đồ án:
 
 - **EC312 — Thiết kế hệ thống thương mại điện tử:** Web Storefront (Next.js) và Admin Dashboard.
 - **EC402 — Phát triển ứng dụng thương mại điện tử di động:** ứng dụng Android (React Native / Expo), ưu tiên dùng được khi mất mạng.
 
-Hai module mở rộng nằm trên lõi MedusaJS:
+Hai luồng bán kèm, tách nhau:
 
-- **Smart Gear-Finder** — quiz ngắn về địa hình, thời tiết, số ngày đi và ngân sách, rồi trả về một bộ trang bị đủ nhóm thiết yếu, nằm trong ngân sách và có tổng trọng lượng ước tính.
-- **Smart Bundles** — gợi ý combo mua kèm (cross-selling) trên trang sản phẩm, giảm giá theo gói và thêm cả bộ vào giỏ.
+- **Smart Gear-Finder** — quiz trên storefront. Danh sách sản phẩm lấy từ `GET /store/products`, rồi lọc trên client. Kết quả có tab sản phẩm lẻ và tab một bundle. Bundle gồm mọi nhóm còn sản phẩm, chỉ tạo khi có từ 3 nhóm trở lên. Server giảm 10% trên đúng các dòng của bộ này. Mức giảm không phải mã khách gõ được.
+- **Combo cố định** — một sản phẩm với giá bán cố định, có trên trang chủ, trang sản phẩm và `/bundles/[handle]`. Trong giỏ là một dòng. Mã giảm giá công khai áp lên combo như sản phẩm thường khi combo đủ điều kiện của mã.
 
 Thị trường vận hành là Việt Nam, đơn vị tiền tệ `VND`. Đặc tả nghiệp vụ đầy đủ nằm ở [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md).
 
 ## Kiến trúc hệ thống
 
-Web, mobile và Admin cùng gọi REST API của MedusaJS v2. Tồn kho, đơn hàng và người dùng nằm trên PostgreSQL (Supabase). Ảnh sản phẩm nằm trên Cloudinary. Ứng dụng di động giữ một bản SQLite cục bộ cho danh mục và checklist Gear-Finder. Subscriber trên backend lắng nghe sự kiện đơn hàng và gửi push notification về máy khách.
+Web, mobile và Admin cùng gọi REST API của MedusaJS v2. Gear-Finder lọc danh sách sản phẩm trên storefront. Thêm bundle từ kết quả lọc gọi `POST /store/carts/:id/bundles`: server lưu từng sản phẩm và giảm 10% không công khai trên các dòng của bộ. Combo cố định là một sản phẩm giá cố định; mã giảm công khai đi qua promotion của Medusa. Tồn kho, đơn hàng và người dùng nằm trên PostgreSQL (Supabase). Ảnh sản phẩm nằm trên Cloudinary. Ứng dụng di động giữ một bản SQLite cục bộ cho danh mục và checklist Gear-Finder. Subscriber trên backend lắng nghe sự kiện đơn hàng và gửi push notification về máy khách.
 
 ```mermaid
 flowchart LR
   subgraph clients [Clients]
     Web["Web Storefront<br/>Next.js"]
+    Finder["Gear-Finder filter<br/>on the client"]
     Mobile["Mobile App<br/>React Native / Expo + SQLite"]
     Admin["Admin Dashboard"]
   end
 
   subgraph core [Core Backend — MedusaJS v2]
-    API["Core API"]
-    Finder["Smart Gear-Finder"]
-    Bundles["Smart Bundles"]
+    API["Store API<br/>products and carts"]
+    BundleAdd["POST /store/carts/:id/bundles<br/>private 10% on finder bundle"]
+    Combo["Fixed-price combo product<br/>public promo codes"]
     Subs["Subscribers<br/>Push Notifications"]
   end
 
@@ -36,15 +37,15 @@ flowchart LR
     Media[("Cloudinary<br/>Media Storage")]
   end
 
-  Web --> API
+  Web --> Finder
+  Finder --> API
+  Web --> BundleAdd
+  Web --> Combo
+  Combo --> API
   Mobile --> API
   Admin --> API
-  API --> Finder
-  API --> Bundles
-  API --> Subs
   API --> DB
-  Finder --> DB
-  Bundles --> DB
+  BundleAdd --> DB
   API --> Media
   Subs -.-> Mobile
 ```
@@ -63,7 +64,7 @@ Peakgear---EC312/
 │   │   └── src/
 │   │       ├── api/                  # Route tùy biến: /store/*, /admin/*
 │   │       ├── admin/                # Tùy biến giao diện Admin
-│   │       ├── modules/              # Custom module (Gear-Finder, Bundles)
+│   │       ├── modules/              # Custom module (chưa dùng cho Gear-Finder hay Bundle)
 │   │       ├── workflows/            # Luồng ghi dữ liệu (createWorkflow)
 │   │       ├── subscribers/          # Sự kiện đơn hàng → push notification
 │   │       ├── jobs/                 # Tác vụ chạy theo lịch
@@ -81,7 +82,7 @@ Peakgear---EC312/
 │   │       ├── mocks/catalog.json    # Danh mục mock cho giai đoạn frontend
 │   │       ├── config/               # Nội dung tĩnh (chính sách)
 │   │       └── types/                # Kiểu dùng chung của storefront
-│   └── mobile/                       # React Native / Expo (EC402) — thư mục đã tạo, chưa có mã nguồn
+│   └── mobile/                       # Expo SDK 58 (EC402): tab, Medusa client, SQLite
 ├── docs/
 │   └── PROJECT_SPEC.md               # Đặc tả nghiệp vụ và hai module mở rộng
 ├── .github/workflows/                # Workflow cập nhật phiên bản Medusa
@@ -90,7 +91,7 @@ Peakgear---EC312/
 └── README.md
 ```
 
-`apps/backend/src/modules`, `workflows`, `subscribers`, `jobs` và `links` hiện là khung Medusa để gắn Smart Gear-Finder, Smart Bundles và push notification. Giao diện storefront đã có các trang tương ứng và đang đọc `src/mocks/catalog.json` cho đến khi nối Store API.
+`apps/backend/src/modules`, `workflows`, `subscribers`, `jobs` và `links` hiện là khung Medusa. Gear-Finder lọc trên client. Phần backend riêng của bundle từ kết quả lọc là route `POST /store/carts/:id/bundles` (chưa viết). Combo cố định dùng product và promotion có sẵn của Medusa. Subscriber dùng cho push notification. Giao diện storefront đang đọc `src/mocks/catalog.json` cho đến khi nối Store API.
 
 ## Công nghệ sử dụng
 
@@ -113,7 +114,7 @@ cd Peakgear---EC312
 npm install
 ```
 
-`npm install` ở thư mục gốc cài luôn dependency của `apps/backend` và `apps/storefront`.
+`npm install` ở thư mục gốc cài luôn dependency của `apps/backend`, `apps/storefront` và `apps/mobile`.
 
 ### 2. Biến môi trường
 
@@ -149,6 +150,20 @@ NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=pk_chuoi_ma_lay_tu_admin
 
 Publishable API key tạo trong Admin tại **Settings → Publishable API Keys**, rồi dán vào biến trên. Mọi request Store API phải gửi header `x-publishable-api-key`.
 
+Mobile — copy mẫu rồi dán cùng publishable key:
+
+```bash
+cd apps/mobile
+copy .env.example .env
+```
+
+```env
+EXPO_PUBLIC_MEDUSA_BACKEND_URL=http://10.0.2.2:9000
+EXPO_PUBLIC_MEDUSA_PUBLISHABLE_KEY=pk_chuoi_ma_lay_tu_admin
+```
+
+`10.0.2.2` là localhost của máy host khi app chạy trên Android Emulator. Máy Android thật dùng IP LAN của máy đang chạy backend, không dùng `localhost`.
+
 ### 3. Khởi động
 
 Từ thư mục gốc của repo:
@@ -173,6 +188,8 @@ npx next dev --turbopack --port 8000
 ```
 
 Backend một mình: `npm run backend:dev` từ thư mục gốc (http://localhost:9000).
+
+App mobile (sau khi backend đã chạy): `npm run mobile:dev` từ thư mục gốc, rồi bấm `a` để mở Android Emulator. `npm run dev` không khởi động Expo.
 
 Tài khoản Admin tạo lần đầu bằng CLI của Medusa trong `apps/backend` (email và mật khẩu do từng máy tự đặt, không lưu trong repo):
 

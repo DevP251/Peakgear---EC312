@@ -447,7 +447,7 @@ export function GearFinderWizard({ questions }: GearFinderWizardProps) {
   }
 
   const matchedCount = preview?.matchedCount ?? 0;
-  const totalCatalog = preview?.totalSpecCatalogCount ?? 200;
+  const totalCatalog = preview?.totalSpecCatalogCount ?? 400;
 
   return (
     <div className="pb-24 lg:pb-6">

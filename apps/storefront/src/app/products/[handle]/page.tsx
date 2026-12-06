@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { storeApi } from "@/lib/api";
 import { ProductDetailView } from "@/components/product/ProductDetailView";
 
+export const dynamic = "force-dynamic"
+
 interface ProductPageProps {
   params: Promise<{ handle: string }>;
 }
