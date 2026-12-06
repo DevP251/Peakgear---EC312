@@ -147,15 +147,11 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Bottom Copyright & Subtle Internal Ops Link */}
+        {/* Bottom Copyright */}
         <div className="mt-12 pt-8 border-t border-[#374151] flex flex-wrap items-center justify-between gap-4 text-xs">
           <p>© 2026 PeakGear.vn — Bản quyền thuộc về {SITE_LEGAL.companyName}</p>
           <div className="flex items-center gap-4 text-[11px] text-[#64748B]">
             <span>Dữ liệu sản phẩm chuẩn hóa từ danh mục Decathlon VN &amp; Fanfan.vn</span>
-            <span>•</span>
-            <Link href="/admin/login" className="hover:text-slate-300 transition-colors">
-              Cổng vận hành
-            </Link>
           </div>
         </div>
       </div>

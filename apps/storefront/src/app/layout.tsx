@@ -3,7 +3,9 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { CartProvider } from "@/lib/cart-context";
-import { StorefrontFrame } from "@/components/layout/StorefrontFrame";
+import { SiteHeader } from "@/components/layout/SiteHeader";
+import { Footer } from "@/components/layout/Footer";
+import { CartDrawer } from "@/components/cart/CartDrawer";
 import { ToastContainer } from "@/components/ui/ToastContainer";
 
 const inter = Inter({
@@ -38,7 +40,10 @@ export default function RootLayout({
       >
         <AuthProvider>
           <CartProvider>
-            <StorefrontFrame>{children}</StorefrontFrame>
+            <SiteHeader />
+            <main className="flex-1">{children}</main>
+            <Footer />
+            <CartDrawer />
             <ToastContainer />
           </CartProvider>
         </AuthProvider>

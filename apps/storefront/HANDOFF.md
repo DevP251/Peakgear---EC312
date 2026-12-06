@@ -1,7 +1,7 @@
 # PeakGear Storefront – Technical Handoff Document
 
 > **Version:** 1.2 · **Date:** 2026-12-06  
-> **FE Status:** Phase P3 complete (Customer Auth, 6-Module Admin Portal, 5-Step Checkout, E2E Order Sync) — 0 TypeScript errors, 0 ESLint warnings  
+> **FE Status:** Phase P3 complete (Customer Auth & Account Center, 5-Step Checkout, Medusa Admin Dashboard via `apps/backend`) — 0 TypeScript errors, 0 ESLint warnings  
 > **Audience:** Backend Team (MedusaJS v2) · Product Owner (PO)
 
 ---
@@ -542,11 +542,12 @@ Returns `FinderQuestion[]` (`Q01`–`Q10`). Key schema extensions in `src/types/
 
 ---
 
-## 11. Authentication, Customer Account, 5-Step Checkout & Admin Operations Contracts (MedusaJS v2)
+## 11. Authentication, Customer Account & 5-Step Checkout Contracts (MedusaJS v2)
 
-### 11.1 Security-First Frontend Session Invariant
+### 11.1 Security-First Frontend Session Invariant & Admin Architecture
 
 - **Zero Client Password Persistence:** The storefront NEVER writes `password`, `passwordHash`, `currentPassword`, or `newPassword` to `localStorage`, `sessionStorage`, `document.cookie`, URL query parameters, `console.log`, or React global stores.
+- **Admin Operations:** Handled directly by **Medusa Admin Dashboard** (`http://localhost:9000/app` in `apps/backend/`, connected to the team's shared Supabase PostgreSQL database), not duplicated inside `apps/storefront/`.
 - **`SafeUserSession` DTO** (`peakgear-auth-session-v1` in mock mode; Bearer JWT / HTTP-only session cookie in MedusaJS v2 live mode):
   ```json
   {
@@ -565,9 +566,7 @@ Returns `FinderQuestion[]` (`Q01`–`Q10`). Key schema extensions in `src/types/
     }
   }
   ```
-- **Role-Based Access Control (RBAC):**
-  - `role === 'customer'`: Allowed on `/account/*` and `/checkout`. Blocked from `/admin/login` (`"Tài khoản khách hàng không có quyền truy cập hệ thống quản trị."`) and rendered with `403 — Không Có Quyền Truy Cập` on `/admin/*`, plus rejected (`FORBIDDEN`) at Adapter level for every Admin mutation/query.
-  - `role === 'admin'`: Authenticated via `/admin/login` (`POST /auth/user/emailpass` in MedusaJS v2) and granted access to `/admin`, `/admin/orders`, `/admin/products`, `/admin/bundles-finder`, `/admin/customers`, and `/admin/settings`.
+- **Storefront Customer Role:** Allowed on `/account/*` and `/checkout`. Admin operations are managed in Medusa Admin Dashboard (`apps/backend`, `/app`).
 
 ---
 
@@ -640,22 +639,4 @@ Returns `FinderQuestion[]` (`Q01`–`Q10`). Key schema extensions in `src/types/
   }
   ```
   - `vatInvoice.taxId` is validated against Vietnam Tax ID format (`^\d{10}(-\d{3})?$`).
-
----
-
-### 11.4 Admin Auth & Operations Portal Endpoints (`/admin/*` -> MedusaJS v2 Admin API)
-
-All Admin API calls require `Authorization: Bearer <admin_jwt>` obtained from `POST /auth/user/emailpass` (`role === 'admin'`).
-
-| Storefront Adapter Method | MedusaJS v2 Target Endpoint | Purpose |
-| --- | --- | --- |
-| `loginAdmin(email, password)` | `POST /auth/user/emailpass` + `GET /admin/users/me` | Authenticate internal Admin user; reject customer credentials |
-| `getAdminDashboardMetrics()` | `GET /admin/orders` + `GET /admin/products` (aggregated) | KPI telemetry (Net Revenue, Total/Pending Orders, AOV, Gear-Finder completion rate, Activity breakdown, Low-stock alerts) |
-| `getAdminOrders(params)` | `GET /admin/orders?status=...&q=...` | Filter orders by status (`pending`, `confirmed`, `shipping`, `completed`, `cancelled`) and search by Order ID / Phone |
-| `updateOrderStatus(orderId, status)` | `POST /admin/orders/{id}` / fulfillment workflows | Transition order status; immediately reflected in Customer `/account/orders` |
-| `getAdminProducts(params)` | `GET /admin/products?limit=...&offset=...&q=...` | Paginated catalog with brand, `spec_filters.group`, stock status, and visibility filters |
-| `updateProductInventory(productId, patch)` | `POST /admin/products/{id}` + `POST /admin/inventory-items/{id}/location-levels/{loc}` | Live inline update of `price`, `stock`, and `isHidden`; setting `stock = 0` immediately switches Storefront PLP/PDP to `outofstock` |
-| `getAdminBundles()` / `toggleBundleStatus()` / `updateBundleConfig()` | `GET /admin/bundles` · `POST /admin/bundles/{id}` (Custom `bundle` module) | Enable/disable Smart Bundles and adjust tier discount (`10%`, `15%`, `20%`) synced with `/bundles` |
-| `getAdminCustomers(search)` | `GET /admin/customers?q=...` | Customer directory with order count and total spend (`tabular-nums`) |
-| `getSiteSettings()` / `updateSiteSettings(patch)` | Custom `store/metadata` (`POST /admin/stores/{id}`) | Operational thresholds (`freeshipThresholdVnd`, `standardShippingFeeVnd`, `expressShippingFeeVnd`) and legal contact info |
 

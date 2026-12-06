@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// MedusaJS v2 Store & Admin API Client
+// MedusaJS v2 Store API Client
 // Store prefix: /store (x-publishable-api-key + customer Bearer token)
-// Admin prefix: /admin (admin Bearer token)
+// Note: Admin operations use Medusa's built-in Admin Dashboard (/app on backend).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type {
@@ -18,12 +18,6 @@ import type {
   RegisterCustomerPayload,
   UpdateProfilePayload,
   Order,
-  OrderStatus,
-  AdminDashboardMetrics,
-  AdminProductUpdatePayload,
-  AdminBundleUpdatePayload,
-  AdminCustomerRecord,
-  SiteOperationalSettings,
 } from '@/types/storefront'
 
 const MEDUSA_BACKEND_URL = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || 'http://localhost:9000'
@@ -32,10 +26,10 @@ const PUBLISHABLE_API_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || 'p
 async function medusaFetch<T>(
   endpoint: string,
   options: RequestInit = {},
-  scope: 'store' | 'admin' | 'auth' = 'store',
+  scope: 'store' | 'auth' = 'store',
   bearerToken?: string
 ): Promise<T> {
-  const prefix = scope === 'auth' ? '/auth' : scope === 'admin' ? '/admin' : '/store'
+  const prefix = scope === 'auth' ? '/auth' : '/store'
   const url = `${MEDUSA_BACKEND_URL}${prefix}${endpoint}`
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -178,70 +172,5 @@ export const medusaClient = {
 
   async getCustomerOrders(token: string): Promise<{ orders: Order[] }> {
     return medusaFetch<{ orders: Order[] }>('/customers/me/orders', {}, 'store', token)
-  },
-
-  // Admin Auth & Operational Endpoints (MedusaJS v2)
-  async loginAdmin(email: string, password: string): Promise<{ token: string }> {
-    return medusaFetch<{ token: string }>(
-      '/user/emailpass',
-      { method: 'POST', body: JSON.stringify({ email, password }) },
-      'auth'
-    )
-  },
-
-  async getAdminDashboard(token: string): Promise<AdminDashboardMetrics> {
-    return medusaFetch<AdminDashboardMetrics>('/dashboard/metrics', {}, 'admin', token)
-  },
-
-  async getAdminOrders(token: string, query?: string): Promise<{ orders: Order[] }> {
-    return medusaFetch<{ orders: Order[] }>(`/orders${query ? `?${query}` : ''}`, {}, 'admin', token)
-  },
-
-  async updateAdminOrderStatus(token: string, orderId: string, status: OrderStatus): Promise<{ order: Order }> {
-    return medusaFetch<{ order: Order }>(
-      `/orders/${encodeURIComponent(orderId)}`,
-      { method: 'POST', body: JSON.stringify({ status }) },
-      'admin',
-      token
-    )
-  },
-
-  async getAdminProducts(token: string, query?: string): Promise<{ products: Product[]; count: number }> {
-    return medusaFetch<{ products: Product[]; count: number }>(`/products${query ? `?${query}` : ''}`, {}, 'admin', token)
-  },
-
-  async updateAdminProduct(token: string, productId: string, patch: AdminProductUpdatePayload): Promise<{ product: Product }> {
-    return medusaFetch<{ product: Product }>(
-      `/products/${encodeURIComponent(productId)}`,
-      { method: 'POST', body: JSON.stringify(patch) },
-      'admin',
-      token
-    )
-  },
-
-  async getAdminBundles(token: string): Promise<{ bundles: Bundle[] }> {
-    return medusaFetch<{ bundles: Bundle[] }>('/bundles', {}, 'admin', token)
-  },
-
-  async updateAdminBundle(token: string, bundleId: string, patch: AdminBundleUpdatePayload): Promise<{ bundle: Bundle }> {
-    return medusaFetch<{ bundle: Bundle }>(
-      `/bundles/${encodeURIComponent(bundleId)}`,
-      { method: 'POST', body: JSON.stringify(patch) },
-      'admin',
-      token
-    )
-  },
-
-  async getAdminCustomers(token: string): Promise<{ customers: AdminCustomerRecord[] }> {
-    return medusaFetch<{ customers: AdminCustomerRecord[] }>('/customers', {}, 'admin', token)
-  },
-
-  async updateAdminSettings(token: string, patch: Partial<SiteOperationalSettings>): Promise<SiteOperationalSettings> {
-    return medusaFetch<SiteOperationalSettings>(
-      '/settings/operational',
-      { method: 'POST', body: JSON.stringify(patch) },
-      'admin',
-      token
-    )
   },
 }
