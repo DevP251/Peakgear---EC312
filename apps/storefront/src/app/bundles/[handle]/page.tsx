@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { storeApi } from "@/lib/api";
 import { BundleDetailView } from "@/components/bundle/BundleDetailView";
 
+export const dynamic = "force-dynamic"
+
 interface BundlePageProps {
   params: Promise<{ handle: string }>;
 }
@@ -18,16 +20,14 @@ export async function generateMetadata({ params }: BundlePageProps): Promise<Met
     };
   }
 
-  const discount = bundle.discountPercent ?? bundle.discountPercentage;
-
   return {
-    title: `${bundle.title} - Gói Tiết Kiệm ${discount}% | PeakGear`,
+    title: `${bundle.title} | PeakGear`,
     description: bundle.description,
     alternates: {
       canonical: `/bundles/${bundle.handle}`,
     },
     openGraph: {
-      title: `${bundle.title} - Gói Tiết Kiệm ${discount}% | PeakGear`,
+      title: `${bundle.title} | PeakGear`,
       description: bundle.description,
       url: `/bundles/${bundle.handle}`,
       type: "website",

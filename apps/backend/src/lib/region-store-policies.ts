@@ -15,10 +15,10 @@ export type RegionStorePolicies = {
 
 export const DEFAULT_REGION_STORE_POLICIES: RegionStorePolicies = {
   return_window_days: 30,
-  free_returns: false,
-  shipping_rate: 10,
+  free_returns: true,
+  shipping_rate: 35000,
   handling_days_min: 0,
   handling_days_max: 1,
   transit_days_min: 2,
-  transit_days_max: 3,
+  transit_days_max: 4,
 };

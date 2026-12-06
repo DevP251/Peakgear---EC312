@@ -16,7 +16,6 @@ import type {
   FinderNearMatchProduct,
   FinderRecommendations,
   FinderRecommendedProduct,
-  GearGroup,
   Cart,
   CartItem,
   Order,
@@ -308,7 +307,7 @@ function buildPresetBundles(): Bundle[] {
       tierDiscountRate: b2_rate,
       totalWeightGrams: b2_prods.reduce((a, b) => a + (b.p.weightGrams || 800), 0),
       totalWeightFormatted: `${(b2_prods.reduce((a, b) => a + (b.p.weightGrams || 800), 0) / 1000).toFixed(1)}kg`,
-      isCustomizable: true,
+      isCustomizable: false,
       isAvailable: b2_prods.every((b) => b.p.stockStatus !== 'outofstock'),
       isPopular: true,
       components: b2_prods.map((item) => buildBundleComponentItem(item.p, item.req, item.group, item.groupName, b2_ids)),
@@ -340,7 +339,7 @@ function buildPresetBundles(): Bundle[] {
       tierDiscountRate: b3_rate,
       totalWeightGrams: b3_prods.reduce((a, b) => a + (b.p.weightGrams || 1000), 0),
       totalWeightFormatted: `${(b3_prods.reduce((a, b) => a + (b.p.weightGrams || 1000), 0) / 1000).toFixed(1)}kg`,
-      isCustomizable: true,
+      isCustomizable: false,
       isAvailable: b3_prods.every((b) => b.p.stockStatus !== 'outofstock'),
       components: b3_prods.map((item) => buildBundleComponentItem(item.p, item.req, item.group, item.groupName, b3_ids)),
       features: {
@@ -371,7 +370,7 @@ function buildPresetBundles(): Bundle[] {
       tierDiscountRate: b4_rate,
       totalWeightGrams: b4_prods.reduce((a, b) => a + (b.p.weightGrams || 1200), 0),
       totalWeightFormatted: `${(b4_prods.reduce((a, b) => a + (b.p.weightGrams || 1200), 0) / 1000).toFixed(1)}kg`,
-      isCustomizable: true,
+      isCustomizable: false,
       isAvailable: b4_prods.every((b) => b.p.stockStatus !== 'outofstock'),
       components: b4_prods.map((item) => buildBundleComponentItem(item.p, item.req, item.group, item.groupName, b4_ids)),
       features: {
@@ -1623,162 +1622,340 @@ function computeNearMatchProducts(
   }))
 }
 
-function mapCategoryToGearGroup(categoryId: string): GearGroup {
-  if (categoryId === 'backpacks') return 'backpack'
-  if (categoryId === 'footwear') return 'footwear'
-  if (categoryId === 'apparel') return 'clothing'
-  if (categoryId === 'camping-tents') return 'tent'
-  return 'accessory'
+const FINDER_BUNDLE_RATE = 10
+
+function isFinderProductInStock(product: Product): boolean {
+  return product.stockStatus !== 'outofstock' && product.stock > 0
 }
 
-function matchRelevantBundles(
-  matchedProducts: Product[],
-  ans: NormalizedFinderAnswers
-): Array<Bundle & { reasons?: string[]; reasonTags?: string[]; reasonText?: string }> {
-  // If user requested a specific single group (e.g. tent 4p, sleeping_bag <5C) and 0 products matched, stay honest
-  if (matchedProducts.length === 0) return []
+function buildFinderBundleGroups(items: FinderRecommendedProduct[]): Array<{
+  group: string
+  groupName: string
+  options: FinderRecommendedProduct[]
+  defaultProductId: string
+}> {
+  const byGroup = new Map<string, FinderRecommendedProduct[]>()
+  for (const item of items) {
+    const group = item.group || item.product.spec_filters?.group
+    if (!group) continue
+    const list = byGroup.get(group) || []
+    list.push(item)
+    byGroup.set(group, list)
+  }
 
-  const matchedIds = new Set(matchedProducts.map((p) => p.id))
-  const isAllGroups = ans.gear_groups.length === 0 || ans.gear_groups.includes('any')
-
-  return PRESET_BUNDLES.filter((bundle) => {
-    // Activity filter: preset bundles only cover hiking, trekking, camping
-    if (ans.activity !== 'any') {
-      if (bundle.activity.toLowerCase() !== ans.activity.toLowerCase()) return false
+  const groups = Array.from(byGroup.entries()).map(([group, options]) => {
+    const sorted = [...options].sort((a, b) => {
+      const stockRank = Number(isFinderProductInStock(b.product)) - Number(isFinderProductInStock(a.product))
+      if (stockRank !== 0) return stockRank
+      return b.product.price - a.product.price || a.product.id.localeCompare(b.product.id)
+    })
+    return {
+      group,
+      groupName: GEAR_GROUP_LABELS[group] || group,
+      options: sorted,
+      defaultProductId: sorted[0].product.id,
     }
+  })
 
-    if (!isAllGroups) {
-      const hasGroupOverlap = bundle.components.some((comp) => {
-        const prod = allProducts.find((p) => p.id === comp.productId)
-        const group = prod?.spec_filters?.group || (prod ? mapCategoryToGearGroup(prod.category.id) : 'accessory')
-        return ans.gear_groups.includes(group)
-      })
-      if (!hasGroupOverlap) return false
+  return groups.length >= 3 ? groups : []
+}
+
+function quoteFinderBundle(unitPrices: number[]): {
+  subtotal: number
+  discount: number
+  total: number
+  rate: number
+} {
+  const subtotal = unitPrices.reduce((sum, price) => sum + price, 0)
+  const discount = Math.round((subtotal * FINDER_BUNDLE_RATE) / 100)
+  return {
+    subtotal,
+    discount,
+    total: subtotal - discount,
+    rate: FINDER_BUNDLE_RATE,
+  }
+}
+
+export type CatalogQuery = {
+  category?: string
+  collection?: string
+  search?: string
+  brand?: string
+  priceRange?: string
+  minPrice?: number
+  maxPrice?: number
+  stockOnly?: boolean
+  sort?: string
+  page?: number
+  limit?: number
+}
+
+export function queryProductList(
+  source: Product[],
+  params?: CatalogQuery
+): { products: Product[]; count: number; totalPages: number } {
+  let list = filterProductsByCollection([...source], params?.collection)
+
+  const category = (params?.category || '').trim().toLowerCase()
+  if (category && category !== 'all' && category !== 'default') {
+    list = list.filter((p) => p.category.id.toLowerCase() === category)
+  }
+
+  if (params?.search && params.search.trim()) {
+    const q = params.search.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    list = list.filter((p) => {
+      const hay = `${p.name} ${p.brand} ${p.sku} ${p.category.name} ${p.tags?.join(' ') || ''}`
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+      return hay.includes(q)
+    })
+  }
+
+  const brand = (params?.brand || '').trim().toLowerCase()
+  if (brand && brand !== 'all' && brand !== 'default') {
+    list = list.filter((p) => p.brand.trim().toLowerCase() === brand)
+  }
+
+  const { min: resolvedMinPrice, max: resolvedMaxPrice } = resolvePriceBounds(
+    params?.priceRange,
+    params?.minPrice,
+    params?.maxPrice
+  )
+  if (resolvedMinPrice !== undefined) {
+    list = list.filter((p) => p.price >= resolvedMinPrice)
+  }
+  if (resolvedMaxPrice !== undefined) {
+    list = list.filter((p) => p.price <= resolvedMaxPrice)
+  }
+
+  if (params?.stockOnly) {
+    list = list.filter((p) => p.stockStatus !== 'outofstock')
+  }
+
+  const sort = (params?.sort || 'default').trim().toLowerCase()
+  if (sort === 'price_asc') {
+    list.sort((a, b) => a.price - b.price || a.id.localeCompare(b.id))
+  } else if (sort === 'price_desc') {
+    list.sort((a, b) => b.price - a.price || a.id.localeCompare(b.id))
+  } else if (sort === 'rating') {
+    const hasRating = list.some((p) => (p.rating ?? 0) > 0)
+    if (hasRating) {
+      list.sort(
+        (a, b) =>
+          (b.rating ?? 0) - (a.rating ?? 0) ||
+          (b.reviewCount ?? 0) - (a.reviewCount ?? 0) ||
+          a.id.localeCompare(b.id)
+      )
     }
+  } else if (sort === 'name_asc') {
+    list.sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+  }
 
-    // If user applied specific attribute filters beyond group+activity, ensure at least 1 component in bundle fits or relates
-    const hasSpecificConstraint =
-      ans.weather !== 'any' ||
-      ans.water_need !== 'any' ||
-      ans.max_item_weight !== 'any' ||
-      ans.capacity_backpack !== 'b_any' ||
-      ans.capacity_hydration !== 'h_any' ||
-      ans.tent_occupancy !== 'any' ||
-      ans.night_temperature !== 'any' ||
-      ans.max_item_price !== 'any'
+  const count = list.length
+  const rawLimit = Number(params?.limit)
+  const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.floor(rawLimit) : 12
+  const totalPages = Math.ceil(count / limit) || 1
+  const rawPage = Number(params?.page)
+  const requestedPage = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1
+  const page = Math.min(requestedPage, totalPages)
+  const paginated = list.slice((page - 1) * limit, page * limit)
 
-    if (hasSpecificConstraint) {
-      const hasMatchedComponent = bundle.components.some((c) => matchedIds.has(c.productId))
-      const bundleActivityMatches = ans.activity !== 'any' && bundle.activity === ans.activity
-      if (!hasMatchedComponent && !bundleActivityMatches) return false
+  return { products: paginated, count, totalPages }
+}
+
+export function queryCollectionBrands(
+  source: Product[],
+  collection?: string
+): Array<{ name: string; value: string; count: number }> {
+  const scoped = filterProductsByCollection(source, collection)
+  const counts = new Map<string, number>()
+  for (const p of scoped) {
+    const b = p.brand?.trim()
+    if (b) {
+      counts.set(b, (counts.get(b) || 0) + 1)
     }
+  }
+  return Array.from(counts.entries())
+    .map(([name, count]) => ({ name, value: name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'vi'))
+}
 
-    return true
-  }).map((b) => ({
-    ...b,
-    reasons: [`Tiết kiệm ${b.discountPercent}% trọn bộ`, `Phù hợp hoạt động ${b.activity}`, 'Đồng bộ các món thiết yếu'],
-    reasonTags: [`Tiết kiệm ${b.discountPercent}%`, `${b.components.length} món đồng bộ`, b.totalWeightFormatted || 'Trọng lượng tối ưu'],
-    reasonText: `Gói trang bị đồng bộ theo hoạt động ${b.activity}, giúp tối ưu chi phí hơn ${b.discountPercent}% so với mua lẻ từng món.`,
-  }))
+export function findCatalogProduct(source: Product[], handle: string): Product | null {
+  return source.find((x) => x.handle === handle || x.id === handle || x.slug === handle || x.sku === handle) || null
+}
+
+export function previewFinderOnCatalog(
+  source: Product[],
+  answers: Record<string, unknown>
+): FinderPreviewResult {
+  const ans = normalizeFinderAnswers(answers)
+  const specCatalog = source.filter((p) => Boolean(p.hasSpecFilters && p.spec_filters))
+  const matchedProducts = specCatalog.filter((p) => matchesFinderFilters(p, ans))
+  const groupCounts = computeGroupCounts(matchedProducts)
+  const activeBranches = computeActiveBranches(ans.gear_groups)
+
+  let narrowingCondition: { questionId: string; label: string } | null = null
+  let relaxationSuggestions: FinderRelaxationSuggestion[] = []
+  if (matchedProducts.length === 0) {
+    const relaxed = computeRelaxationSuggestions(specCatalog, ans)
+    relaxationSuggestions = relaxed.suggestions
+    narrowingCondition = relaxed.narrowingCondition
+  }
+
+  return {
+    matchedCount: matchedProducts.length,
+    totalSpecCatalogCount: specCatalog.length,
+    groupCounts,
+    activeBranches,
+    narrowingCondition,
+    relaxationSuggestions,
+  }
+}
+
+export function recommendFinderOnCatalog(
+  source: Product[],
+  answers: Record<string, unknown>
+): FinderRecommendations {
+  const ans = normalizeFinderAnswers(answers)
+  const specCatalog = source.filter((p) => Boolean(p.hasSpecFilters && p.spec_filters))
+  const matchedProducts = specCatalog.filter((p) => matchesFinderFilters(p, ans))
+  const groupCounts = computeGroupCounts(matchedProducts)
+
+  const recommendedProducts: FinderRecommendedProduct[] = matchedProducts.map((product) => {
+    const sf = product.spec_filters!
+    const reasonTags = buildReasonTags(product, ans)
+    const groupLabel = GEAR_GROUP_LABELS[sf.group] || sf.group
+    return {
+      slotId: product.id,
+      slotName: groupLabel,
+      group: sf.group,
+      product,
+      reasons: reasonTags,
+      reasonTags,
+      reasonText: `Đạt tiêu chuẩn lọc nhóm ${groupLabel}: ${reasonTags.join(' • ')}.`,
+    }
+  })
+
+  const relevantBundles: FinderRecommendations['bundles'] = []
+  const userChoices = buildUserChoicesSummary(ans)
+
+  const weightValues = matchedProducts
+    .map((p) => p.spec_filters?.weight_max_g ?? p.weightGrams)
+    .filter((w): w is number => typeof w === 'number' && w > 0)
+  const minWeight = weightValues.length > 0 ? Math.min(...weightValues) : 0
+  const maxWeight = weightValues.length > 0 ? Math.max(...weightValues) : 0
+
+  let totalEstimatedWeightFormatted = 'Không giới hạn'
+  if (matchedProducts.length > 0 && weightValues.length > 0) {
+    totalEstimatedWeightFormatted =
+      minWeight === maxWeight
+        ? minWeight >= 1000
+          ? `${Number((minWeight / 1000).toFixed(2))} kg`
+          : `${minWeight} g`
+        : `${minWeight >= 1000 ? `${Number((minWeight / 1000).toFixed(1))}kg` : `${minWeight}g`} – ${maxWeight >= 1000 ? `${Number((maxWeight / 1000).toFixed(1))}kg` : `${maxWeight}g`}`
+  } else if (WEIGHT_LIMITS[ans.max_item_weight]) {
+    const lim = WEIGHT_LIMITS[ans.max_item_weight]
+    totalEstimatedWeightFormatted = lim >= 1000 ? `≤ ${lim / 1000} kg/món` : `≤ ${lim} g/món`
+  }
+
+  const q6 = FINDER_QUESTIONS.find((q) => q.id === 'capacity')
+  const backpackCapLabel = q6?.groups?.[0]?.options.find((o) => o.value === ans.capacity_backpack)?.label
+  const hydrationCapLabel = q6?.groups?.[1]?.options.find((o) => o.value === ans.capacity_hydration)?.label
+  const capParts: string[] = []
+  if (hasAnyOrGroup(ans.gear_groups, ['backpack']) && ans.capacity_backpack !== 'b_any' && backpackCapLabel) {
+    capParts.push(backpackCapLabel)
+  }
+  if (hasAnyOrGroup(ans.gear_groups, ['hydration']) && ans.capacity_hydration !== 'h_any' && hydrationCapLabel) {
+    capParts.push(hydrationCapLabel)
+  }
+  const packVolume = capParts.length > 0 ? capParts.join(' • ') : 'Theo nhóm đã chọn'
+
+  const weatherOpt = FINDER_QUESTIONS.find((q) => q.id === 'weather')?.options?.find((o) => o.value === ans.weather)?.label
+  const waterOpt = FINDER_QUESTIONS.find((q) => q.id === 'water_need')?.options?.find((o) => o.value === ans.water_need)?.label
+  const fitParts: string[] = []
+  if (ans.weather !== 'any' && weatherOpt) fitParts.push(weatherOpt)
+  if (ans.water_need !== 'any' && waterOpt) fitParts.push(waterOpt)
+  const weatherFit = fitParts.length > 0 ? fitParts.join(' • ') : 'Mọi điều kiện thời tiết'
+
+  let emptyHint: string | undefined
+  let relaxationSuggestions: FinderRelaxationSuggestion[] = []
+  let nearMatchProducts: FinderNearMatchProduct[] = []
+  if (matchedProducts.length === 0) {
+    relaxationSuggestions = computeRelaxationSuggestions(specCatalog, ans).suggestions
+    nearMatchProducts = computeNearMatchProducts(specCatalog, ans)
+    if (hasAnyOrGroup(ans.gear_groups, ['tent']) && ans.tent_occupancy === 'people_4') {
+      emptyHint = 'Danh mục hiện có lều sức chứa tối đa 3 người. Bạn có thể chọn gợi ý điều chỉnh nhanh hoặc xem các mẫu lều gần nhất bên dưới.'
+    } else if (hasAnyOrGroup(ans.gear_groups, ['sleeping_bag']) && ans.night_temperature === 'below_5') {
+      emptyHint = 'Danh mục túi ngủ hiện tại có ngưỡng Comfort thấp nhất là 5°C. Bạn có thể chọn mức điều chỉnh nhanh hoặc xem các mẫu túi ngủ gần nhất bên dưới.'
+    } else {
+      emptyHint = 'Chưa có sản phẩm nào thỏa đồng thời tất cả điều kiện bạn đã chọn. Hãy chọn một gợi ý điều chỉnh nhanh hoặc tham khảo các sản phẩm gần nhất bên dưới.'
+    }
+  }
+
+  const activeGroupNames =
+    ans.gear_groups.length === 0 || ans.gear_groups.includes('any')
+      ? ['Tất cả 10 nhóm trang bị']
+      : ans.gear_groups.map((g) => GEAR_GROUP_LABELS[g] || g)
+
+  const rationale =
+    matchedProducts.length > 0
+      ? `Hệ thống đã đối chiếu thông số kỹ thuật chuẩn hóa theo từng nhóm (${activeGroupNames.join(', ')}) và tìm thấy ${matchedProducts.length} sản phẩm phù hợp.`
+      : emptyHint || 'Chưa tìm thấy sản phẩm khớp hoàn toàn với tổ hợp điều kiện hiện tại.'
+
+  const id = `REC-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
+
+  const appliedAnswers: Record<string, string | string[]> = {
+    gear_groups: ans.gear_groups,
+    activity: ans.activity,
+    weather: ans.weather,
+    water_need: ans.water_need,
+    max_item_weight: ans.max_item_weight,
+    capacity_backpack: ans.capacity_backpack,
+    capacity_hydration: ans.capacity_hydration,
+    tent_occupancy: ans.tent_occupancy,
+    night_temperature: ans.night_temperature,
+    audience: ans.audience,
+    max_item_price: ans.max_item_price,
+  }
+
+  return {
+    id,
+    isFallback: false,
+    appliedAnswers,
+    groupCounts,
+    relaxationSuggestions,
+    nearMatchProducts,
+    summary: {
+      packVolume,
+      totalEstimatedWeightGrams: maxWeight,
+      totalEstimatedWeightFormatted,
+      weatherFit,
+      rationale,
+      matchedCount: matchedProducts.length,
+      appliedGroups: activeGroupNames,
+      emptyHint,
+      userChoices,
+    },
+    products: recommendedProducts,
+    bundles: relevantBundles,
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Mock Adapter Export Implementation
 // ─────────────────────────────────────────────────────────────────────────────
 export const mockAdapter = {
-  async getProducts(params?: {
-    category?: string
-    collection?: string
-    search?: string
-    brand?: string
-    priceRange?: string
-    minPrice?: number
-    maxPrice?: number
-    stockOnly?: boolean
-    sort?: string
-    page?: number
-    limit?: number
-  }): Promise<{ products: Product[]; count: number; totalPages: number }> {
-    let list = filterProductsByCollection([...allProducts], params?.collection)
-
-    const category = (params?.category || '').trim().toLowerCase()
-    if (category && category !== 'all' && category !== 'default') {
-      list = list.filter((p) => p.category.id.toLowerCase() === category)
-    }
-
-    if (params?.search && params.search.trim()) {
-      const q = params.search.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      list = list.filter((p) => {
-        const hay = `${p.name} ${p.brand} ${p.sku} ${p.category.name} ${p.tags?.join(' ') || ''}`
-          .toLowerCase()
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '')
-        return hay.includes(q)
-      })
-    }
-
-    const brand = (params?.brand || '').trim().toLowerCase()
-    if (brand && brand !== 'all' && brand !== 'default') {
-      list = list.filter((p) => p.brand.trim().toLowerCase() === brand)
-    }
-
-    const { min: resolvedMinPrice, max: resolvedMaxPrice } = resolvePriceBounds(
-      params?.priceRange,
-      params?.minPrice,
-      params?.maxPrice
-    )
-    if (resolvedMinPrice !== undefined) {
-      list = list.filter((p) => p.price >= resolvedMinPrice)
-    }
-    if (resolvedMaxPrice !== undefined) {
-      list = list.filter((p) => p.price <= resolvedMaxPrice)
-    }
-
-    if (params?.stockOnly) {
-      list = list.filter((p) => p.stockStatus !== 'outofstock')
-    }
-
-    // Sort
-    const sort = (params?.sort || 'default').trim().toLowerCase()
-    if (sort === 'price_asc') {
-      list.sort((a, b) => a.price - b.price || a.id.localeCompare(b.id))
-    } else if (sort === 'price_desc') {
-      list.sort((a, b) => b.price - a.price || a.id.localeCompare(b.id))
-    } else if (sort === 'rating') {
-      list.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || (b.reviewCount ?? 0) - (a.reviewCount ?? 0))
-    } else if (sort === 'name_asc') {
-      list.sort((a, b) => a.name.localeCompare(b.name, 'vi'))
-    }
-
-    const count = list.length
-    const rawLimit = Number(params?.limit)
-    const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.floor(rawLimit) : 12
-    const totalPages = Math.ceil(count / limit) || 1
-    const rawPage = Number(params?.page)
-    const requestedPage = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1
-    const page = Math.min(requestedPage, totalPages)
-    const paginated = list.slice((page - 1) * limit, page * limit)
-
-    return { products: paginated, count, totalPages }
+  async getProducts(params?: CatalogQuery): Promise<{ products: Product[]; count: number; totalPages: number }> {
+    return queryProductList(allProducts, params)
   },
 
   async getCollectionBrands(collection?: string): Promise<Array<{ name: string; value: string; count: number }>> {
-    const scoped = filterProductsByCollection(allProducts, collection)
-    const counts = new Map<string, number>()
-    for (const p of scoped) {
-      const b = p.brand?.trim()
-      if (b) {
-        counts.set(b, (counts.get(b) || 0) + 1)
-      }
-    }
-    return Array.from(counts.entries())
-      .map(([name, count]) => ({ name, value: name, count }))
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'vi'))
+    return queryCollectionBrands(allProducts, collection)
   },
 
   async getProductByHandle(handle: string): Promise<Product | null> {
-    const p = allProducts.find((x) => x.handle === handle || x.id === handle || x.slug === handle || x.sku === handle)
-    return p || null
+    return findCatalogProduct(allProducts, handle)
   },
 
   async getCollections(): Promise<Collection[]> {
@@ -1798,61 +1975,14 @@ export const mockAdapter = {
     return PRESET_BUNDLES.filter((b) => b.components.some((c) => c.productId === productId))
   },
 
-  async previewBundleCustomization(bundleId: string, selectedProductIds: string[]): Promise<Bundle> {
+  async previewBundleCustomization(bundleId: string, _selectedProductIds: string[]): Promise<Bundle> {
     const baseBundle = PRESET_BUNDLES.find((b) => b.id === bundleId || b.handle === bundleId) || PRESET_BUNDLES[0]
-
-    // Ready-made bundles have locked components
-    if (!baseBundle.isCustomizable) {
-      return baseBundle
-    }
-
-    // Mandatory rule: components marked required MUST NOT be omitted
-    const requiredProductIds = baseBundle.components.filter((c) => c.required).map((c) => c.productId)
-    const effectiveSelectedIds = Array.from(new Set([...requiredProductIds, ...selectedProductIds]))
-
-    const selectedProducts: Product[] = effectiveSelectedIds
-      .map((id) => allProducts.find((p) => p.id === id))
-      .filter((p): p is Product => !!p)
-
-    const orig = selectedProducts.reduce((acc, p) => acc + p.price, 0)
-
-    // Tiered discount rule: 3 items: 10%, 4 items: 15%, 5+ items: 20%, < 3 items: 0%
-    const discountPercent = calculateBundleTierDiscount(selectedProducts.length)
-    const finalPrice = Math.round(orig * (1 - discountPercent / 100))
-    const savings = orig - finalPrice
-    const weightGrams = selectedProducts.reduce((acc, p) => acc + (p.weightGrams || 500), 0)
-    const weightFormatted = weightGrams >= 1000 ? `${(weightGrams / 1000).toFixed(1)}kg` : `${weightGrams}g`
-
-    const updatedIdsSet = new Set(selectedProducts.map((p) => p.id))
-    const updatedComponents: BundleComponent[] = selectedProducts.map((p) => {
-      const existingComp = baseBundle.components.find((c) => c.productId === p.id)
-      return buildBundleComponentItem(
-        p,
-        existingComp ? existingComp.required : false,
-        resolveCategoryGroupForProduct(p, existingComp?.categoryGroup),
-        existingComp?.groupName,
-        updatedIdsSet
-      )
-    })
-
-    const isAvailable = selectedProducts.every((p) => p.stock > 0 && p.stockStatus !== 'outofstock')
-
-    return {
-      ...baseBundle,
-      price: finalPrice,
-      bundlePrice: finalPrice,
-      originalPrice: orig,
-      savings,
-      savingsAmount: savings,
-      discountPercentage: discountPercent,
-      discountPercent,
-      tierDiscountRate: discountPercent,
-      totalWeightGrams: weightGrams,
-      totalWeightFormatted: weightFormatted,
-      isAvailable,
-      components: updatedComponents,
-    }
+    return baseBundle
   },
+
+  buildFinderBundleGroups,
+
+  quoteFinderBundle,
 
   async getFinderConfig(activity?: string): Promise<FinderQuestion[]> {
     if (activity) {
@@ -1866,28 +1996,7 @@ export const mockAdapter = {
   },
 
   async previewFinderMatch(answers: Record<string, unknown>): Promise<FinderPreviewResult> {
-    const ans = normalizeFinderAnswers(answers)
-    const specCatalog = allProducts.filter((p) => Boolean(p.hasSpecFilters && p.spec_filters))
-    const matchedProducts = specCatalog.filter((p) => matchesFinderFilters(p, ans))
-    const groupCounts = computeGroupCounts(matchedProducts)
-    const activeBranches = computeActiveBranches(ans.gear_groups)
-
-    let narrowingCondition: { questionId: string; label: string } | null = null
-    let relaxationSuggestions: FinderRelaxationSuggestion[] = []
-    if (matchedProducts.length === 0) {
-      const relaxed = computeRelaxationSuggestions(specCatalog, ans)
-      relaxationSuggestions = relaxed.suggestions
-      narrowingCondition = relaxed.narrowingCondition
-    }
-
-    return {
-      matchedCount: matchedProducts.length,
-      totalSpecCatalogCount: specCatalog.length,
-      groupCounts,
-      activeBranches,
-      narrowingCondition,
-      relaxationSuggestions,
-    }
+    return previewFinderOnCatalog(allProducts, answers)
   },
 
   recentRecommendations: {} as Record<string, FinderRecommendations>,
@@ -1905,132 +2014,8 @@ export const mockAdapter = {
   },
 
   async submitFinderAnswers(answers: Record<string, unknown>): Promise<FinderRecommendations> {
-    const ans = normalizeFinderAnswers(answers)
-    const specCatalog = allProducts.filter((p) => Boolean(p.hasSpecFilters && p.spec_filters))
-    const matchedProducts = specCatalog.filter((p) => matchesFinderFilters(p, ans))
-    const groupCounts = computeGroupCounts(matchedProducts)
-
-    const recommendedProducts: FinderRecommendedProduct[] = matchedProducts.map((product) => {
-      const sf = product.spec_filters!
-      const reasonTags = buildReasonTags(product, ans)
-      const groupLabel = GEAR_GROUP_LABELS[sf.group] || sf.group
-      return {
-        slotId: product.id,
-        slotName: groupLabel,
-        group: sf.group,
-        product,
-        reasons: reasonTags,
-        reasonTags,
-        reasonText: `Đạt tiêu chuẩn lọc nhóm ${groupLabel}: ${reasonTags.join(' • ')}.`,
-      }
-    })
-
-    const relevantBundles = matchRelevantBundles(matchedProducts, ans)
-    const userChoices = buildUserChoicesSummary(ans)
-
-    // Summary metrics derived directly from matched products & constraints (no invented metrics)
-    const weightValues = matchedProducts
-      .map((p) => p.spec_filters?.weight_max_g ?? p.weightGrams)
-      .filter((w): w is number => typeof w === 'number' && w > 0)
-    const minWeight = weightValues.length > 0 ? Math.min(...weightValues) : 0
-    const maxWeight = weightValues.length > 0 ? Math.max(...weightValues) : 0
-
-    let totalEstimatedWeightFormatted = 'Không giới hạn'
-    if (matchedProducts.length > 0 && weightValues.length > 0) {
-      totalEstimatedWeightFormatted =
-        minWeight === maxWeight
-          ? minWeight >= 1000
-            ? `${Number((minWeight / 1000).toFixed(2))} kg`
-            : `${minWeight} g`
-          : `${minWeight >= 1000 ? `${Number((minWeight / 1000).toFixed(1))}kg` : `${minWeight}g`} – ${maxWeight >= 1000 ? `${Number((maxWeight / 1000).toFixed(1))}kg` : `${maxWeight}g`}`
-    } else if (WEIGHT_LIMITS[ans.max_item_weight]) {
-      const lim = WEIGHT_LIMITS[ans.max_item_weight]
-      totalEstimatedWeightFormatted = lim >= 1000 ? `≤ ${lim / 1000} kg/món` : `≤ ${lim} g/món`
-    }
-
-    const q6 = FINDER_QUESTIONS.find((q) => q.id === 'capacity')
-    const backpackCapLabel = q6?.groups?.[0]?.options.find((o) => o.value === ans.capacity_backpack)?.label
-    const hydrationCapLabel = q6?.groups?.[1]?.options.find((o) => o.value === ans.capacity_hydration)?.label
-    const capParts: string[] = []
-    if (hasAnyOrGroup(ans.gear_groups, ['backpack']) && ans.capacity_backpack !== 'b_any' && backpackCapLabel) {
-      capParts.push(backpackCapLabel)
-    }
-    if (hasAnyOrGroup(ans.gear_groups, ['hydration']) && ans.capacity_hydration !== 'h_any' && hydrationCapLabel) {
-      capParts.push(hydrationCapLabel)
-    }
-    const packVolume = capParts.length > 0 ? capParts.join(' • ') : 'Theo nhóm đã chọn'
-
-    const weatherOpt = FINDER_QUESTIONS.find((q) => q.id === 'weather')?.options?.find((o) => o.value === ans.weather)?.label
-    const waterOpt = FINDER_QUESTIONS.find((q) => q.id === 'water_need')?.options?.find((o) => o.value === ans.water_need)?.label
-    const fitParts: string[] = []
-    if (ans.weather !== 'any' && weatherOpt) fitParts.push(weatherOpt)
-    if (ans.water_need !== 'any' && waterOpt) fitParts.push(waterOpt)
-    const weatherFit = fitParts.length > 0 ? fitParts.join(' • ') : 'Mọi điều kiện thời tiết'
-
-    let emptyHint: string | undefined
-    let relaxationSuggestions: FinderRelaxationSuggestion[] = []
-    let nearMatchProducts: FinderNearMatchProduct[] = []
-    if (matchedProducts.length === 0) {
-      relaxationSuggestions = computeRelaxationSuggestions(specCatalog, ans).suggestions
-      nearMatchProducts = computeNearMatchProducts(specCatalog, ans)
-      if (hasAnyOrGroup(ans.gear_groups, ['tent']) && ans.tent_occupancy === 'people_4') {
-        emptyHint = 'Danh mục hiện có lều sức chứa tối đa 3 người. Bạn có thể chọn gợi ý điều chỉnh nhanh hoặc xem các mẫu lều gần nhất bên dưới.'
-      } else if (hasAnyOrGroup(ans.gear_groups, ['sleeping_bag']) && ans.night_temperature === 'below_5') {
-        emptyHint = 'Danh mục túi ngủ hiện tại có ngưỡng Comfort thấp nhất là 5°C. Bạn có thể chọn mức điều chỉnh nhanh hoặc xem các mẫu túi ngủ gần nhất bên dưới.'
-      } else {
-        emptyHint = 'Chưa có sản phẩm nào thỏa đồng thời tất cả điều kiện bạn đã chọn. Hãy chọn một gợi ý điều chỉnh nhanh hoặc tham khảo các sản phẩm gần nhất bên dưới.'
-      }
-    }
-
-    const activeGroupNames =
-      ans.gear_groups.length === 0 || ans.gear_groups.includes('any')
-        ? ['Tất cả 10 nhóm trang bị']
-        : ans.gear_groups.map((g) => GEAR_GROUP_LABELS[g] || g)
-
-    const rationale =
-      matchedProducts.length > 0
-        ? `Hệ thống đã đối chiếu thông số kỹ thuật chuẩn hóa theo từng nhóm (${activeGroupNames.join(', ')}) và tìm thấy ${matchedProducts.length} sản phẩm phù hợp.`
-        : emptyHint || 'Chưa tìm thấy sản phẩm khớp hoàn toàn với tổ hợp điều kiện hiện tại.'
-
-    const id = `REC-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
-
-    const appliedAnswers: Record<string, string | string[]> = {
-      gear_groups: ans.gear_groups,
-      activity: ans.activity,
-      weather: ans.weather,
-      water_need: ans.water_need,
-      max_item_weight: ans.max_item_weight,
-      capacity_backpack: ans.capacity_backpack,
-      capacity_hydration: ans.capacity_hydration,
-      tent_occupancy: ans.tent_occupancy,
-      night_temperature: ans.night_temperature,
-      audience: ans.audience,
-      max_item_price: ans.max_item_price,
-    }
-
-    const rec: FinderRecommendations = {
-      id,
-      isFallback: false,
-      appliedAnswers,
-      groupCounts,
-      relaxationSuggestions,
-      nearMatchProducts,
-      summary: {
-        packVolume,
-        totalEstimatedWeightGrams: maxWeight,
-        totalEstimatedWeightFormatted,
-        weatherFit,
-        rationale,
-        matchedCount: matchedProducts.length,
-        appliedGroups: activeGroupNames,
-        emptyHint,
-        userChoices,
-      },
-      products: recommendedProducts,
-      bundles: relevantBundles,
-    }
-
-    this.recentRecommendations[id] = rec
+    const rec = recommendFinderOnCatalog(allProducts, answers)
+    if (rec.id) this.recentRecommendations[rec.id] = rec
     return rec
   },
 
@@ -2038,28 +2023,10 @@ export const mockAdapter = {
     const subtotal = items.reduce((acc, it) => acc + it.price * it.quantity, 0)
     const itemCount = items.reduce((acc, it) => acc + it.quantity, 0)
 
-    const bundleGroups = new Map<string, CartItem[]>()
-    for (const it of items) {
-      if (it.bundleId) {
-        const grp = bundleGroups.get(it.bundleId) || []
-        grp.push(it)
-        bundleGroups.set(it.bundleId, grp)
-      }
-    }
-
-    let bundleDiscount = 0
-    for (const [bundleId, groupItems] of bundleGroups.entries()) {
-      const groupSubtotal = groupItems.reduce((acc, it) => acc + it.price * it.quantity, 0)
-      const explicitRate = groupItems.find((it) => typeof it.bundleDiscountRate === 'number')?.bundleDiscountRate
-      const basePreset = PRESET_BUNDLES.find((b) => b.id === bundleId)
-      const ratePercent =
-        explicitRate !== undefined
-          ? explicitRate
-          : basePreset && !basePreset.isCustomizable
-          ? basePreset.discountPercent ?? basePreset.discountPercentage
-          : calculateBundleTierDiscount(groupItems.length)
-      bundleDiscount += Math.round((groupSubtotal * ratePercent) / 100)
-    }
+    const bundleDiscount = items.reduce((sum, it) => {
+      if (typeof it.discountAmount !== 'number' || it.discountAmount <= 0) return sum
+      return sum + it.discountAmount
+    }, 0)
 
     const netSubtotal = Math.max(0, subtotal - bundleDiscount)
     const isFreeShipping = netSubtotal >= SITE_LEGAL.freeShippingThreshold

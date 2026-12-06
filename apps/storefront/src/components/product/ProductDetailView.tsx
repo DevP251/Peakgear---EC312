@@ -72,9 +72,9 @@ export function ProductDetailView({ product, relatedBundles }: ProductDetailView
     setTimeout(() => setIsAdding(false), 500);
   };
 
-  const handleBuyNow = () => {
+  const handleBuyNow = async () => {
     if (isOutOfStock) return;
-    addItem(
+    const added = await addItem(
       product,
       quantity,
       selectedVariant?.color || undefined,
@@ -84,7 +84,7 @@ export function ProductDetailView({ product, relatedBundles }: ProductDetailView
       currentPrice,
       selectedVariant?.sku
     );
-    router.push("/checkout");
+    if (added) router.push("/checkout");
   };
 
   return (
@@ -411,13 +411,13 @@ export function ProductDetailView({ product, relatedBundles }: ProductDetailView
             <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#F97316]">
-                  Complete Your Kit • Tiết Kiệm Gói
+                  Combo đi kèm
                 </span>
                 <h2 className="text-2xl font-extrabold text-[#111827] tracking-tight mt-1">
                   Hoàn Thiện Bộ Trang Bị Của Bạn
                 </h2>
                 <p className="text-xs text-[#64748B] mt-1">
-                  Sản phẩm này nằm trong các gói trang bị đồng bộ. Mua cả bộ để nhận mức chiết khấu tốt nhất và tránh mua trùng lặp.
+                  Sản phẩm này nằm trong các combo giá cố định.
                 </p>
               </div>
             </div>
@@ -431,7 +431,7 @@ export function ProductDetailView({ product, relatedBundles }: ProductDetailView
                       <div className="mb-2 px-3 py-1.5 rounded-xl bg-[#16A34A]/10 border border-[#16A34A]/20 text-[11px] font-bold text-[#16A34A] flex items-center gap-1.5">
                         <span>✓</span>
                         <span>
-                          Sản phẩm bạn đang xem đã nằm trong gói này — chọn trọn gói để tiết kiệm {b.discountPercent}%!
+                          Sản phẩm bạn đang xem nằm trong combo này.
                         </span>
                       </div>
                     )}

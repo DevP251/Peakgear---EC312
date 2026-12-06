@@ -42,8 +42,8 @@
 - `/checkout` — Checkout (Thanh toán 5 bước)
 - `/order/confirmed` — Order Confirmation (Xác nhận đơn hàng)
 - `/gear-finder` — Smart Gear-Finder Wizard (Bộ định vị trang bị)
-- `/gear-finder/results/[id]` — Gear-Finder Results (Kết quả tư vấn 2 Tab)
-- `/bundles/[handle]` — Bundle Detail / Builder (Gói sản phẩm & Bộ tự ráp)
+- `/gear-finder/results/[id]` — Kết quả lọc: tab sản phẩm lẻ và tab một bundle (từ 3 nhóm trở lên)
+- `/bundles/[handle]` — Combo cố định, giá bán cố định, không tùy chỉnh món
 - `/policies/[slug]` — 5 Trang chính sách pháp lý TMĐT Việt Nam
 
 ### 2.2. Global Header & Các Điều Cấm Bắt Buộc
@@ -54,7 +54,7 @@
 - **QUY TẮC CẤM TUYỆT ĐỐI:**
   1. **CẤM** đặt Smart Finder lên Header chính hoặc thanh điều hướng toàn trang.
   2. **CẤM** đưa câu hỏi Finder vào Search Overlay hoặc coi Finder như một bộ lọc của Catalog.
-  3. **CẤM** đưa Bundle lên thanh điều hướng chính (Global Nav) ở bản MVP (Bundle chỉ được tiếp cận qua PDP, Finder Results hoặc trang chi tiết riêng).
+  3. **CẤM** đưa Gear-Finder hay combo lên thanh điều hướng chính. Bundle từ kết quả lọc chỉ có trên trang kết quả Gear-Finder. Combo cố định có trên trang chủ, trang sản phẩm liên quan và `/bundles/[handle]`.
 
 ### 2.3. Thứ tự chuẩn 7 Section của Homepage (`/`)
 1. **Header** (Global)
@@ -62,7 +62,7 @@
 3. **Smart Finder Feature Banner** (Eyebrow *"PEAKGEAR GEAR FINDER"*, Tiêu đề *"Chưa biết chọn trang bị nào?"*, mô tả tối đa 2 dòng, CTA cam `#F97316` *"Tìm trang bị phù hợp"* dẫn tới `/gear-finder`).
 4. **Danh mục hoạt động** (Trekking / Hiking / Camping).
 5. **Sản phẩm nổi bật** (Truy xuất từ Adapter/Catalog, không hard-code).
-6. **Smart Bundle nổi bật** (Truy xuất từ Adapter; tự động ẩn nếu rỗng).
+6. **Combo cố định** (giá bán cố định của từng gói; ẩn nếu không có gói).
 7. **Footer** (Global).
 
 ---
@@ -72,7 +72,7 @@
 ### 3.1. Adapter Boundary (`src/lib/api/`)
 - Mọi truy xuất dữ liệu từ giao diện phải đi qua interface chuẩn `src/lib/api/index.ts`.
 - Chuyển đổi linh hoạt qua biến môi trường `NEXT_PUBLIC_USE_MOCK_DATA=true|false`.
-- **Ràng buộc nghiệp vụ tối thượng:** Toàn bộ công thức tính toán tổng tiền, chiết khấu Bundle, phí vận chuyển, tồn kho và thuật toán gợi ý Finder bắt buộc nằm trong Adapter/Backend. **Component giao diện CHỈ render kết quả trả về, tuyệt đối không tự tính giá cuối hay tự gán % chiết khấu**.
+- **Ràng buộc nghiệp vụ:** Lọc Gear-Finder chạy trên client sau khi đã có danh sách sản phẩm. Giảm 10% chỉ của bundle từ kết quả lọc, giá cố định của combo, tổng giỏ, phí vận chuyển và tồn kho lấy từ cart server. **Component giao diện không tự nhân 10% và không tự tính giá sau giảm.** Mã giảm công khai không được UI tự áp vào combo; mã đó đi qua promotion của giỏ khi combo đủ điều kiện.
 
 ### 3.2. Chống dữ liệu giả (Anti-Fake Policy)
 - **Review / Đánh giá:** KHÔNG hiển thị số sao hoặc số lượt đánh giá giả lập nếu dataset không có review thật.
@@ -93,22 +93,27 @@
 ### 4.2. Product Detail (`/products/[handle]`)
 - Bố cục 2 cột: Trái là `ProductGallery` (ảnh lớn + thumbnails); Phải là thông tin sản phẩm, giá, mô tả ngắn, `VariantSelector` (bắt buộc chọn phân loại trước khi thêm giỏ), số lượng và nút mua hàng lớn (`min-height: 48px`).
 - Ngay dưới nút mua hàng: **3 cam kết Trust Signals** (*Đổi trả 30 ngày miễn phí • Bảo hành chính hãng • Giao nhanh 2h nội thành*) và bảng thông số kỹ thuật chi tiết.
-- Section **"Complete Your Kit / Hoàn thiện bộ trang bị của bạn"** đặt dưới vùng mua hàng chính: Hiển thị 2–3 bundle liên quan, nêu rõ sản phẩm đang xem đã nằm trong gói để tránh mua trùng.
+- Có thể hiện combo cố định liên quan. Mỗi combo là một sản phẩm giá cố định, không hiện mức giảm bậc và không cho đổi món trong gói.
 
 ### 4.3. Smart Gear-Finder (`/gear-finder` & `/gear-finder/results/[id]`)
 - Xây dựng theo **Config-driven Wizard Engine** (cấu hình động `FinderQuestion`).
 - Áp dụng triết lý tối giản kỹ thuật của **Hyperlite Mountain Gear**: Mỗi màn hình tập trung 1 câu hỏi rõ ràng, thanh tiến độ mảnh (`Bước 1/4`), nút Quay lại / Tiếp tục (disable nếu câu bắt buộc chưa trả lời).
-- **Trang kết quả:** 2 Tab rõ rệt *"Sản phẩm phù hợp (count)"* và *"Bộ trang bị phù hợp (count)"*. Mỗi đề xuất có khối *"Vì sao được đề xuất?"* chứa reason tags thực tế.
+- Câu trả lời lọc danh sách sản phẩm trên client. Không gọi API quiz riêng.
+- **Trang kết quả có 2 tab:**
+  - **Sản phẩm lẻ:** danh sách sau khi lọc. Thêm từng món vào giỏ như sản phẩm thường, không giảm giá.
+  - **Bundle:** một bộ tách khỏi combo cố định. Dưới 3 nhóm thì tab trống. Từ 3 nhóm trở lên, mỗi nhóm còn sản phẩm góp một món. Mặc định chọn sản phẩm còn hàng, rồi giá thấp nhất. Khách đổi món trong cùng nhóm của tập đã lọc. Nút thêm bộ gọi `POST /store/carts/:id/bundles`. Giá sau giảm 10% hiển thị từ cart server trả về. Mức giảm này không phải mã khách gõ.
 
-### 4.4. Smart Bundle (`/bundles/[handle]`)
-- Áp dụng cấu trúc đóng gói trực quan của **Near Zero**:
-  - Hỗ trợ 3 trạng thái: *Ready-made*, *Customizable*, và *Unavailable*.
-  - Hiển thị 3 chỉ số vàng: **Số lượng món** • **Tổng trọng lượng ước tính** • **Mức tiết kiệm gói**.
-  - Danh sách thành phần phân định rõ **Món bắt buộc** và **Món tùy chọn / thay thế** (nút *"Tùy chỉnh"* mở inline/drawer selector).
-  - **Sticky Summary Bar:** Cố định cạnh đáy/cột phải, cập nhật thời gian thực tổng tiền và trạng thái hợp lệ.
+### 4.4. Combo cố định (`/bundles/[handle]`)
+- Một sản phẩm, giá bán cố định, không tùy chỉnh thành phần.
+- Thêm vào giỏ thành một dòng ở giá đó. Không gắn adjustment 10% của bundle Gear-Finder.
+- Mã giảm công khai, nếu có, áp khi combo đủ điều kiện của mã, cùng cách với sản phẩm thường.
 
-### 4.5. Cart & Checkout (Tuân thủ Pháp luật TMĐT Việt Nam)
-- **Cart (`/cart`):** Gom nhóm các món thuộc cùng một Bundle thành khối `BundleCartGroup`. Khóa nút tăng giảm khi request đang xử lý để chống bấm lặp.
+### 4.5. Giỏ hàng
+- Các line item của bundle Gear-Finder cùng `bundle_id` hiển thị thành một khối. Giá sau giảm lấy từ cart.
+- Combo cố định hiển thị một dòng với giá cố định.
+
+### 4.6. Cart & Checkout (Tuân thủ Pháp luật TMĐT Việt Nam)
+- **Cart (`/cart`):** Gom khối bundle Gear-Finder theo `bundle_id`. Combo là một dòng. Khóa nút tăng giảm khi request đang xử lý để chống bấm lặp.
 - **Checkout (`/checkout`):** 5 bước chuẩn Medusa. Validate định dạng số điện thoại di động Việt Nam (`/^(0|\+84)\d{9}$/`). Minh bạch đơn vị VNĐ và thuế VAT 8% đã bao gồm.
 - **Cam kết điều khoản bắt buộc:** Bắt buộc có checkbox **chưa được tích sẵn**: *"Tôi đã đọc và đồng ý với Điều kiện giao dịch chung & Chính sách bảo vệ thông tin cá nhân của PeakGear"* trước khi mở khóa nút Đặt hàng.
 - **5 Trang chính sách pháp lý thực tế tại `/policies/[slug]`:**

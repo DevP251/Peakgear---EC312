@@ -13,7 +13,7 @@ import { useCart } from '@/lib/cart-context'
 import type { CartItem } from '@/types/storefront'
 
 export function CartDrawer() {
-  const { cart, items, updateQuantity, removeItem, isDrawerOpen, closeDrawer, addItem } = useCart()
+  const { cart, items, updateQuantity, removeItem, removeFinderBundle, removingBundleId, isDrawerOpen, closeDrawer } = useCart()
   const router = useRouter()
   const [updatingId, setUpdatingId] = useState<string | null>(null)
 
@@ -46,9 +46,9 @@ export function CartDrawer() {
     const standalones: CartItem[] = []
 
     items.forEach((item) => {
-      if (item.bundleId) {
+      if (item.bundleSource === 'finder' && item.bundleId) {
         if (!groups[item.bundleId]) {
-          groups[item.bundleId] = { bundleTitle: item.bundleTitle || 'Gói Bundle Trang Bị', items: [] }
+          groups[item.bundleId] = { bundleTitle: item.bundleTitle || 'Bộ trang bị Gear-Finder', items: [] }
         }
         groups[item.bundleId].items.push(item)
       } else {
@@ -153,14 +153,15 @@ export function CartDrawer() {
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#F97316]/10 text-[#F97316]">
-                        Gói Combo
+                        Gear-Finder
                       </span>
                       <button
                         type="button"
-                        onClick={() => group.items.forEach((it) => removeItem(it.id))}
-                        className="text-[11px] font-semibold text-[#DC2626] hover:underline"
+                        onClick={() => void removeFinderBundle(bId)}
+                        disabled={removingBundleId !== null}
+                        className="text-[11px] font-semibold text-[#DC2626] hover:underline disabled:opacity-50"
                       >
-                        Xóa bộ
+                        {removingBundleId === bId ? 'Đang xóa...' : 'Xóa bộ'}
                       </button>
                     </div>
                   </div>
@@ -202,6 +203,9 @@ export function CartDrawer() {
                   <div className="flex-1 min-w-0 flex flex-col justify-between">
                     <div>
                       <h4 className="text-xs font-bold text-[#111827] line-clamp-1 leading-tight">{item.name}</h4>
+                      {item.bundleSource === 'preset' ? (
+                        <p className="text-[11px] text-[#64748B] mt-0.5">Combo</p>
+                      ) : null}
                       {(item.variantColor || item.variantSize) && (
                         <p className="text-[11px] text-[#64748B] mt-0.5">
                           {[item.variantColor, item.variantSize].filter(Boolean).join(' · ')}
@@ -250,47 +254,6 @@ export function CartDrawer() {
                 </div>
               ))}
 
-              {/* 2 AOV Booster Accessories (Decathlon Standard) */}
-              <div className="pt-4 border-t border-[#CBD5E1]">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#64748B] mb-2">
-                  Mua kèm giá tốt cho chuyến đi
-                </p>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between p-2 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-xs">
-                    <div>
-                      <p className="font-semibold text-[#111827]">Vớ thể thao dã ngoại kháng khuẩn</p>
-                      <span className="font-bold text-[#F97316] tabular-nums">65.000 đ</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        addItem({
-                          id: 'addon-socks',
-                          sku: 'ADDON-SOCK',
-                          handle: 'vo-the-thao-da-ngoai',
-                          name: 'Vớ thể thao dã ngoại kháng khuẩn',
-                          brand: 'Forclaz',
-                          category: { id: 'apparel', name: 'Phụ kiện trang phục' },
-                          activities: ['trekking', 'hiking'],
-                          price: 65000,
-                          regularPrice: 85000,
-                          discountPercentage: 23,
-                          onSale: true,
-                          stock: 50,
-                          stockStatus: 'instock',
-                          weightGrams: 45,
-                          images: ['/images/placeholder.svg'],
-                          thumbnail: '/images/placeholder.svg',
-                          description: 'Chất liệu vi sợi thoáng khí chống phồng rộp bàn chân khi leo núi đường dài.',
-                        })
-                      }
-                      className="px-2.5 py-1 rounded bg-[#111827] text-white font-bold text-xs hover:bg-[#F97316]"
-                    >
-                      + Thêm
-                    </button>
-                  </div>
-                </div>
-              </div>
             </>
           )}
         </div>
@@ -305,7 +268,7 @@ export function CartDrawer() {
               </div>
               {(cart.bundleDiscount ?? 0) > 0 && (
                 <div className="flex justify-between text-[#16A34A] font-semibold">
-                  <dt>Ưu đãi gói Bundle</dt>
+                  <dt>Giảm bộ Gear-Finder</dt>
                   <dd className="font-mono tabular-nums price-num">-{(cart.bundleDiscount ?? 0).toLocaleString('vi-VN')} đ</dd>
                 </div>
               )}

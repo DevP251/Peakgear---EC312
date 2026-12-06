@@ -6,6 +6,8 @@ import { storeApi } from "@/lib/api";
 import { ProductCard } from "@/components/product/ProductCard";
 import { BundleCard } from "@/components/bundle/BundleCard";
 
+export const dynamic = "force-dynamic"
+
 export const metadata: Metadata = {
   title: "PeakGear — Trang bị Leo núi, Trekking & Cắm trại Chuyên nghiệp",
   description:
@@ -282,14 +284,14 @@ export default async function HomePage() {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#F97316]">
-                  Tiết Kiệm Lên Đến 20%
+                  Combo giá cố định
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#111827] tracking-tight mt-1">
                   Gói Trang Bị Đồng Bộ (Smart Bundles)
                 </h2>
               </div>
               <p className="text-sm text-[#64748B] max-w-lg">
-                Chọn gói tiêu chuẩn sẵn có để tối đa mức giảm, hoặc tùy chỉnh từng phân hệ theo đúng món bạn cần.
+                Mỗi combo là một sản phẩm với một giá bán cố định.
               </p>
             </div>
 

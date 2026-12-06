@@ -151,6 +151,7 @@ export interface BundleComponent {
 
 export interface Bundle {
   id: string
+  variantId?: string
   handle: string
   title: string
   subtitle: string
@@ -200,6 +201,9 @@ export interface CartItem {
   weightFormatted?: string
   bundleId?: string
   bundleTitle?: string
+  bundleSource?: 'finder' | 'preset'
+  medusaLineId?: string
+  discountAmount?: number
   bundleDiscountRate?: number
   product?: Product
 }

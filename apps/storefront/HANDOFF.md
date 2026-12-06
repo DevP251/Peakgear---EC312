@@ -1,5 +1,11 @@
 # PeakGear Storefront – Technical Handoff Document
 
+> **Hợp đồng hiện tại (2026-12-05).** Phần API phía dưới mô tả bản frontend cũ và không còn là việc backend phải làm. Lấy nghiệp vụ từ [`docs/PROJECT_SPEC.md`](../../docs/PROJECT_SPEC.md).
+>
+> - Gear-Finder lọc trên client sau `GET /store/products`. Không có `POST /store/gear-finder`.
+> - Bundle từ kết quả lọc cần từ 3 nhóm trở lên, có thể nhiều hơn. `POST /store/carts/:id/bundles` giảm 10% không công khai chỉ trên các dòng của bộ đó.
+> - Combo cố định là một sản phẩm với giá bán cố định. Không tùy chỉnh món, không giảm bậc 10/15/20. Mã giảm công khai áp như sản phẩm thường khi combo đủ điều kiện.
+>
 > **Version:** 1.0 · **Date:** 2026-11-24  
 > **FE Status:** Phase P2 complete — 0 TypeScript errors, 0 ESLint warnings  
 > **Audience:** Backend Team (MedusaJS v2) · Product Owner (PO)

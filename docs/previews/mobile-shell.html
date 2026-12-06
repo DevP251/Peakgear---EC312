@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Peakgear — khung app</title>
+  <style>
+    :root {
+      --text: #111827;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --accent: #f97316;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #dbe3ee;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      color: var(--text);
+    }
+
+    .stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      padding: 32px 16px;
+    }
+
+    .note {
+      margin: 0;
+      font-size: 13px;
+      color: #475569;
+    }
+
+    .phone {
+      width: 390px;
+      height: 844px;
+      background: #0f172a;
+      border-radius: 44px;
+      padding: 12px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+    }
+
+    .screen {
+      height: 100%;
+      background: var(--bg);
+      border-radius: 34px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .status {
+      height: 28px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 0 22px 4px;
+      font-size: 12px;
+      font-weight: 650;
+      background: var(--card);
+    }
+
+    .header {
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px 0 12px;
+      background: var(--card);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--text);
+      color: white;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    .logo span { color: var(--accent); }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--text);
+      position: relative;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .dot {
+      position: absolute;
+      top: 7px;
+      right: 8px;
+      width: 7px;
+      height: 7px;
+      border-radius: 99px;
+      background: var(--accent);
+      border: 1.5px solid white;
+    }
+
+    .badge {
+      position: absolute;
+      top: 2px;
+      right: 1px;
+      min-width: 15px;
+      height: 15px;
+      padding: 0 3px;
+      border-radius: 99px;
+      background: var(--accent);
+      color: white;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 15px;
+      text-align: center;
+    }
+
+    .search-wrap {
+      display: none;
+      padding: 0 16px 12px;
+      background: var(--card);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .search-wrap.on { display: block; }
+
+    .search {
+      height: 40px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      color: #94a3b8;
+      font-size: 14px;
+    }
+
+    .body {
+      flex: 1;
+      padding: 16px 16px 92px;
+      overflow: auto;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      overflow: auto;
+      padding-bottom: 4px;
+    }
+
+    .combo, .card, .option, .order, .menu {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+    }
+
+    .combo {
+      min-width: 200px;
+      padding: 12px;
+    }
+
+    .ph {
+      height: 84px;
+      border-radius: 12px;
+      background: #e8eef5;
+      margin-bottom: 10px;
+    }
+
+    .ph.sm { height: 72px; }
+
+    .name {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .price {
+      margin: 4px 0 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .muted {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .card { padding: 10px; }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      overflow: auto;
+    }
+
+    .chip {
+      border: 1px solid var(--line);
+      background: var(--card);
+      border-radius: 99px;
+      padding: 6px 12px;
+      font: inherit;
+      font-size: 13px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .chip.on {
+      background: var(--text);
+      color: white;
+      border-color: var(--text);
+    }
+
+    .progress {
+      height: 4px;
+      background: #e2e8f0;
+      border-radius: 99px;
+      margin: 8px 0 16px;
+    }
+
+    .progress span {
+      display: block;
+      width: 25%;
+      height: 100%;
+      background: var(--accent);
+      border-radius: 99px;
+    }
+
+    .option {
+      width: 100%;
+      text-align: left;
+      padding: 14px;
+      margin-bottom: 8px;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .option strong { display: block; font-size: 15px; }
+    .option.on { border-color: var(--text); background: #fff7ed; }
+
+    .cta {
+      width: 100%;
+      height: 46px;
+      margin-top: 8px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: white;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .order {
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+
+    .order-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 99px;
+      background: #fff7ed;
+      color: #c2410c;
+    }
+
+    .status-pill.done {
+      background: #ecfdf5;
+      color: #047857;
+    }
+
+    .menu {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      margin-bottom: 8px;
+      font-size: 15px;
+      font-weight: 650;
+    }
+
+    .profile {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 16px;
+      background: var(--text);
+      color: white;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+    }
+
+    .hero {
+      margin: -16px -16px 16px;
+      padding: 22px 16px 16px;
+      color: white;
+      background:
+        linear-gradient(105deg, rgba(17, 24, 39, 0.94) 10%, rgba(17, 24, 39, 0.45)),
+        url("https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?q=80&w=900&auto=format&fit=crop") center/cover;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #facc15;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    .hero h2 {
+      margin: 12px 0 8px;
+      color: white;
+      font-size: 22px;
+      line-height: 1.2;
+      letter-spacing: -0.03em;
+    }
+
+    .hero p { color: #e2e8f0; font-size: 13px; }
+
+    .hero-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+
+    .btn {
+      height: 42px;
+      border-radius: 12px;
+      border: 0;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn.solid { background: var(--accent); color: white; }
+    .btn.ghost { background: rgba(255, 255, 255, 0.1); color: white; border: 1px solid rgba(255, 255, 255, 0.25); }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .metrics div { padding: 0 8px; }
+    .metrics div + div { border-left: 1px solid rgba(255, 255, 255, 0.15); }
+    .metrics strong { display: block; font-size: 16px; }
+    .metrics span { display: block; margin-top: 2px; font-size: 10px; color: #cbd5e1; }
+
+    .eyebrow {
+      margin: 0 0 4px;
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .finder-banner {
+      background: #111827;
+      color: white;
+      border-radius: 20px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+
+    .finder-banner .eyebrow { color: #facc15; }
+    .finder-banner h2 { color: white; font-size: 18px; margin-bottom: 6px; }
+    .finder-banner p { color: #cbd5e1; font-size: 12px; }
+    .finder-banner .btn { width: 100%; margin-top: 12px; }
+
+    .activity {
+      display: block;
+      height: 148px;
+      border-radius: 16px;
+      overflow: hidden;
+      position: relative;
+      margin-bottom: 10px;
+      color: white;
+    }
+
+    .activity img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .activity div {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 28px 12px 12px;
+      background: linear-gradient(transparent, #111827);
+    }
+
+    .activity strong { display: block; font-size: 15px; }
+    .activity span { font-size: 11px; color: #e2e8f0; }
+
+    .pcard {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .pcard .shot {
+      height: 110px;
+      background: #f8fafc center/cover;
+    }
+
+    .pcard .meta { padding: 10px; }
+    .brand { margin: 0; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; }
+    .pcard h3 { margin: 4px 0; font-size: 13px; line-height: 1.3; min-height: 34px; }
+    .add {
+      width: 100%;
+      height: 32px;
+      margin-top: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: white;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .bundle-top {
+      display: flex;
+      justify-content: space-between;
+      background: #111827;
+      color: #facc15;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding: 8px 12px;
+    }
+
+    .page-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .page-title h2 { margin: 0; font-size: 22px; }
+    .count {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: white;
+      white-space: nowrap;
+    }
+
+    .toolrow {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 8px 0 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .stepper, .qcard, .ship, .summary, .line {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+    }
+
+    .stepper { padding: 12px; margin-bottom: 12px; }
+    .step-top { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; margin-bottom: 8px; }
+    .bar { height: 6px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+    .bar i { display: block; height: 100%; background: var(--accent); }
+    .steps { display: flex; gap: 6px; margin-top: 10px; }
+    .steps span {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      color: var(--muted);
+    }
+    .steps .now { background: #111827; color: white; border-color: #111827; }
+
+    .qcard { padding: 14px; }
+    .qgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .qopt {
+      text-align: left;
+      border: 2px solid var(--line);
+      background: white;
+      border-radius: 14px;
+      padding: 10px;
+      font: inherit;
+    }
+    .qopt.on { border-color: var(--accent); background: #fff7ed; }
+    .qopt strong { display: block; font-size: 13px; margin-top: 8px; }
+    .qopt span { font-size: 11px; color: var(--muted); }
+    .any {
+      width: 100%;
+      margin-top: 8px;
+      text-align: left;
+      border: 1.5px dashed var(--line);
+      background: #f8fafc;
+      border-radius: 14px;
+      padding: 12px;
+      font: inherit;
+    }
+
+    .ship { padding: 12px; margin-bottom: 12px; font-size: 12px; }
+    .ship .bar { margin-top: 8px; }
+    .ship .bar i { background: #16a34a; }
+
+    .line { display: flex; gap: 10px; padding: 12px; margin-bottom: 12px; }
+    .thumb {
+      width: 64px;
+      height: 64px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      flex: none;
+    }
+    .qty {
+      display: inline-flex;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .qty b, .qty span { width: 28px; height: 28px; display: grid; place-items: center; font-size: 13px; }
+    .qty span { font-weight: 700; }
+
+    .summary { padding: 14px; }
+    .sum { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 8px; color: var(--muted); }
+    .sum b { color: var(--text); }
+    .total { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--line); padding-top: 10px; }
+    .total strong { font-size: 20px; }
+    .pay { width: 100%; height: 44px; margin-top: 12px; border: 0; border-radius: 12px; background: var(--accent); color: white; font: inherit; font-weight: 800; }
+
+    .tabbar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 72px;
+      background: var(--card);
+      border-top: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: end;
+      padding: 0 18px 12px;
+    }
+
+    .tab {
+      border: 0;
+      background: transparent;
+      color: #94a3b8;
+      font: inherit;
+      font-size: 10px;
+      font-weight: 650;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .tab.active { color: var(--text); }
+
+    .finder {
+      align-self: start;
+      margin-top: -8px;
+      font-size: 9px;
+      letter-spacing: -0.03em;
+    }
+
+    .finder-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 999px;
+      background: var(--accent);
+      display: grid;
+      place-items: center;
+      border: 3px solid var(--card);
+      box-shadow: 0 6px 14px rgba(249, 115, 22, 0.35);
+    }
+
+    .finder.active .finder-btn { outline: 3px solid #ffedd5; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <p class="note">Bản xem trước khung. Chưa gắn vào app.</p>
+    <div class="phone">
+      <div class="screen">
+        <div class="status">
+          <span>9:41</span>
+          <span>5G</span>
+        </div>
+        <header class="header">
+          <p class="logo"><span class="mark">▲</span>Peak<span>gear</span></p>
+          <div class="actions">
+            <button class="icon-btn" type="button" aria-label="Thông báo">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16z" />
+                <path d="M10 19a2 2 0 0 0 4 0" />
+              </svg>
+              <span class="dot"></span>
+            </button>
+            <button class="icon-btn" id="cart-btn" type="button" aria-label="Giỏ hàng">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M6 7h12l-1 12H7L6 7z" />
+                <path d="M9 7a3 3 0 0 1 6 0" />
+              </svg>
+              <span class="badge">2</span>
+            </button>
+          </div>
+        </header>
+        <div class="search-wrap on" id="search">
+          <div class="search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="6" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            Tìm balo, lều, giày...
+          </div>
+        </div>
+        <main class="body">
+          <section class="panel active" data-tab="home">
+            <div class="hero">
+              <span class="pill"><i style="width:6px;height:6px;border-radius:99px;background:#facc15;display:inline-block"></i> Tiêu chuẩn outdoor</span>
+              <h2>Chinh phục mọi địa hình với trang bị chuẩn kỹ thuật</h2>
+              <p>Hơn 400 trang bị Decathlon và FanFan. Tối ưu trọng lượng, bền trong thời tiết Việt Nam.</p>
+              <div class="hero-actions">
+                <button class="btn solid" type="button">Khám phá sản phẩm</button>
+                <button class="btn ghost" type="button">Chọn theo hoạt động</button>
+              </div>
+              <div class="metrics">
+                <div><strong>400+</strong><span>Sẵn kho</span></div>
+                <div><strong>30 ngày</strong><span>Đổi trả</span></div>
+                <div><strong>100%</strong><span>Chính hãng</span></div>
+              </div>
+            </div>
+            <div class="finder-banner">
+              <p class="eyebrow">Smart Gear-Finder</p>
+              <h2>Chưa biết chọn trang bị nào?</h2>
+              <p>Trả lời vài câu về thông số. Hệ thống lọc đúng sản phẩm và bộ đồ phù hợp.</p>
+              <button class="btn solid" type="button">Bắt đầu chọn trang bị</button>
+            </div>
+            <p class="eyebrow">Định hướng theo chuyên ngành</p>
+            <h2>Danh mục hoạt động</h2>
+            <a class="activity">
+              <img alt="" src="https://images.unsplash.com/photo-1551632811-561732d1e306?q=80&w=800&auto=format&fit=crop" />
+              <div><strong>Trekking khắc nghiệt</strong><span>Kỹ thuật cao</span></div>
+            </a>
+            <a class="activity">
+              <img alt="" src="https://images.unsplash.com/photo-1501555088652-021faa106b9b?q=80&w=800&auto=format&fit=crop" />
+              <div><strong>Hiking cuối tuần</strong><span>Siêu nhẹ và thoáng khí</span></div>
+            </a>
+            <p class="eyebrow" style="margin-top:16px">Thiết bị tiêu biểu</p>
+            <h2>Đang được ưa chuộng</h2>
+            <div class="grid">
+              <article class="pcard">
+                <div class="shot" style="background-image:url('https://images.unsplash.com/photo-1553062407-98eeb64c6a62?q=80&w=400&auto=format&fit=crop')"></div>
+                <div class="meta">
+                  <p class="brand">QUECHUA · HIKING</p>
+                  <h3>Balo đi bộ 20L</h3>
+                  <p class="price">239.000 đ</p>
+                  <button class="add" type="button">Thêm vào giỏ</button>
+                </div>
+              </article>
+              <article class="pcard">
+                <div class="shot" style="background-image:url('https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?q=80&w=400&auto=format&fit=crop')"></div>
+                <div class="meta">
+                  <p class="brand">FORCLAZ · CAMPING</p>
+                  <h3>Lều 2 người</h3>
+                  <p class="price">699.000 đ</p>
+                  <button class="add" type="button">Thêm vào giỏ</button>
+                </div>
+              </article>
+            </div>
+            <p class="eyebrow" style="margin-top:18px">Combo giá cố định</p>
+            <h2>Gói trang bị đồng bộ</h2>
+            <article class="pcard">
+              <div class="bundle-top"><span>Tiết kiệm 10%</span><span>1,2 kg</span></div>
+              <div class="meta">
+                <p class="brand">HIKING · 3 MÓN</p>
+                <h3>Gói day hike gọn nhẹ</h3>
+                <p class="price">456.300 đ</p>
+              </div>
+            </article>
+          </section>
+
+          <section class="panel" data-tab="catalog">
+            <div class="page-title">
+              <div>
+                <h2>Tất cả sản phẩm</h2>
+                <p class="muted">Trang bị dã ngoại, trekking và camping chính hãng.</p>
+              </div>
+              <span class="count">24 sản phẩm</span>
+            </div>
+            <div class="chips">
+              <button class="chip on" type="button">Tất cả</button>
+              <button class="chip" type="button">Trekking</button>
+              <button class="chip" type="button">Hiking</button>
+              <button class="chip" type="button">Camping</button>
+            </div>
+            <div class="toolrow"><span>Sắp xếp: Mới nhất</span><span>Bộ lọc</span></div>
+            <div class="grid">
+              <article class="pcard">
+                <div class="shot" style="background-image:url('https://images.unsplash.com/photo-1622260614153-03223fb72052?q=80&w=400&auto=format&fit=crop')"></div>
+                <div class="meta">
+                  <p class="brand">FORCLAZ · TREKKING</p>
+                  <h3>Balo trekking 40L</h3>
+                  <p class="price">1.299.000 đ</p>
+                  <button class="add" type="button">Thêm vào giỏ</button>
+                </div>
+              </article>
+              <article class="pcard">
+                <div class="shot" style="background-image:url('https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?q=80&w=400&auto=format&fit=crop')"></div>
+                <div class="meta">
+                  <p class="brand">QUECHUA · CAMPING</p>
+                  <h3>Lều 2 người chống nước</h3>
+                  <p class="price">699.000 đ</p>
+                  <button class="add" type="button">Thêm vào giỏ</button>
+                </div>
+              </article>
+              <article class="pcard">
+                <div class="shot"></div>
+                <div class="meta">
+                  <p class="brand">FORCLAZ · NGỦ</p>
+                  <h3>Túi ngủ 5°C</h3>
+                  <p class="price">2.399.000 đ</p>
+                  <button class="add" type="button">Thêm vào giỏ</button>
+                </div>
+              </article>
+              <article class="pcard">
+                <div class="shot"></div>
+                <div class="meta">
+                  <p class="brand">QUECHUA · AN TOÀN</p>
+                  <h3>Gậy trekking</h3>
+                  <p class="price">139.000 đ</p>
+                  <button class="add" type="button">Thêm vào giỏ</button>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <section class="panel" data-tab="finder">
+            <div class="stepper">
+              <div class="step-top"><span>Bước 1 / 4</span><span class="muted">25% hoàn tất</span></div>
+              <div class="bar"><i style="width:25%"></i></div>
+              <div class="steps"><span class="now">Bước 1</span><span>Bước 2</span><span>Bước 3</span><span>Bước 4</span></div>
+            </div>
+            <div class="qcard">
+              <p class="eyebrow">Nhóm trang bị</p>
+              <h2>Bạn cần những nhóm nào?</h2>
+              <p class="muted">Chọn một hoặc nhiều nhóm. Dưới 3 nhóm thì chưa ghép được bộ giảm 10%.</p>
+              <div class="qgrid" style="margin-top:12px">
+                <button class="qopt on" type="button"><strong>Balo</strong><span>Đựng đồ theo ngày</span></button>
+                <button class="qopt on" type="button"><strong>Lều</strong><span>Chỗ ngủ ngoài trời</span></button>
+                <button class="qopt" type="button"><strong>Túi ngủ</strong><span>Giữ nhiệt ban đêm</span></button>
+                <button class="qopt" type="button"><strong>Giày</strong><span>Bám địa hình</span></button>
+              </div>
+              <button class="any" type="button"><strong>Tất cả nhóm</strong><br /><span class="muted">Chọn độc lập, không ghép với nhóm khác</span></button>
+              <button class="pay" type="button">Tiếp tục</button>
+            </div>
+          </section>
+
+          <section class="panel" data-tab="cart">
+            <div class="page-title">
+              <h2>Giỏ hàng (2)</h2>
+              <span class="muted">Xóa tất cả</span>
+            </div>
+            <div class="ship">
+              <b style="color:#16a34a">Đủ điều kiện miễn phí vận chuyển</b>
+              <div class="bar"><i style="width:100%"></i></div>
+            </div>
+            <article class="line">
+              <div class="thumb"></div>
+              <div style="flex:1">
+                <p class="brand">QUECHUA</p>
+                <p class="name">Balo đi bộ 20L</p>
+                <p class="muted">420 g · Sẵn kho</p>
+                <div class="qty"><b>−</b><span>1</span><b>+</b></div>
+              </div>
+              <p class="price">239.000 đ</p>
+            </article>
+            <article class="line">
+              <div class="thumb"></div>
+              <div style="flex:1">
+                <p class="brand">COMBO</p>
+                <p class="name">Gói day hike gọn nhẹ</p>
+                <p class="muted">Giá cố định</p>
+              </div>
+              <p class="price">456.300 đ</p>
+            </article>
+            <div class="summary">
+              <p class="eyebrow">Tóm tắt đơn hàng</p>
+              <div class="sum"><span>Tạm tính (2 món)</span><b>695.300 đ</b></div>
+              <div class="sum"><span>Phí vận chuyển</span><b style="color:#16a34a">Miễn phí</b></div>
+              <div class="total"><span>Tổng thanh toán<br /><small style="color:#16a34a">Đã gồm VAT 8%</small></span><strong>695.300 đ</strong></div>
+              <button class="pay" type="button">Thanh toán</button>
+            </div>
+          </section>
+
+          <section class="panel" data-tab="orders">
+            <h2>Đơn của bạn</h2>
+            <article class="order">
+              <div class="order-top">
+                <p class="name">#1042</p>
+                <span class="status-pill">Đang giao</span>
+              </div>
+              <p class="muted">2 sản phẩm · 16 thg 12</p>
+              <p class="price">438.000 đ</p>
+            </article>
+            <article class="order">
+              <div class="order-top">
+                <p class="name">#1038</p>
+                <span class="status-pill done">Đã giao</span>
+              </div>
+              <p class="muted">1 sản phẩm · 2 thg 12</p>
+              <p class="price">239.000 đ</p>
+            </article>
+          </section>
+
+          <section class="panel" data-tab="account">
+            <div class="profile">
+              <div class="avatar">A</div>
+              <div>
+                <p class="name">Khách</p>
+                <p class="muted">Chưa đăng nhập</p>
+              </div>
+            </div>
+            <div class="menu">Đăng nhập <span>›</span></div>
+            <div class="menu">Checklist đã lưu <span>›</span></div>
+            <div class="menu">Địa chỉ nhận hàng <span>›</span></div>
+          </section>
+        </main>
+        <nav class="tabbar" aria-label="Điều hướng chính">
+          <button class="tab active" type="button" data-tab="home">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5z"/></svg>
+            Trang chủ
+          </button>
+          <button class="tab" type="button" data-tab="catalog">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/></svg>
+            Sản phẩm
+          </button>
+          <button class="tab finder" type="button" data-tab="finder">
+            <span class="finder-btn" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8">
+                <path d="M13 3 5 14h6l-1 7 9-12h-6l0-6z" />
+              </svg>
+            </span>
+            Gear-Finder
+          </button>
+          <button class="tab" type="button" data-tab="orders">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10v18H7z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+            Đơn hàng
+          </button>
+          <button class="tab" type="button" data-tab="account">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3"/><path d="M5 19c1.5-3 3.8-4.5 7-4.5S17.5 16 19 19"/></svg>
+            Tài khoản
+          </button>
+        </nav>
+      </div>
+    </div>
+  </div>
+  <script>
+    const search = document.getElementById("search")
+    const tabs = document.querySelectorAll(".tab")
+    const panels = document.querySelectorAll(".panel")
+    const cartBtn = document.getElementById("cart-btn")
+    let current = "home"
+    let cartOpen = false
+
+    function render() {
+      tabs.forEach((tab) => tab.classList.toggle("active", !cartOpen && tab.dataset.tab === current))
+      panels.forEach((panel) => {
+        const on = cartOpen ? panel.dataset.tab === "cart" : panel.dataset.tab === current
+        panel.classList.toggle("active", on)
+      })
+      search.classList.toggle("on", !cartOpen && (current === "home" || current === "catalog"))
+      cartBtn.setAttribute("aria-pressed", cartOpen ? "true" : "false")
+    }
+
+    function show(name) {
+      cartOpen = false
+      current = name
+      render()
+    }
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => show(tab.dataset.tab))
+    })
+
+    cartBtn.addEventListener("click", () => {
+      cartOpen = !cartOpen
+      render()
+    })
+  </script>
+</body>
+</html>

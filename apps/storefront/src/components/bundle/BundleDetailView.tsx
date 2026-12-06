@@ -49,7 +49,7 @@ function SubsystemIcon({ groupKey }: { groupKey: "pack" | "shelter" | "sleep" | 
 }
 
 export function BundleDetailView({ bundle: initialBundle }: BundleDetailViewProps) {
-  const { addBundle, openDrawer } = useCart();
+  const { addBundle } = useCart();
   const [bundle, setBundle] = useState<Bundle>(initialBundle);
   const [bundleSlots, setBundleSlots] = useState<BundleComponent[]>(initialBundle.components);
   const [selectedIds, setSelectedIds] = useState<string[]>(
@@ -116,9 +116,8 @@ export function BundleDetailView({ bundle: initialBundle }: BundleDetailViewProp
   };
 
   const handleAddBundleToCart = () => {
-    if (!bundle.isAvailable) return;
-    addBundle(bundle);
-    openDrawer();
+    if (!bundle.isAvailable || !bundle.variantId) return;
+    void addBundle(bundle);
   };
 
   const categories: Array<{
@@ -132,19 +131,9 @@ export function BundleDetailView({ bundle: initialBundle }: BundleDetailViewProp
     { groupKey: "safety", title: "5. An Toàn & Phụ Kiện (The Safety & Essentials)" },
   ];
 
-  const discountRate = bundle.tierDiscountRate ?? bundle.discountPercent ?? bundle.discountPercentage;
   const currentItemCount = bundle.components.length;
-  const savingsAmount = bundle.savingsAmount ?? bundle.savings;
+  const fixedPrice = bundle.bundlePrice ?? bundle.price;
   const totalWeightFormatted = bundle.totalWeightFormatted || `${(bundle.totalWeightGrams / 1000).toFixed(1)}kg`;
-
-  const tierIncentive =
-    currentItemCount < 3
-      ? "Chọn thêm món để nhận chiết khấu gói từ 10%"
-      : currentItemCount === 3
-      ? "Chọn thêm 1 món để nâng mức giảm giá lên 15%"
-      : currentItemCount === 4
-      ? "Chọn thêm 1 món nữa để nhận chiết khấu tối đa 20%"
-      : "Bạn đang nhận mức chiết khấu trọn bộ tối đa 20%";
 
   return (
     <div className="bg-[#F8FAFC] py-8 lg:py-12 min-h-screen pb-28 lg:pb-16">
@@ -213,7 +202,7 @@ export function BundleDetailView({ bundle: initialBundle }: BundleDetailViewProp
               <div>
                 <div className="flex flex-wrap items-center gap-2 mb-3">
                   <span className="px-3 py-1 rounded-full bg-[#111827] text-[#FACC15] text-[11px] font-bold uppercase tracking-wider">
-                    {bundle.isCustomizable ? "Tùy chỉnh linh hoạt — Chọn đúng món cần" : "Gói tiêu chuẩn — Tiết kiệm tối đa"}
+                    Combo giá cố định
                   </span>
                   <span className="px-2.5 py-1 rounded-full bg-slate-100 text-[#111827] text-[11px] font-semibold capitalize">
                     {bundle.activity}
@@ -244,12 +233,12 @@ export function BundleDetailView({ bundle: initialBundle }: BundleDetailViewProp
                     <span className="text-[11px] text-[#16A34A] font-medium block mt-0.5">Cân bằng tải</span>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#CBD5E1]">
-                    <span className="text-[11px] text-[#64748B] uppercase font-bold block">3. Chiết khấu gói</span>
+                    <span className="text-[11px] text-[#64748B] uppercase font-bold block">3. Giá gói</span>
                     <span className="text-xl font-extrabold text-[#F97316] font-mono tabular-nums mt-0.5 block">
-                      -{discountRate}%
+                      {formatPrice(fixedPrice)}
                     </span>
-                    <span className="text-[11px] text-[#16A34A] font-medium block mt-0.5 tabular-nums">
-                      Giảm {formatPrice(savingsAmount)}
+                    <span className="text-[11px] text-[#64748B] font-medium block mt-0.5">
+                      Một giá cố định
                     </span>
                   </div>
                 </div>
@@ -269,9 +258,7 @@ export function BundleDetailView({ bundle: initialBundle }: BundleDetailViewProp
               <div className="text-xs text-[#64748B]">
                 {isPending
                   ? "Đang tính toán lại chiết khấu..."
-                  : bundle.isCustomizable
-                  ? "Chọn hoặc đổi sản phẩm tương đương theo từng phân hệ"
-                  : "Gói tiêu chuẩn chọn sẵn với mức giá ưu đãi cố định"}
+                  : "Thành phần gói đã cố định"}
               </div>
             </div>
 
@@ -446,9 +433,9 @@ export function BundleDetailView({ bundle: initialBundle }: BundleDetailViewProp
                   <span className="text-[#64748B]">Tổng giá mua lẻ</span>
                   <span className="line-through text-[#64748B] tabular-nums">{formatPrice(bundle.originalPrice)}</span>
                 </div>
-                <div className="flex justify-between text-[#16A34A] font-semibold">
-                  <span>Tiết kiệm trọn gói ({discountRate}%)</span>
-                  <span className="tabular-nums">-{formatPrice(savingsAmount)}</span>
+                <div className="flex justify-between font-semibold">
+                  <span className="text-[#64748B]">Giá gói</span>
+                  <span className="tabular-nums text-[#111827]">{formatPrice(fixedPrice)}</span>
                 </div>
               </div>
 
@@ -457,23 +444,20 @@ export function BundleDetailView({ bundle: initialBundle }: BundleDetailViewProp
                   Giá thanh toán trọn bộ
                 </div>
                 <div className="text-3xl font-black text-[#111827] tabular-nums">
-                  {formatPrice(bundle.price)}
-                </div>
-                <div className="text-xs font-medium text-[#16A34A] mt-1">
-                  {tierIncentive}
+                  {formatPrice(fixedPrice)}
                 </div>
               </div>
 
               {!bundle.isAvailable && (
                 <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-[#111827]">
-                  <strong>Cảnh báo tồn kho:</strong> Một sản phẩm trong bộ đang tạm hết hàng. Vui lòng chọn <em>&quot;Đổi sản phẩm tương đương&quot;</em> ở cột bên trái.
+                  <strong>Cảnh báo tồn kho:</strong> Một sản phẩm trong combo đang tạm hết hàng.
                 </div>
               )}
 
               <button
                 type="button"
                 onClick={handleAddBundleToCart}
-                disabled={!bundle.isAvailable || isPending}
+                disabled={!bundle.isAvailable || !bundle.variantId || isPending}
                 className={`w-full h-12 px-6 rounded-xl font-bold text-sm tracking-wide transition-all shadow-md flex items-center justify-center gap-2 uppercase ${
                   !bundle.isAvailable
                     ? "bg-slate-300 text-slate-500 cursor-not-allowed border border-slate-300"
@@ -484,14 +468,14 @@ export function BundleDetailView({ bundle: initialBundle }: BundleDetailViewProp
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
                 </svg>
                 {!bundle.isAvailable
-                  ? "Tạm hết hàng — Đổi món"
+                  ? "Tạm hết hàng"
                   : isPending
                   ? "Đang tính lại gói..."
                   : "Thêm cả bộ vào giỏ"}
               </button>
 
               <p className="text-[11px] text-[#64748B] text-center leading-relaxed">
-                Giá và chiết khấu theo bậc được tính trực tiếp từ máy chủ để đảm bảo tính nhất quán khi thanh toán.
+                Combo được bán với một giá cố định.
               </p>
             </div>
           </aside>
@@ -567,10 +551,7 @@ export function BundleDetailView({ bundle: initialBundle }: BundleDetailViewProp
             </div>
             <div className="flex items-baseline gap-2">
               <span className="text-xl font-black text-[#111827] tabular-nums">
-                {formatPrice(bundle.price)}
-              </span>
-              <span className="text-xs font-bold text-[#16A34A] tabular-nums">
-                -{discountRate}%
+                {formatPrice(fixedPrice)}
               </span>
             </div>
           </div>
@@ -578,7 +559,7 @@ export function BundleDetailView({ bundle: initialBundle }: BundleDetailViewProp
           <button
             type="button"
             onClick={handleAddBundleToCart}
-            disabled={!bundle.isAvailable || isPending}
+            disabled={!bundle.isAvailable || !bundle.variantId || isPending}
             className={`h-11 px-5 rounded-xl font-bold text-xs uppercase transition-all ${
               !bundle.isAvailable
                 ? "bg-slate-300 text-slate-500 cursor-not-allowed"

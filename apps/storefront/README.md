@@ -77,7 +77,7 @@ peakgear-storefront/
 | Decision | Detail |
 |---|---|
 | **Adapter Boundary** | All business logic (prices, discounts, stock) in `mock-adapter.ts`. Components only call `storeApi.*` |
-| **No hardcoded prices** | Tiered bundle discounts (3→10%, 4→15%, 5+→20%) computed in `previewBundleCustomization` |
+| **Two price paths** | Finder bundle: private 10% from 3+ groups, quoted by the adapter. Fixed combo: one fixed price, no tiered 10/15/20 and no item customization |
 | **Anti-fake** | No fake ratings, no `% match` score, no fake phone/address |
 | **Legal** | Checkbox not pre-checked, VAT shown, 5 policy pages at `/policies/[slug]` |
 | **Accessibility** | Semantic HTML, Esc closes modals, focus rings, `prefers-reduced-motion` |
@@ -105,7 +105,7 @@ See [.env.example](.env.example) for full list. Key vars:
 | `/products/[handle]` | Dynamic SSR | PDP with variants, trust signals, bundle CTA |
 | `/gear-finder` | Static | Gear-Finder Wizard (config-driven) |
 | `/gear-finder/results/[id]` | Dynamic SSR | Finder Results (2 tabs) |
-| `/bundles/[handle]` | Dynamic SSR | Smart Bundle detail + customizer |
+| `/bundles/[handle]` | Dynamic SSR | Fixed-price combo, no customizer |
 | `/cart` | Static client | Cart with BundleCartGroup |
 | `/checkout` | Static client | Checkout (legal compliant) |
 | `/order/confirmed` | Dynamic | Order confirmation |

@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { FinderRecommendations, Product } from "@/types/storefront";
 import { useCart } from "@/lib/cart-context";
 import { storeApi } from "@/lib/api";
-import { BundleCard } from "@/components/bundle/BundleCard";
 import {
   cleanHiddenFinderBranchAnswers,
   serializeFinderAnswersToQuery,
@@ -36,8 +35,9 @@ export function FinderResultsView({ recommendations: initialRecommendations }: F
   const [activeTab, setActiveTab] = useState<"products" | "bundles">("products");
   const [selectedGroupFilter, setSelectedGroupFilter] = useState<string>("all");
   const [isUpdatingFilters, setIsUpdatingFilters] = useState(false);
-  const { addItem, openDrawer } = useCart();
+  const { addItem, addFinderBundle, openDrawer } = useCart();
   const [addingId, setAddingId] = useState<string | null>(null);
+  const [isAddingBundle, setIsAddingBundle] = useState(false);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
 
   // Hydrate client-side recommendation session across SSR/client boundary via Adapter Boundary if no URL query was passed
@@ -135,7 +135,6 @@ export function FinderResultsView({ recommendations: initialRecommendations }: F
   const {
     summary,
     products = [],
-    bundles = [],
     groupCounts = {},
     relaxationSuggestions = [],
     nearMatchProducts = [],
@@ -149,6 +148,26 @@ export function FinderResultsView({ recommendations: initialRecommendations }: F
     if (selectedGroupFilter === "all") return products;
     return products.filter((item) => item.group === selectedGroupFilter);
   }, [products, selectedGroupFilter]);
+
+  const finderSlots = useMemo(
+    () => storeApi.buildFinderBundleGroups(products),
+    [products]
+  );
+  const [finderPicks, setFinderPicks] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const next: Record<string, string> = {};
+    for (const slot of finderSlots) {
+      next[slot.group] = slot.defaultProductId;
+    }
+    setFinderPicks(next);
+  }, [finderSlots]);
+
+  const selectedFinderItems = finderSlots.map((slot) => {
+    const pickedId = finderPicks[slot.group] || slot.defaultProductId;
+    return slot.options.find((option) => option.product.id === pickedId) || slot.options[0];
+  });
+  const finderListTotal = selectedFinderItems.reduce((sum, item) => sum + item.product.price, 0);
 
   return (
     <div className="bg-[#F8FAFC] py-8 lg:py-12 min-h-screen">
@@ -303,7 +322,7 @@ export function FinderResultsView({ recommendations: initialRecommendations }: F
                 : "text-[#64748B] hover:text-[#111827]"
             }`}
           >
-            Bộ trang bị phù hợp ({bundles.length})
+            Bộ trang bị ({finderSlots.length > 0 ? 1 : 0})
           </button>
         </div>
 
@@ -683,16 +702,16 @@ export function FinderResultsView({ recommendations: initialRecommendations }: F
           </div>
         )}
 
-        {/* TAB 2: RECOMMENDED BUNDLES */}
+        {/* TAB 2: GEAR-FINDER BUNDLE */}
         {activeTab === "bundles" && (
           <div>
-            {bundles.length === 0 ? (
+            {finderSlots.length === 0 ? (
               <div className="bg-white border border-[#CBD5E1] rounded-3xl p-12 text-center max-w-2xl mx-auto">
                 <h2 className="text-base font-bold text-[#111827] mb-2">
-                  Chưa có bộ trang bị phù hợp với lựa chọn hiện tại
+                  Chưa đủ nhóm để tạo bộ trang bị
                 </h2>
                 <p className="text-xs sm:text-sm text-[#64748B] mb-6 leading-relaxed">
-                  Các bộ trang bị đồng bộ hiện được thiết kế theo nhóm hoạt động Hiking, Trekking hoặc Camping trọn bộ. Bạn có thể xem các sản phẩm đơn lẻ ở tab bên cạnh hoặc điều chỉnh lại câu trả lời.
+                  Bộ Gear-Finder cần ít nhất 3 nhóm còn sản phẩm. Bạn có thể xem sản phẩm lẻ ở tab bên cạnh hoặc chỉnh lại câu trả lời.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   <button
@@ -711,35 +730,56 @@ export function FinderResultsView({ recommendations: initialRecommendations }: F
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {bundles.map((bundle) => (
-                  <div key={bundle.id} className="flex flex-col">
-                    <BundleCard bundle={bundle} />
-
-                    <div className="mt-3 p-3.5 rounded-2xl bg-white border border-[#CBD5E1] text-xs">
-                      <div className="text-[11px] font-bold text-[#111827] uppercase tracking-wider mb-1.5">
-                        Vì sao đề xuất gói này?
-                      </div>
-
-                      {bundle.reasonTags && bundle.reasonTags.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 mb-2">
-                          {bundle.reasonTags.map((tag, tIdx) => (
-                            <span
-                              key={tIdx}
-                              className="px-2 py-0.5 rounded-md bg-[#F8FAFC] border border-[#CBD5E1] text-[10px] font-semibold text-[#111827]"
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      <p className="text-[11px] text-[#64748B] leading-relaxed">
-                        {bundle.reasonText || bundle.reasons?.join(" • ")}
-                      </p>
-                    </div>
+              <div className="max-w-3xl mx-auto bg-white border border-[#CBD5E1] rounded-3xl p-6 sm:p-8">
+                <h2 className="text-lg font-extrabold text-[#111827]">Bộ trang bị Gear-Finder</h2>
+                <p className="mt-1 text-sm text-[#64748B]">
+                  Mỗi nhóm một món. Đổi món trong cùng nhóm nếu muốn.
+                </p>
+                <div className="mt-6 flex flex-col gap-4">
+                  {finderSlots.map((slot) => (
+                    <label key={slot.group} className="flex flex-col gap-1.5">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#111827]">
+                        {slot.groupName}
+                      </span>
+                      <select
+                        value={finderPicks[slot.group] || slot.defaultProductId}
+                        onChange={(event) =>
+                          setFinderPicks((prev) => ({ ...prev, [slot.group]: event.target.value }))
+                        }
+                        className="min-h-[44px] rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-sm text-[#111827]"
+                      >
+                        {slot.options.map((option) => (
+                          <option key={option.product.id} value={option.product.id}>
+                            {option.product.title || option.product.name} — {formatPrice(option.product.price)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+                <div className="mt-6 rounded-2xl bg-[#F8FAFC] border border-[#CBD5E1] p-4 text-sm">
+                  <div className="flex justify-between text-[#64748B]">
+                    <span>Giá lẻ</span>
+                    <span className="tabular-nums">{formatPrice(finderListTotal)}</span>
                   </div>
-                ))}
+                  <p className="mt-2 text-xs leading-relaxed text-[#64748B]">
+                    Giảm 10% khi thêm bộ vào giỏ. Giỏ hàng hiển thị số tiền đã giảm.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isAddingBundle}
+                  onClick={() => {
+                    if (isAddingBundle) return;
+                    setIsAddingBundle(true);
+                    void addFinderBundle(selectedFinderItems.map((item) => item.product)).finally(() => {
+                      setIsAddingBundle(false);
+                    });
+                  }}
+                  className="mt-5 min-h-[44px] w-full rounded-xl bg-[#F97316] px-5 py-3 text-sm font-bold text-white hover:bg-[#ea580c] disabled:opacity-60"
+                >
+                  {isAddingBundle ? "Đang thêm bộ..." : "Thêm bộ vào giỏ"}
+                </button>
               </div>
             )}
           </div>

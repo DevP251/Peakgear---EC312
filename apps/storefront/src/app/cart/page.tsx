@@ -6,7 +6,7 @@ import Image from "next/image";
 import { useCart } from "@/lib/cart-context";
 
 export default function CartPage() {
-  const { cart, updateQuantity, removeItem, clearCart } = useCart();
+  const { cart, updateQuantity, removeItem, removeFinderBundle, removingBundleId, clearCart } = useCart();
   // Double-submit protection for quantity controls
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
@@ -38,10 +38,10 @@ export default function CartPage() {
     const standalone: typeof cart.items = [];
 
     cart.items.forEach((item) => {
-      if (item.bundleId) {
+      if (item.bundleSource === "finder" && item.bundleId) {
         if (!groups[item.bundleId]) {
           groups[item.bundleId] = {
-            bundleTitle: item.bundleTitle || "Gói Trang Bị Đồng Bộ",
+            bundleTitle: item.bundleTitle || "Bộ trang bị Gear-Finder",
             items: [],
           };
         }
@@ -56,10 +56,6 @@ export default function CartPage() {
       standaloneItems: standalone,
     };
   }, [cart]);
-
-  const handleRemoveBundleGroup = (itemsToRemove: typeof cart.items) => {
-    itemsToRemove.forEach((item) => removeItem(item.id));
-  };
 
   if (cart.items.length === 0) {
     return (
@@ -157,7 +153,7 @@ export default function CartPage() {
                   <svg className="w-4 h-4 text-[#F97316]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                   </svg>
-                  <span>Các Gói Trang Bị Đồng Bộ ({bundleGroups.length} gói)</span>
+                  <span>Bộ Gear-Finder ({bundleGroups.length})</span>
                 </div>
 
                 {bundleGroups.map(([bId, group]) => (
@@ -170,7 +166,7 @@ export default function CartPage() {
                       <div className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-[#FACC15]" />
                         <span className="text-xs font-bold uppercase tracking-wide text-[#FACC15]">
-                          Gói Combo: {group.bundleTitle}
+                          {group.bundleTitle}
                         </span>
                         <span className="text-[11px] px-2 py-0.5 rounded bg-white/10 text-slate-200">
                           {group.items.length} món đồng bộ
@@ -178,10 +174,11 @@ export default function CartPage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => handleRemoveBundleGroup(group.items)}
-                        className="text-xs text-slate-300 hover:text-[#DC2626] font-semibold transition-colors"
+                        onClick={() => void removeFinderBundle(bId)}
+                        disabled={removingBundleId !== null}
+                        className="text-xs text-slate-300 hover:text-[#DC2626] font-semibold transition-colors disabled:opacity-50"
                       >
-                        ✕ Xóa cả bộ
+                        {removingBundleId === bId ? "Đang xóa..." : "✕ Xóa cả bộ"}
                       </button>
                     </div>
 
@@ -212,8 +209,8 @@ export default function CartPage() {
                               <div className="text-sm font-bold text-[#111827] tabular-nums">
                                 {formatPrice(unitPrice * item.quantity)}
                               </div>
-                              <div className="text-[10px] text-[#16A34A] font-semibold">
-                                Đã chiết khấu gói
+                              <div className="text-[10px] text-[#64748B] font-semibold">
+                                Giá niêm yết
                               </div>
                             </div>
                           </div>
@@ -230,7 +227,7 @@ export default function CartPage() {
               <div className="space-y-3">
                 {bundleGroups.length > 0 && (
                   <div className="text-xs font-bold uppercase tracking-wider text-[#111827]">
-                    Sản Phẩm Mua Lẻ ({standaloneItems.length} món)
+                    Sản phẩm ({standaloneItems.length})
                   </div>
                 )}
 
@@ -239,7 +236,8 @@ export default function CartPage() {
                     const img = item.thumbnail || item.image || item.product?.thumbnail || item.product?.images?.[0] || "/images/placeholder.svg";
                     const title = item.title || item.name || item.product?.title || item.product?.name || "Sản phẩm";
                     const handle = item.product?.handle || item.productId;
-                    const brand = item.product?.brand || "PeakGear";
+                    const brand = item.bundleSource === "preset" ? "Combo" : item.product?.brand || "PeakGear";
+                    const itemHref = item.bundleSource === "preset" ? `/bundles/${item.sku}` : `/products/${handle}`;
                     const weight = item.weightFormatted || (item.weightGrams ? `${item.weightGrams}g` : "400g");
                     const unitPrice = item.price || item.unitPrice || 0;
 
@@ -256,7 +254,7 @@ export default function CartPage() {
                             </span>
                           </div>
                           <Link
-                            href={`/products/${handle}`}
+                            href={itemHref}
                             className="text-sm sm:text-base font-bold text-[#111827] hover:text-[#F97316] transition-colors line-clamp-2 mb-1.5"
                           >
                             {title}
@@ -355,7 +353,7 @@ export default function CartPage() {
 
                 {(cart.bundleDiscount ?? 0) > 0 && (
                   <div className="flex justify-between text-[#16A34A] font-semibold">
-                    <span>Ưu đãi gói Bundle</span>
+                    <span>Giảm bộ Gear-Finder</span>
                     <span className="tabular-nums">-{formatPrice(cart.bundleDiscount!)}</span>
                   </div>
                 )}
