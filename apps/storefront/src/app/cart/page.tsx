@@ -4,9 +4,12 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useCart } from "@/lib/cart-context";
+import { useAuth } from "@/lib/auth-context";
 
 export default function CartPage() {
   const { cart, updateQuantity, removeItem, removeFinderBundle, removingBundleId, clearCart } = useCart();
+  const { session, isLoading } = useAuth();
+  const checkoutHref = !isLoading && !session ? "/account/login?returnTo=/checkout" : "/checkout";
   // Double-submit protection for quantity controls
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
@@ -122,7 +125,7 @@ export default function CartPage() {
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                       </svg>
-                      Đủ điều kiện Miễn phí vận chuyển toàn quốc!
+                      Đủ điều kiện miễn phí giao tiêu chuẩn.
                     </span>
                   ) : (
                     <span>
@@ -130,12 +133,12 @@ export default function CartPage() {
                       <span className="text-[#F97316] font-bold tabular-nums">
                         {formatPrice(remainingForFreeship)}
                       </span>{" "}
-                      để được <strong className="text-[#111827]">Freeship</strong>
+                      để được <strong className="text-[#111827]">miễn phí giao tiêu chuẩn</strong>
                     </span>
                   )}
                 </span>
                 <span className="text-[#64748B] tabular-nums font-mono text-[11px]">
-                  Mốc 500.000 đ
+                  Mốc 500.000 đ • Cồng kềnh 55.000 đ
                 </span>
               </div>
               <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
@@ -384,7 +387,7 @@ export default function CartPage() {
 
               {/* Primary CTA Checkout */}
               <Link
-                href="/checkout"
+                href={checkoutHref}
                 className="w-full min-h-[48px] py-3.5 px-6 rounded-xl font-bold text-sm bg-[#F97316] text-white hover:bg-[#ea580c] active:bg-[#c2410c] transition-all shadow-md shadow-orange-500/20 flex items-center justify-center gap-2 mb-6"
               >
                 Tiến hành thanh toán

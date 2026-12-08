@@ -413,7 +413,7 @@ export interface Order {
 // ─────────────────────────────────────────────────────────────────────────────
 // Auth, Customer Profile & Admin Operational Types (Zero Password Fields)
 // ─────────────────────────────────────────────────────────────────────────────
-export type UserRole = 'customer' | 'admin'
+export type UserRole = 'customer'
 
 export interface UserAddress {
   province: string

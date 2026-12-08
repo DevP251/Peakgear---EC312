@@ -1,4 +1,4 @@
-import type { CartItem, Product, ProductVariant } from "@/types/storefront"
+import type { CartItem, Order, Product, ProductVariant } from "@/types/storefront"
 import { getVietnamRegionId } from "@/lib/api/live-catalog"
 import { sdk } from "@/lib/api/sdk"
 
@@ -200,6 +200,42 @@ async function retrieveCart(cartId: string): Promise<MedusaCart> {
   return cart
 }
 
+export type MedusaShippingOption = {
+  id: string
+  name: string
+  amount: number
+  description: string
+  code: string
+}
+
+type StoreShippingOption = {
+  id?: string
+  name?: string | null
+  amount?: number | string | null
+  type?: { code?: string | null; description?: string | null } | null
+}
+
+export async function listMedusaShippingOptions(): Promise<MedusaShippingOption[]> {
+  const cartId = readStoredCartId()
+  if (!cartId) return []
+  const { shipping_options } = await sdk.store.fulfillment.listCartOptions({
+    cart_id: cartId,
+  })
+  return ((shipping_options || []) as StoreShippingOption[]).flatMap((option) => {
+    const amount = finiteAmount(option.amount)
+    if (!option.id || amount == null) return []
+    return [
+      {
+        id: option.id,
+        name: option.name || "Giao hàng",
+        amount,
+        description: option.type?.description || "",
+        code: option.type?.code || "",
+      },
+    ]
+  })
+}
+
 export async function loadMedusaCartItems(): Promise<CartItem[]> {
   const cartId = readStoredCartId()
   if (!cartId) return []
@@ -311,6 +347,206 @@ export async function updateMedusaLineItem(lineId: string, quantity: number): Pr
 
 export async function removeMedusaLineItem(lineId: string): Promise<CartItem[]> {
   return removeMedusaLineItems([lineId])
+}
+
+const ORDER_FIELDS = [
+  "id",
+  "created_at",
+  "email",
+  "item_subtotal",
+  "discount_total",
+  "shipping_total",
+  "total",
+  "metadata",
+  "*items",
+  "items.metadata",
+  "items.discount_total",
+  "items.adjustments.code",
+  "items.adjustments.amount",
+  "*items.variant",
+  "*items.variant.product",
+  "items.variant.product.handle",
+  "items.variant.product.metadata",
+  "*shipping_methods",
+  "*shipping_address",
+].join(",")
+
+export type PlaceMedusaOrderInput = {
+  email: string
+  fullName: string
+  phone: string
+  address: string
+  ward: string
+  district: string
+  province: string
+  note?: string
+  shippingOptionId: string
+  paymentMethod: "cod" | "bank_transfer" | "ewallet"
+  vatInvoice?: {
+    companyName: string
+    taxId: string
+    email: string
+  }
+}
+
+type CompletedOrder = MedusaCart & {
+  created_at?: string | null
+  email?: string | null
+  item_subtotal?: number | string | null
+  discount_total?: number | string | null
+  shipping_total?: number | string | null
+  total?: number | string | null
+  metadata?: Record<string, unknown> | null
+  shipping_methods?: { name?: string | null }[] | null
+  shipping_address?: {
+    first_name?: string | null
+    address_1?: string | null
+    address_2?: string | null
+    city?: string | null
+    province?: string | null
+    postal_code?: string | null
+    country_code?: string | null
+    phone?: string | null
+  } | null
+}
+
+function metadataText(metadata: Record<string, unknown> | null | undefined, key: string): string {
+  const value = metadata?.[key]
+  return typeof value === "string" ? value : ""
+}
+
+export function mapMockPaymentStatus(
+  method: string,
+  metadata?: Record<string, unknown> | null
+): "cod" | "unpaid" | "paid" | undefined {
+  if (method === "cod") return "cod"
+  if (method !== "bank_transfer" && method !== "ewallet") return undefined
+  return metadataText(metadata, "mock_payment_status") === "paid" ? "paid" : "unpaid"
+}
+
+function mapPlacedOrder(order: CompletedOrder, input: PlaceMedusaOrderInput): Order {
+  const lines = mapMedusaCart(order)
+  const address = order.shipping_address
+  const street = [address?.address_1, address?.address_2].filter(Boolean).join(", ")
+  const subtotal = finiteAmount(order.item_subtotal) ?? 0
+  const discountTotal = finiteAmount(order.discount_total) ?? 0
+  const shippingTotal = finiteAmount(order.shipping_total) ?? 0
+  const total = finiteAmount(order.total) ?? subtotal - discountTotal + shippingTotal
+  const merchandise = Math.max(0, subtotal - discountTotal)
+  const company = metadataText(order.metadata, "vat_company")
+  const taxId = metadataText(order.metadata, "vat_tax_id")
+  const vatEmail = metadataText(order.metadata, "vat_email")
+
+  return {
+    id: order.id,
+    createdAt: order.created_at || new Date().toISOString(),
+    status: "pending",
+    customer: {
+      email: order.email || input.email,
+      first_name: address?.first_name || input.fullName,
+      phone: address?.phone || input.phone,
+    },
+    shipping_address: {
+      first_name: address?.first_name || input.fullName,
+      address_1: street || input.address,
+      city: address?.city || input.province,
+      province: address?.province || input.district,
+      postal_code: address?.postal_code || "",
+      country_code: address?.country_code || "vn",
+      phone: address?.phone || input.phone,
+    },
+    items: lines.map((line) => ({
+      productId: line.productId,
+      sku: line.sku,
+      title: line.title || line.name || "Sản phẩm",
+      quantity: line.quantity,
+      unit_price: line.unitPrice || line.price,
+      thumbnail: line.thumbnail || line.image,
+      bundleId: line.bundleId,
+      bundleTitle: line.bundleTitle,
+      bundleDiscountRate: line.bundleDiscountRate,
+    })),
+    shipping_method: {
+      name: order.shipping_methods?.[0]?.name || "Giao hàng",
+      price: shippingTotal,
+    },
+    payment_method: metadataText(order.metadata, "payment_method") || input.paymentMethod,
+    payment_status: mapMockPaymentStatus(
+      metadataText(order.metadata, "payment_method") || input.paymentMethod,
+      order.metadata
+    ),
+    subtotal,
+    discount_total: discountTotal,
+    shipping_total: shippingTotal,
+    vat_total: Math.round((merchandise * 8) / 108),
+    total,
+    note: metadataText(order.metadata, "note") || undefined,
+    vatInvoice: company
+      ? { companyName: company, taxId, email: vatEmail }
+      : undefined,
+  }
+}
+
+export async function placeMedusaOrder(input: PlaceMedusaOrderInput): Promise<Order> {
+  const cartId = readStoredCartId()
+  if (!cartId) {
+    throw new Error("Giỏ hàng không còn. Vui lòng thêm sản phẩm rồi thử lại.")
+  }
+
+  const token = await sdk.client.getToken()
+  if (!token) {
+    throw new Error("Vui lòng đăng nhập để đặt hàng.")
+  }
+  await sdk.store.cart.transferCart(cartId)
+
+  const metadata: Record<string, string> = {
+    payment_method: input.paymentMethod,
+  }
+  if (input.note) metadata.note = input.note
+  if (input.vatInvoice) {
+    metadata.vat_company = input.vatInvoice.companyName
+    metadata.vat_tax_id = input.vatInvoice.taxId
+    metadata.vat_email = input.vatInvoice.email
+  }
+
+  const shippingAddress = {
+    first_name: input.fullName,
+    address_1: input.address,
+    address_2: input.ward,
+    city: input.province,
+    province: input.district,
+    country_code: "vn",
+    phone: input.phone,
+  }
+
+  await sdk.store.cart.update(cartId, {
+    email: input.email,
+    shipping_address: shippingAddress,
+    billing_address: shippingAddress,
+    metadata,
+  })
+  await sdk.store.cart.addShippingMethod(cartId, {
+    option_id: input.shippingOptionId,
+  })
+
+  const { cart: paymentCart } = await sdk.store.cart.retrieve(cartId)
+  try {
+    await sdk.store.payment.initiatePaymentSession(paymentCart, {
+      provider_id: "pp_system_default",
+    })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ""
+    if (!/already|exist/i.test(message)) throw error
+  }
+
+  const result = await sdk.store.cart.complete(cartId, { fields: ORDER_FIELDS })
+  if (result.type !== "order") {
+    const message = result.error?.message || "Không hoàn tất được đơn hàng."
+    throw new Error(message)
+  }
+
+  forgetMedusaCart()
+  return mapPlacedOrder(result.order as CompletedOrder, input)
 }
 
 export async function removeMedusaLineItems(lineIds: string[]): Promise<CartItem[]> {

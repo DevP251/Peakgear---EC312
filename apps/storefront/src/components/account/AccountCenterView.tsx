@@ -9,6 +9,7 @@ import type { Order } from '@/types/storefront'
 import { PasswordInput, evaluatePasswordStrength } from './PasswordInput'
 import {
   OrderStatusBadge,
+  PaymentStateBadge,
   OrderItemsBreakdown,
   formatPaymentMethodLabel,
   formatVnd,
@@ -28,6 +29,8 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
   const [orders, setOrders] = useState<Order[]>([])
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null)
   const [loadingOrders, setLoadingOrders] = useState(false)
+  const [cancelingOrderId, setCancelingOrderId] = useState<string | null>(null)
+  const [cancelError, setCancelError] = useState<{ id: string; text: string } | null>(null)
 
   // Profile form state
   const [fullName, setFullName] = useState('')
@@ -53,10 +56,6 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
   useEffect(() => {
     if (!isLoading && !session) {
       router.replace('/account/login?returnTo=/account')
-      return
-    }
-    if (!isLoading && session?.role === 'admin') {
-      router.replace('/admin')
     }
   }, [isLoading, session, router])
 
@@ -92,6 +91,23 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
     }
   }, [session, loadOrders])
 
+  const handleCancelOrder = async (orderId: string) => {
+    if (!window.confirm('Hủy đơn này? Chỉ hủy được khi đơn còn chờ xác nhận.')) return
+    setCancelingOrderId(orderId)
+    setCancelError(null)
+    try {
+      await storeApi.cancelCustomerOrder(orderId)
+      await loadOrders()
+    } catch (err) {
+      setCancelError({
+        id: orderId,
+        text: err instanceof Error ? err.message : 'Không hủy được đơn.',
+      })
+    } finally {
+      setCancelingOrderId(null)
+    }
+  }
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault()
     setSavingProfile(true)
@@ -115,19 +131,6 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
       })
     } finally {
       setSavingProfile(false)
-    }
-  }
-
-  const handleCancelOrder = async (orderId: string) => {
-    if (!session) return
-    if (typeof window !== 'undefined' && !window.confirm(`Quý khách muốn hủy đơn hàng ${orderId}?`)) {
-      return
-    }
-    try {
-      await storeApi.cancelCustomerOrder(orderId, session)
-      await loadOrders()
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Không thể hủy đơn hàng.')
     }
   }
 
@@ -437,6 +440,10 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
                             <div className="flex flex-wrap items-center gap-2.5">
                               <span className="font-mono text-sm font-black text-[#111827]">{order.id}</span>
                               <OrderStatusBadge status={order.status} />
+                              <PaymentStateBadge
+                                method={order.payment_method}
+                                paymentStatus={order.payment_status}
+                              />
                             </div>
                             <p className="text-xs text-[#64748B] tabular-nums">
                               Đặt ngày {new Date(order.createdAt).toLocaleString('vi-VN')} •{' '}
@@ -452,15 +459,16 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
                               </span>
                             </div>
 
-                            {order.status === 'pending' && (
+                            {order.status === 'pending' ? (
                               <button
                                 type="button"
                                 onClick={() => handleCancelOrder(order.id)}
-                                className="px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 text-xs font-bold text-[#DC2626] hover:bg-red-100 transition-colors"
+                                disabled={cancelingOrderId === order.id}
+                                className="px-3.5 py-2 rounded-xl border border-[#DC2626]/40 bg-white text-xs font-bold text-[#DC2626] hover:bg-red-50 disabled:opacity-50"
                               >
-                                Hủy đơn
+                                {cancelingOrderId === order.id ? 'Đang hủy...' : 'Hủy đơn'}
                               </button>
-                            )}
+                            ) : null}
 
                             <button
                               type="button"
@@ -471,6 +479,12 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
                             </button>
                           </div>
                         </div>
+
+                        {cancelError?.id === order.id ? (
+                          <p className="px-5 sm:px-6 py-3 text-xs font-semibold text-[#DC2626] bg-red-50">
+                            {cancelError.text}
+                          </p>
+                        ) : null}
 
                         {/* Expanded Order Detail */}
                         {isExpanded && (

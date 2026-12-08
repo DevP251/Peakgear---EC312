@@ -6,8 +6,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/lib/cart-context";
 import { useAuth } from "@/lib/auth-context";
-import { storeApi } from "@/lib/api";
-import type { ShippingOption, CartItem } from "@/types/storefront";
+import { listMedusaShippingOptions, placeMedusaOrder, type MedusaShippingOption } from "@/lib/medusa-cart";
+import type { CartItem } from "@/types/storefront";
 
 const CHECKOUT_STEP_LABELS = [
   { step: 1, title: "Thông tin Giao nhận" },
@@ -20,7 +20,7 @@ const CHECKOUT_STEP_LABELS = [
 export default function CheckoutPage() {
   const router = useRouter();
   const { cart, clearCart } = useCart();
-  const { session } = useAuth();
+  const { session, isLoading } = useAuth();
 
   // Step 1: Contact & Delivery Address
   const [email, setEmail] = useState("");
@@ -34,8 +34,8 @@ export default function CheckoutPage() {
   const [prefilledFromSession, setPrefilledFromSession] = useState(false);
 
   // Step 2: Shipping Method
-  const [shippingMethod, setShippingMethod] = useState<"standard" | "express">("standard");
-  const [shippingOptions, setShippingOptions] = useState<ShippingOption[]>([]);
+  const [shippingMethod, setShippingMethod] = useState("");
+  const [shippingOptions, setShippingOptions] = useState<MedusaShippingOption[]>([]);
 
   // Step 3: Payment Method & Optional VAT Invoice
   const [paymentMethod, setPaymentMethod] = useState<"cod" | "bank_transfer" | "ewallet">("cod");
@@ -69,11 +69,25 @@ export default function CheckoutPage() {
     }
   }, [session, prefilledFromSession]);
 
-  const netSubtotal = Math.max(0, cart.subtotal - (cart.bundleDiscount ?? 0));
-
   useEffect(() => {
-    storeApi.getShippingOptions(netSubtotal).then(setShippingOptions).catch(() => {});
-  }, [netSubtotal]);
+    let active = true;
+    listMedusaShippingOptions()
+      .then((options) => {
+        if (!active) return;
+        setShippingOptions(options);
+        setShippingMethod((current) => {
+          if (current && options.some((option) => option.id === current)) return current;
+          const standard = options.find((option) => option.code === "standard");
+          return standard?.id || options[0]?.id || "";
+        });
+      })
+      .catch(() => {
+        if (active) setShippingOptions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [cart.subtotal, cart.bundleDiscount, cart.itemCount]);
 
   // Empty cart friendly auto-redirect after 4s if accessed directly with empty cart
   useEffect(() => {
@@ -89,9 +103,13 @@ export default function CheckoutPage() {
     return new Intl.NumberFormat("vi-VN").format(amount) + " ₫";
   };
 
-  // Decoupled calculations from Adapter
-  const checkoutTotals = storeApi.calculateCheckoutTotals(cart, shippingMethod);
-  const { subtotal, discountTotal, shippingTotal, total: grandTotal, vatAmount } = checkoutTotals;
+  const subtotal = cart.subtotal;
+  const discountTotal = cart.bundleDiscount ?? 0;
+  const merchandise = Math.max(0, subtotal - discountTotal);
+  const vatAmount = Math.round((merchandise * 8) / 108);
+  const selectedShipOpt = shippingOptions.find((option) => option.id === shippingMethod);
+  const shippingTotal = selectedShipOpt?.amount ?? 0;
+  const grandTotal = merchandise + shippingTotal;
   const itemCount = cart.itemCount ?? cart.items.reduce((acc, it) => acc + it.quantity, 0);
 
   // Group cart items into BundleCartGroup clusters + standalone items for right sidebar
@@ -151,6 +169,10 @@ export default function CheckoutPage() {
       }
     }
 
+    if (!shippingMethod || !shippingOptions.some((option) => option.id === shippingMethod)) {
+      errs.shipping = "Chưa có phí giao từ cửa hàng. Tải lại trang khi giỏ đã sẵn sàng.";
+    }
+
     if (!agreeTerms) {
       errs.terms =
         "Quý khách bắt buộc đồng ý với Điều khoản dịch vụ, Chính sách đổi trả và xử lý dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP trước khi đặt hàng.";
@@ -163,6 +185,10 @@ export default function CheckoutPage() {
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (cart.items.length === 0) return;
+    if (!session) {
+      setErrors({ form: "Vui lòng đăng nhập để đặt hàng." });
+      return;
+    }
 
     if (!validate()) {
       window.scrollTo({ top: 220, behavior: "smooth" });
@@ -173,49 +199,17 @@ export default function CheckoutPage() {
 
     try {
       const normalizedPhone = phone.replace(/[\s.-]/g, "");
-      const fullAddressLine = `${address.trim()}, ${ward.trim()}`;
-      const selectedShipOpt = shippingOptions.find((s) => s.id === shippingMethod);
-
-      const order = await storeApi.createOrder({
-        customer: {
-          customerId: session?.role === "customer" ? session.id : undefined,
-          email: email.trim(),
-          first_name: fullName.trim(),
-          phone: normalizedPhone,
-        },
-        shipping_address: {
-          first_name: fullName.trim(),
-          address_1: fullAddressLine,
-          city: province,
-          province: district.trim(),
-          postal_code: "70000",
-          country_code: "vn",
-          phone: normalizedPhone,
-        },
-        items: cart.items.map((item) => ({
-          productId: item.productId,
-          sku: item.sku,
-          title: item.title || item.name || item.product?.title || "Sản phẩm",
-          quantity: item.quantity,
-          unit_price: item.price || item.unitPrice || 0,
-          thumbnail: item.thumbnail || item.image || item.product?.thumbnail,
-          bundleId: item.bundleId,
-          bundleTitle: item.bundleTitle,
-          bundleDiscountRate: item.bundleDiscountRate,
-        })),
-        shipping_method: {
-          name:
-            selectedShipOpt?.name ||
-            (shippingMethod === "express" ? "Giao nhanh 24h" : "Giao tiêu chuẩn (2–4 ngày)"),
-          price: shippingTotal,
-        },
-        payment_method: paymentMethod,
-        subtotal,
-        discount_total: discountTotal,
-        shipping_total: shippingTotal,
-        vat_total: vatAmount,
-        total: grandTotal,
+      const order = await placeMedusaOrder({
+        email: email.trim(),
+        fullName: fullName.trim(),
+        phone: normalizedPhone,
+        address: address.trim(),
+        ward: ward.trim(),
+        district: district.trim(),
+        province,
         note: note.trim() || undefined,
+        shippingOptionId: shippingMethod,
+        paymentMethod,
         vatInvoice: requestVatInvoice
           ? {
               companyName: vatCompanyName.trim(),
@@ -237,9 +231,12 @@ export default function CheckoutPage() {
       setOrderCompletedRedirecting(true);
       clearCart();
       router.push(`/checkout/success?id=${order.id}`);
-    } catch {
+    } catch (error) {
       setErrors({
-        form: "Có lỗi xảy ra trong quá trình khởi tạo đơn hàng. Vui lòng kiểm tra lại thông tin và thử lại.",
+        form:
+          error instanceof Error && error.message
+            ? error.message
+            : "Có lỗi xảy ra trong quá trình khởi tạo đơn hàng. Vui lòng kiểm tra lại thông tin và thử lại.",
       });
       setIsSubmitting(false);
     }
@@ -263,6 +260,33 @@ export default function CheckoutPage() {
             className="inline-flex items-center justify-center px-6 py-3 rounded-xl font-bold text-xs bg-[#F97316] text-white hover:bg-[#ea580c] transition-colors"
           >
             Khám phá tất cả sản phẩm →
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="bg-[#F8FAFC] min-h-[65vh] flex items-center justify-center py-16">
+        <p className="text-sm font-semibold text-[#64748B]">Đang kiểm tra tài khoản...</p>
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <div className="bg-[#F8FAFC] min-h-[65vh] flex items-center justify-center py-16">
+        <div className="max-w-md w-full mx-auto px-6 py-10 bg-white border border-[#CBD5E1] rounded-3xl text-center shadow-xs">
+          <h1 className="text-xl font-black text-[#111827] mb-2">Đăng nhập để đặt hàng</h1>
+          <p className="text-xs text-[#64748B] leading-relaxed mb-6">
+            PeakGear chỉ tạo đơn cho tài khoản đã đăng nhập. Giỏ hàng vẫn được giữ, quý khách đăng nhập rồi quay lại thanh toán.
+          </p>
+          <Link
+            href="/account/login?returnTo=/checkout"
+            className="inline-flex items-center justify-center px-6 py-3 rounded-xl font-bold text-xs bg-[#F97316] text-white hover:bg-[#ea580c] transition-colors"
+          >
+            Đăng nhập để tiếp tục
           </Link>
         </div>
       </div>
@@ -479,67 +503,49 @@ export default function CheckoutPage() {
                 </div>
 
                 <div className="space-y-3 text-xs">
-                  {(shippingOptions.length > 0
-                    ? shippingOptions
-                    : [
-                        {
-                          id: "standard",
-                          name: "Giao tiêu chuẩn (2–4 ngày)",
-                          description: "Vận chuyển liên tỉnh toàn quốc 2 - 4 ngày làm việc",
-                          price: netSubtotal >= 500000 ? 0 : 35000,
-                          estimatedDelivery: "2 - 4 ngày",
-                        },
-                        {
-                          id: "express",
-                          name: "Giao nhanh 24h",
-                          description: "Ưu tiên đóng gói và giao nhanh trong 24 giờ",
-                          price: 55000,
-                          estimatedDelivery: "24 giờ",
-                        },
-                      ]
-                  ).map((opt) => {
-                    const isSelected = shippingMethod === opt.id;
-                    return (
-                      <label
-                        key={opt.id}
-                        className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
-                          isSelected
-                            ? "border-[#111827] bg-[#F8FAFC] ring-1 ring-[#111827]"
-                            : "border-[#CBD5E1] hover:border-slate-400"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <input
-                            type="radio"
-                            name="shippingMethod"
-                            value={opt.id}
-                            checked={isSelected}
-                            onChange={() => setShippingMethod(opt.id as "standard" | "express")}
-                            className="text-[#F97316] focus:ring-[#F97316]"
-                          />
-                          <div>
-                            <div className="font-bold text-[#111827] flex items-center gap-2">
-                              <span>{opt.name}</span>
-                              {opt.id === "express" && (
-                                <span className="px-2 py-0.5 rounded bg-[#FACC15] text-[#111827] text-[10px] font-bold">
-                                  Ưu tiên 24h
-                                </span>
-                              )}
+                  {shippingOptions.length === 0 ? (
+                    <p className="text-[#64748B]">Chưa tải được phí giao từ cửa hàng.</p>
+                  ) : (
+                    shippingOptions.map((opt) => {
+                      const isSelected = shippingMethod === opt.id;
+                      return (
+                        <label
+                          key={opt.id}
+                          className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
+                            isSelected
+                              ? "border-[#111827] bg-[#F8FAFC] ring-1 ring-[#111827]"
+                              : "border-[#CBD5E1] hover:border-slate-400"
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <input
+                              type="radio"
+                              name="shippingMethod"
+                              value={opt.id}
+                              checked={isSelected}
+                              onChange={() => setShippingMethod(opt.id)}
+                              className="text-[#F97316] focus:ring-[#F97316]"
+                            />
+                            <div>
+                              <div className="font-bold text-[#111827]">{opt.name}</div>
+                              {opt.description ? (
+                                <div className="text-[#64748B] mt-0.5">{opt.description}</div>
+                              ) : null}
                             </div>
-                            <div className="text-[#64748B] mt-0.5">{opt.description || opt.estimatedDelivery}</div>
                           </div>
-                        </div>
 
-                        <div className="text-right shrink-0 ml-3">
-                          {opt.price === 0 ? (
-                            <span className="font-extrabold text-[#16A34A] tabular-nums">Miễn phí (0 ₫)</span>
-                          ) : (
-                            <span className="font-bold text-[#111827] tabular-nums">{formatPrice(opt.price)}</span>
-                          )}
-                        </div>
-                      </label>
-                    );
-                  })}
+                          <div className="text-right shrink-0 ml-3">
+                            {opt.amount === 0 ? (
+                              <span className="font-extrabold text-[#16A34A] tabular-nums">Miễn phí (0 ₫)</span>
+                            ) : (
+                              <span className="font-bold text-[#111827] tabular-nums">{formatPrice(opt.amount)}</span>
+                            )}
+                          </div>
+                        </label>
+                      );
+                    })
+                  )}
+                  {errors.shipping ? <p className="text-[11px] text-[#DC2626]">{errors.shipping}</p> : null}
                 </div>
               </section>
 
@@ -597,44 +603,12 @@ export default function CheckoutPage() {
                         className="mt-0.5 text-[#F97316] focus:ring-[#F97316]"
                       />
                       <div className="flex-1">
-                        <div className="font-bold text-[#111827] flex items-center gap-2">
-                          <span>2. Chuyển khoản ngân hàng / VietQR</span>
-                          <span className="px-2 py-0.5 rounded bg-[#16A34A]/15 text-[#16A34A] text-[10px] font-bold">
-                            Đối soát tự động 24/7
-                          </span>
-                        </div>
+                        <div className="font-bold text-[#111827]">2. Chuyển khoản ngân hàng / VietQR</div>
                         <div className="text-[#64748B] mt-0.5">
-                          Quét mã QR hoặc chuyển khoản nhanh Napas 247 với nội dung mã đơn hàng.
+                          Sau khi đặt hàng, trang xác nhận hiện mã QR giả lập. Quét mã hoặc mở liên kết để xác nhận đã thanh toán.
                         </div>
                       </div>
                     </label>
-
-                    {paymentMethod === "bank_transfer" && (
-                      <div className="mx-4 mb-4 p-4 rounded-xl bg-white border border-[#CBD5E1] grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
-                        <div className="sm:col-span-3 flex flex-col items-center justify-center p-3 rounded-xl bg-[#111827] text-white text-center">
-                          <span className="font-mono text-[10px] text-[#FACC15] font-bold">VIETQR</span>
-                          <div className="my-2 size-14 rounded bg-white text-[#111827] flex items-center justify-center font-mono text-[10px] font-black">
-                            QR 24/7
-                          </div>
-                          <span className="text-[10px] text-slate-300">Napas247</span>
-                        </div>
-                        <div className="sm:col-span-9 space-y-1 text-xs">
-                          <p className="text-[#64748B]">
-                            Ngân hàng: <strong className="text-[#111827]">Vietcombank — CN TP. Thủ Đức</strong>
-                          </p>
-                          <p className="text-[#64748B]">
-                            Số tài khoản: <strong className="font-mono text-[#111827] tabular-nums">1042 8899 6868</strong>
-                          </p>
-                          <p className="text-[#64748B]">
-                            Chủ tài khoản: <strong className="text-[#111827]">CONG TY TNHH PEAKGEAR OUTDOOR VN</strong>
-                          </p>
-                          <p className="text-[#64748B]">
-                            Số tiền: <strong className="text-[#F97316] tabular-nums">{formatPrice(grandTotal)}</strong> • Nội dung:{" "}
-                            <strong className="font-mono text-[#111827]">PG2026 {phone.replace(/\D/g, "") || "SDT"}</strong>
-                          </p>
-                        </div>
-                      </div>
-                    )}
                   </div>
 
                   {/* 3. VNPAY / MoMo Online Gateway */}
@@ -659,20 +633,10 @@ export default function CheckoutPage() {
                           3. Thanh toán trực tuyến qua VNPAY / Ví MoMo
                         </div>
                         <div className="text-[#64748B] mt-0.5">
-                          Hỗ trợ ứng dụng VNPAY-QR, Ví điện tử MoMo và thẻ ATM / Visa / Master nội địa &amp; quốc tế.
+                          Sau khi đặt hàng, trang xác nhận hiện mã QR giả lập. Quét mã hoặc mở liên kết để xác nhận đã thanh toán.
                         </div>
                       </div>
                     </label>
-                    {paymentMethod === "ewallet" && (
-                      <div className="mx-4 mb-4 p-3.5 rounded-xl bg-white border border-[#CBD5E1] flex items-center justify-between text-xs">
-                        <span className="text-[#111827] font-semibold">
-                          Cổng thanh toán mô phỏng chuẩn bảo mật PCI-DSS
-                        </span>
-                        <span className="px-2.5 py-1 rounded-lg bg-[#16A34A]/10 text-[#16A34A] font-bold text-[11px]">
-                          Sẵn sàng kết nối
-                        </span>
-                      </div>
-                    )}
                   </div>
 
                   {/* Expandable Electronic VAT Invoice Option */}
@@ -907,7 +871,7 @@ export default function CheckoutPage() {
                     </div>
                   )}
                   <div className="flex justify-between text-[#64748B]">
-                    <span>Phí vận chuyển ({shippingMethod === "express" ? "Giao nhanh 24h" : "Tiêu chuẩn"})</span>
+                    <span>Phí vận chuyển ({selectedShipOpt?.name || "chưa chọn"})</span>
                     <span className="font-semibold text-[#111827] tabular-nums">
                       {shippingTotal === 0 ? <span className="text-[#16A34A]">0 ₫ (Miễn phí)</span> : formatPrice(shippingTotal)}
                     </span>

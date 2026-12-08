@@ -9,11 +9,14 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
+import { useAuth } from '@/lib/auth-context'
 import { useCart } from '@/lib/cart-context'
 import type { CartItem } from '@/types/storefront'
 
 export function CartDrawer() {
   const { cart, items, updateQuantity, removeItem, removeFinderBundle, removingBundleId, isDrawerOpen, closeDrawer } = useCart()
+  const { session, isLoading } = useAuth()
+  const checkoutHref = !isLoading && !session ? '/account/login?returnTo=/checkout' : '/checkout'
   const router = useRouter()
   const [updatingId, setUpdatingId] = useState<string | null>(null)
 
@@ -96,11 +99,11 @@ export function CartDrawer() {
                 <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
-                Đơn hàng được Miễn phí vận chuyển toàn quốc!
+                Đủ điều kiện miễn phí giao tiêu chuẩn.
               </span>
             ) : (
               <span className="text-[#64748B]">
-                Mua thêm <strong className="text-[#111827] price-num tabular-nums">{cart.amountForFreeShipping.toLocaleString('vi-VN')} đ</strong> để được <strong className="text-[#16A34A]">Freeship</strong>
+                Mua thêm <strong className="text-[#111827] price-num tabular-nums">{cart.amountForFreeShipping.toLocaleString('vi-VN')} đ</strong> để được <strong className="text-[#16A34A]">miễn phí giao tiêu chuẩn</strong>
               </span>
             )}
             <span className="font-mono text-[11px] text-[#64748B] tabular-nums">{freeshipProgress}%</span>
@@ -291,7 +294,7 @@ export function CartDrawer() {
             </dl>
 
             <Link
-              href="/checkout"
+              href={checkoutHref}
               onClick={closeDrawer}
               className="flex items-center justify-center w-full min-h-[48px] rounded-lg bg-[#F97316] text-white font-bold text-sm hover:brightness-110 active:scale-95 transition-all shadow-md"
             >

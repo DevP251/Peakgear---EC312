@@ -35,6 +35,7 @@ import { DEFAULT_REGION_STORE_POLICIES } from "../lib/region-store-policies"
 
 const STANDARD_FEE = 35000
 const BULKY_FEE = 55000
+const FREE_STANDARD_THRESHOLD = 500000
 
 type RegionRecord = {
   id: string
@@ -50,7 +51,7 @@ type ShippingOptionRecord = {
   service_zone_id?: string
   shipping_profile_id?: string
   provider_id?: string
-  type?: { id?: string; code?: string; label?: string } | null
+  type?: { id?: string; code?: string; label?: string; description?: string } | null
 }
 
 export default async function configurePeakgearStore({ container }: ExecArgs) {
@@ -510,7 +511,7 @@ async function ensureShippingOptions(
 ) {
   const { data } = await query.graph({
     entity: "shipping_option",
-    fields: ["id", "name", "service_zone_id", "shipping_profile_id", "provider_id", "type.id", "type.code", "type.label"],
+    fields: ["id", "name", "service_zone_id", "shipping_profile_id", "provider_id", "type.id", "type.code", "type.label", "type.description"],
   })
   const options = data as ShippingOptionRecord[]
   const standard =
@@ -526,14 +527,23 @@ async function ensureShippingOptions(
         {
           id: standard.id,
           name: "Giao tiêu chuẩn",
-          prices: shippingPrices(ids.regionId, STANDARD_FEE),
+          prices: standardShippingPrices(ids.regionId),
         },
       ],
     })
-    logger.info("Updated shipping option Giao tiêu chuẩn to 35000 vnd")
+    logger.info("Updated Giao tiêu chuẩn to 35000 vnd, or 0 when item_total >= 500000")
   } else {
     await createShippingOptionsWorkflow(container).run({
-      input: [shippingOptionInput("Giao tiêu chuẩn", "standard", "Tiêu chuẩn", "Phí cố định 35.000 đ trên toàn quốc.", STANDARD_FEE, ids)],
+      input: [
+        shippingOptionInput(
+          "Giao tiêu chuẩn",
+          "standard",
+          "Tiêu chuẩn",
+          "35.000 đ. Miễn phí khi tổng hàng từ 500.000 đ.",
+          standardShippingPrices(ids.regionId),
+          ids
+        ),
+      ],
     })
     logger.info("Created shipping option Giao tiêu chuẩn")
   }
@@ -557,7 +567,7 @@ async function ensureShippingOptions(
           "bulky",
           "Cồng kềnh",
           "Dùng cho lều, gậy và kiện lớn. Phí cố định 55.000 đ.",
-          BULKY_FEE,
+          shippingPrices(ids.regionId, BULKY_FEE),
           ids
         ),
       ],
@@ -568,7 +578,7 @@ async function ensureShippingOptions(
   await ensureShippingType(container, logger, standard?.type, {
     code: "standard",
     label: "Tiêu chuẩn",
-    description: "Phí cố định 35.000 đ trên toàn quốc.",
+    description: "35.000 đ. Miễn phí khi tổng hàng từ 500.000 đ.",
   })
   await ensureShippingType(container, logger, bulky?.type, {
     code: "bulky",
@@ -580,10 +590,13 @@ async function ensureShippingOptions(
 async function ensureShippingType(
   container: ExecArgs["container"],
   logger: { info: (message: string) => void },
-  type: { id?: string; code?: string; label?: string } | null | undefined,
+  type: { id?: string; code?: string; label?: string; description?: string } | null | undefined,
   next: { code: string; label: string; description: string }
 ) {
-  if (!type?.id || (type.code === next.code && type.label === next.label)) {
+  if (
+    !type?.id ||
+    (type.code === next.code && type.label === next.label && type.description === next.description)
+  ) {
     return
   }
   await updateShippingOptionTypesWorkflow(container).run({
@@ -595,10 +608,36 @@ async function ensureShippingType(
   logger.info(`Updated shipping type ${type.code || type.id} to ${next.code}`)
 }
 
-function shippingPrices(regionId: string, amount: number) {
+type ShippingPriceRule = {
+  attribute: string
+  operator: "gte"
+  value: number
+}
+
+type ShippingPrice = {
+  currency_code?: string
+  region_id?: string
+  amount: number
+  rules?: ShippingPriceRule[]
+}
+
+function pricedPair(regionId: string, amount: number, rules: ShippingPriceRule[] = []): ShippingPrice[] {
   return [
-    { currency_code: "vnd", amount },
-    { region_id: regionId, amount },
+    { currency_code: "vnd", amount, rules },
+    { region_id: regionId, amount, rules },
+  ]
+}
+
+function shippingPrices(regionId: string, amount: number) {
+  return pricedPair(regionId, amount)
+}
+
+function standardShippingPrices(regionId: string) {
+  return [
+    ...pricedPair(regionId, STANDARD_FEE),
+    ...pricedPair(regionId, 0, [
+      { attribute: "item_total", operator: "gte", value: FREE_STANDARD_THRESHOLD },
+    ]),
   ]
 }
 
@@ -607,7 +646,7 @@ function shippingOptionInput(
   code: string,
   label: string,
   description: string,
-  amount: number,
+  prices: ShippingPrice[],
   ids: { regionId: string; serviceZoneId: string; shippingProfileId: string }
 ) {
   return {
@@ -617,7 +656,7 @@ function shippingOptionInput(
     service_zone_id: ids.serviceZoneId,
     shipping_profile_id: ids.shippingProfileId,
     type: { label, description, code },
-    prices: shippingPrices(ids.regionId, amount),
+    prices,
     rules: [
       { attribute: "enabled_in_store", value: "true", operator: "eq" as const },
       { attribute: "is_return", value: "false", operator: "eq" as const },

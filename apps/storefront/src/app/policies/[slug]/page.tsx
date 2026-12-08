@@ -6,7 +6,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { POLICIES, SITE_LEGAL } from '@/config/site-legal'
+import { POLICIES } from '@/config/site-legal'
 
 interface PolicyPageProps {
   params: Promise<{ slug: string }>
@@ -105,11 +105,8 @@ export default async function PolicyPage({ params }: PolicyPageProps) {
         </div>
 
         {/* Contact Hotline & Support */}
-        <div className="mt-12 pt-6 border-t border-[#CBD5E1] bg-[#F8FAFC] p-5 rounded-lg text-xs text-[#64748B] space-y-1">
-          <p className="font-bold text-[#111827]">Bộ phận tiếp nhận khiếu nại &amp; Hỗ trợ khách hàng:</p>
-          <p>Hotline: <strong className="text-[#F97316] font-mono">{SITE_LEGAL.hotline}</strong> ({SITE_LEGAL.operatingHours})</p>
-          <p>Email: <a href={`mailto:${SITE_LEGAL.email}`} className="text-[#111827] underline">{SITE_LEGAL.email}</a></p>
-          <p>Trụ sở: {SITE_LEGAL.headquartersAddress}</p>
+        <div className="mt-12 pt-6 border-t border-[#CBD5E1] bg-[#F8FAFC] p-5 rounded-lg text-xs text-[#64748B]">
+          <p>Website này là đồ án môn học, không phải cửa hàng thương mại.</p>
         </div>
         </div>
       </div>
