@@ -79,7 +79,7 @@ export function SiteHeader() {
       <div className="bg-[#111827] text-white min-h-[40px] flex items-center border-b border-[#374151]">
         <div className="pg-container flex items-center justify-center py-2">
           <p className="text-xs sm:text-[13px] font-medium tracking-wide text-center leading-snug">
-            Miễn phí vận chuyển toàn quốc cho đơn từ <strong className="tabular-nums">500.000 ₫</strong> • Đổi trả 30 ngày • Chính hãng Decathlon &amp; FanFan
+            Giao tiêu chuẩn miễn phí từ <strong className="tabular-nums">500.000 ₫</strong>. Giao cồng kềnh <strong className="tabular-nums">55.000 ₫</strong> • Đổi trả 30 ngày • Chính hãng Decathlon &amp; FanFan
           </p>
         </div>
       </div>
@@ -191,41 +191,22 @@ export function SiteHeader() {
                       <p className="text-[11px] text-[#64748B] truncate">{session.email}</p>
                     </div>
 
-                    {session.role === 'admin' ? (
-                      <div className="py-1">
-                        <Link
-                          href="/admin"
-                          onClick={() => setIsAccountDropdownOpen(false)}
-                          className="block px-4 py-2 font-semibold text-[#111827] hover:bg-[#F8FAFC] hover:text-[#F97316]"
-                        >
-                          Trung tâm Quản trị (/admin)
-                        </Link>
-                        <Link
-                          href="/admin/orders"
-                          onClick={() => setIsAccountDropdownOpen(false)}
-                          className="block px-4 py-2 font-semibold text-[#111827] hover:bg-[#F8FAFC]"
-                        >
-                          Điều phối Đơn hàng
-                        </Link>
-                      </div>
-                    ) : (
-                      <div className="py-1">
-                        <Link
-                          href="/account"
-                          onClick={() => setIsAccountDropdownOpen(false)}
-                          className="block px-4 py-2 font-semibold text-[#111827] hover:bg-[#F8FAFC] hover:text-[#F97316]"
-                        >
-                          Tài khoản của tôi
-                        </Link>
-                        <Link
-                          href="/account/orders"
-                          onClick={() => setIsAccountDropdownOpen(false)}
-                          className="block px-4 py-2 font-semibold text-[#111827] hover:bg-[#F8FAFC]"
-                        >
-                          Đơn hàng của tôi
-                        </Link>
-                      </div>
-                    )}
+                    <div className="py-1">
+                      <Link
+                        href="/account"
+                        onClick={() => setIsAccountDropdownOpen(false)}
+                        className="block px-4 py-2 font-semibold text-[#111827] hover:bg-[#F8FAFC] hover:text-[#F97316]"
+                      >
+                        Tài khoản của tôi
+                      </Link>
+                      <Link
+                        href="/account/orders"
+                        onClick={() => setIsAccountDropdownOpen(false)}
+                        className="block px-4 py-2 font-semibold text-[#111827] hover:bg-[#F8FAFC]"
+                      >
+                        Đơn hàng của tôi
+                      </Link>
+                    </div>
 
                     <div className="pt-1 border-t border-[#CBD5E1]">
                       <button

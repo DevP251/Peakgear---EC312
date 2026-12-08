@@ -1,60 +1,94 @@
 # Đặc tả Dự án & Nghiệp vụ: Peakgear E-Commerce Ecosystem
 
+Mô tả đầy đủ bốn nhóm tính năng web, gồm hợp đồng request và response, nằm trong [docs/feature](./feature):
+
+- [Xem hàng và combo cố định](./feature/xem-hang-va-combo.md)
+- [Gear-Finder và bộ giảm 10%](./feature/gear-finder.md)
+- [Giỏ hàng và đặt hàng](./feature/gio-va-dat-hang.md)
+- [Tài khoản khách và thanh toán giả lập](./feature/tai-khoan-va-thanh-toan.md)
+
 ## 1. Tổng quan dự án
 - **Tên dự án:** Peakgear — Hệ thống thương mại điện tử chuyên dụng cho thiết bị trekking, leo núi và cắm trại.
 - **Mục tiêu học thuật:**
-  - **EC312 (Thiết kế hệ thống TMĐT):** Xây dựng nền tảng Headless E-Commerce hoàn chỉnh với Web Storefront và 2 tính năng mở rộng (Gear-Finder, Bundle).
-  - **EC402 (Phát triển ứng dụng TMĐT di động):** Phát triển ứng dụng di động tích hợp sâu với lõi hệ thống, tối ưu trải nghiệm ngoại tuyến (Offline-first) và thông báo đẩy (Push Notifications).
+  - **EC312 (Thiết kế hệ thống TMĐT):** Xây dựng nền tảng Headless E-Commerce hoàn chỉnh với Web Storefront và các tính năng mở rộng Gear-Finder, bộ giảm 10%, combo cố định, đặt hàng và tài khoản khách.
+  - **EC402 (Phát triển ứng dụng TMĐT di động):** Phát triển ứng dụng di động tích hợp với cùng lõi. Phần đã làm và phần chưa làm được tách ở mục 4.
 - **Danh mục:** Thiết bị outdoor (balo, lều, giày trekking, trang phục, bếp và dụng cụ sinh tồn). Đặc tả không ràng buộc số lượng SKU.
 - **Thị trường & Tiền tệ:** Việt Nam. Đơn vị tiền tệ `vnd`, số nguyên, không nhân 100.
+- **Storefront** ghi website này là đồ án môn học, không phải cửa hàng thương mại. Không có cổng admin trên storefront. Admin dùng Medusa Admin.
 
 ---
 
 ## 2. Kiến trúc hệ thống (Headless Monorepo)
-Hệ thống dùng chung một lõi Backend và Cơ sở dữ liệu duy nhất để đồng bộ tồn kho, đơn hàng và dữ liệu người dùng theo thời gian thực giữa Web và Mobile:
+Hệ thống dùng chung một lõi Backend và Cơ sở dữ liệu duy nhất để đồng bộ tồn kho, đơn hàng và dữ liệu người dùng giữa Web và Mobile:
 
-- **`apps/backend` (MedusaJS v2):** Quản lý danh mục sản phẩm, biến thể (Variants), giỏ hàng, thanh toán giả lập (`manual`), xử lý đơn hàng (Fulfillment) và cung cấp REST API chuẩn.
-- **`Database` (Supabase - PostgreSQL):** Lưu trữ tập trung toàn bộ dữ liệu hệ thống và dữ liệu của các Custom Modules.
-- **`Storage` (Cloudinary):** Lưu trữ hình ảnh sản phẩm trên đám mây, đồng bộ URL ảnh cho toàn bộ thành viên nhóm.
-- **`apps/storefront` (Next.js App Router):** Giao diện mua sắm trên trình duyệt Web.
-- **`apps/mobile` (React Native / Expo):** Ứng dụng di động chạy trên Android, tích hợp SQLite cục bộ và Expo Push Notifications.
+- **`apps/backend` (MedusaJS v2):** Danh mục, biến thể, giỏ, đơn, vận đơn và Store API. Không có custom module và không có bảng Postgres riêng cho Gear-Finder, combo hay thanh toán giả lập. Các nghiệp vụ đó dùng metadata của sản phẩm, dòng giỏ và đơn, cùng inventory kit của Medusa.
+- **`Database` (Supabase - PostgreSQL):** Database của Medusa.
+- **`Storage` (Cloudinary):** Ảnh sản phẩm. Storefront và admin dùng URL ảnh đó.
+- **`apps/storefront` (Next.js App Router):** Giao diện mua sắm trên web.
+- **`apps/mobile` (React Native / Expo):** Ứng dụng Android. Kết nối máy ảo qua `EXPO_PUBLIC_MEDUSA_BACKEND_URL`, mặc định `http://10.0.2.2:9000`.
+- **Thanh toán hoàn tất giỏ:** `pp_system_default`. Đây là provider hệ thống để `cart.complete` tạo đơn, không phải cổng ngân hàng. Phí giao đi qua fulfillment provider `manual_manual`.
 
 ---
 
-## 3. Nghiệp vụ cốt lõi & 2 Module mở rộng
+## 3. Nghiệp vụ web
 
-### A. Luồng mua sắm & Vận hành chuẩn (Core Flow)
-1. Khách hàng duyệt danh mục hoặc tìm kiếm sản phẩm theo thuộc tính kỹ thuật (sức chứa lều, dung tích balo, chỉ số chống nước).
-2. Thêm biến thể sản phẩm vào giỏ hàng (`Cart`) $\rightarrow$ Chọn hình thức giao hàng (`Giao tiêu chuẩn` hoặc `Giao hàng cồng kềnh` cho lều/gậy) $\rightarrow$ Đặt hàng (`Order`).
-3. Admin xử lý đơn trên Medusa Admin Dashboard $\rightarrow$ Tạo vận đơn (`Fulfillment`) $\rightarrow$ Hệ thống tự động cập nhật trạng thái đơn hàng.
+### A. Xem hàng, giỏ và đặt hàng
+1. Khách duyệt danh mục hoặc tìm sản phẩm theo thuộc tính trong `metadata`. Sản phẩm vào danh mục khi có `metadata.gear_group` hợp lệ. Combo có `metadata.kind = "combo"` không đi vào danh mục sản phẩm lẻ.
+2. Xem hàng, giỏ và Gear-Finder không cần đăng nhập. Đặt hàng bắt buộc JWT khách. Giỏ tạo trước lúc đăng nhập được `transferCart` sang tài khoản đó. Đơn cũ không tự gắn vào tài khoản mới.
+3. Địa chỉ Việt Nam: `first_name` là họ tên, `address_1` là đường, `address_2` là phường, `city` là tỉnh hoặc thành phố, `province` là quận hoặc huyện, `country_code` là `vn`.
+4. Giao tiêu chuẩn (`standard`) là 35.000 đ, hoặc 0 khi `item_total` từ 500.000 đ. Giao cồng kềnh (`bulky`) luôn 55.000 đ. Miễn phí không phải mã giảm.
+5. `metadata.payment_method` nhận `cod`, `bank_transfer` hoặc `ewallet`. VAT 8% trên giao diện là phần giải thích `Math.round((hàng sau giảm * 8) / 108)` và không cộng vào tổng. Hóa đơn, nếu có, lưu `vat_company`, `vat_tax_id`, `vat_email`.
+6. Admin tạo vận đơn trên Medusa Admin. Tạo vận đơn không đổi `order.status` thành `completed`. Storefront map badge từ trạng thái đơn và trạng thái vận đơn: hủy, hoàn tất, đang giao, đã xác nhận, chờ xác nhận. Khách hủy được khi đơn còn `pending` và chưa có vận đơn đang mở, qua `POST /store/orders/:id/cancel`.
 
 ### B. Smart Gear-Finder (lọc trang bị trên client)
 - **Bài toán:** Người mới đi trekking không biết cần mua gì. Quiz giúp thu hẹp danh sách sản phẩm theo thông số họ vừa chọn.
 - **Không có API riêng và không có bảng lưu quiz.** Storefront gọi `GET /store/products` (phân trang, gộp các trang), rồi lọc trên client theo câu trả lời. Thuộc tính lọc nằm trong `metadata` của sản phẩm. Nhóm trang bị (`metadata.gear_group`) dùng các giá trị: `backpack`, `footwear`, `clothing`, `wearable_accessory`, `tent`, `sleeping_bag`, `pole`, `lighting`, `hydration`, `accessory`.
+- Combo không vào tập lọc.
 - **Trang kết quả có 2 tab:**
-  1. **Sản phẩm lẻ:** toàn bộ sản phẩm còn lại sau khi lọc. Thêm từng món bằng `POST /store/carts/:id/line-items`. Không giảm giá riêng.
+  1. **Sản phẩm lẻ:** toàn bộ sản phẩm còn lại sau khi lọc. Thêm từng món bằng line item thường. Không giảm giá riêng.
   2. **Bundle:** một bộ cho mỗi lần quiz, tách khỏi combo cố định. Dưới 3 nhóm thì tab trống. Từ 3 nhóm trở lên, bộ gồm món đã chọn của mọi nhóm còn sản phẩm. Mỗi nhóm mặc định lấy sản phẩm còn hàng, rồi giá `vnd` cao nhất. Khách đổi được sang sản phẩm khác cùng nhóm trong tập đã lọc.
 
 ### C. Bundle từ kết quả lọc
 - **Bài toán:** Ghép một bộ từ danh sách vừa lọc và giảm 10% chỉ trên bộ đó.
 - Không có module `gear-finder`. Không có `POST /store/gear-finder`. Mức giảm này không phải mã khách gõ được, và không áp cho sản phẩm lẻ hay combo cố định.
-- **Thêm bộ vào giỏ** gọi `POST /store/carts/:id/bundles`:
-  1. Server kiểm tra các biến thể thuộc ít nhất 3 nhóm `gear_group` khác nhau. Có thể nhiều hơn 3. Không đủ thì từ chối giảm giá.
-  2. Mỗi biến thể là một line item riêng, cùng `metadata.bundle_id`, đánh dấu nguồn là bundle từ kết quả lọc.
-  3. Server ghi adjustment 10% trên đơn giá của từng dòng thuộc khối đó.
-  4. Khi giỏ tính lại (địa chỉ, vận chuyển), adjustment được gắn lại cho các dòng còn `bundle_id` của bundle này.
-- Storefront gom các dòng cùng `bundle_id` thành một khối. Admin, tồn kho và vận đơn vẫn thấy từng sản phẩm. Giá sau giảm lấy từ cart server trả về.
+- **Thêm bộ vào giỏ** gọi `POST /store/carts/:id/bundles` với `source: "finder"`:
+  1. Server kiểm tra các biến thể thuộc ít nhất 3 nhóm `gear_group` khác nhau. Có thể nhiều hơn 3. Không đủ thì từ chối.
+  2. Mỗi biến thể chỉ xuất hiện một lần và chưa được nằm sẵn trong giỏ.
+  3. Mỗi biến thể là một line item riêng, cùng `metadata.bundle_id` và `metadata.bundle_source = "finder"`.
+  4. Server ghi adjustment `finder-bundle` bằng 10% đơn giá nhân số lượng của từng dòng đó, làm tròn số nguyên `vnd`.
+  5. Khi giỏ tính lại, adjustment được gắn lại cho các dòng còn `bundle_source = "finder"`.
+- Storefront gom các dòng cùng `bundle_id` thành một khối và xóa cả bộ bằng từng lần xóa dòng. Admin, tồn kho và vận đơn vẫn thấy từng sản phẩm. Giá sau giảm lấy từ cart server trả về.
 
 ### D. Combo cố định
 - **Bài toán:** Bán sẵn một số gói trang bị, bên cạnh bộ ghép từ Gear-Finder.
-- Combo là **một sản phẩm** với **giá bán cố định**. Có trên trang chủ, trang sản phẩm liên quan và `/bundles/[handle]`. Khách không đổi thành phần gói và không có mức giảm bậc 10/15/20.
-- Trong giỏ, combo là một dòng với giá cố định đó. Mã giảm giá công khai của cửa hàng áp lên dòng này như sản phẩm thường, khi combo đủ điều kiện của mã. Promotion của Medusa xử lý mã đó. Mức giảm riêng của bundle Gear-Finder không gắn vào combo.
+- Combo là **một sản phẩm** với **giá bán cố định** và `metadata.kind = "combo"`. Có trên trang chủ và `/bundles/[handle]`. Khách không đổi thành phần. Không có mức giảm bậc 10/15/20.
+- Thành phần nằm trong `metadata.components`. Tồn là inventory kit: biến thể combo liên kết inventory item của từng thành phần với `required_quantity`.
+- Trong giỏ, combo là một dòng với giá cố định, không gắn `bundle_id`. Mã giảm giá công khai của cửa hàng áp lên dòng này như sản phẩm thường, khi combo đủ điều kiện của mã. Mức giảm của bundle Gear-Finder không gắn vào combo.
+- Bốn combo seed: Day-Hike, Trekking, Chinh Phục, Cắm Trại.
+
+### E. Tài khoản khách
+- Đăng ký và đăng nhập bằng Medusa Auth `emailpass`. Email lưu dạng chữ thường.
+- Hồ sơ có tên, số điện thoại Việt Nam và một địa chỉ giao mặc định. Địa chỉ map cùng quy tắc với checkout.
+- Đổi mật khẩu khi đang đăng nhập đi qua `POST /store/customers/me/password`: xác thực mật khẩu hiện tại, rồi cập nhật provider với `entity_id` là email. Mật khẩu mới dài từ 8 ký tự, có chữ và số.
+- Quên mật khẩu dùng sự kiện `auth.password_reset`. Subscriber in link `/account/reset-password` ra log backend, không gửi email.
+- Lịch sử đơn là `sdk.store.order.list` của đúng khách đó.
+
+### F. Thanh toán giả lập
+- COD không có QR. Nhãn tiền là "Thanh toán khi nhận hàng".
+- Chuyển khoản và VNPAY/MoMo không có số tài khoản giả. Sau khi có đơn, khách đã đăng nhập gọi `POST /store/orders/:id/mock-payment-link`. Server lưu SHA-256 của token trong `metadata.mock_pay_token` và đặt `metadata.mock_payment_status` là `pending` hoặc `paid`.
+- Trang công khai `/pay/mock` xác nhận bằng `POST /store/orders/:id/mock-payment`. Body chỉ có `token`. Số tiền trên URL không được tin. Token khớp thì cờ thành `paid` và hash bị xóa. Token cũ hoặc link đã phát lại bị từ chối. Đơn đã trả thì không phát token mới.
+- Cờ tiền không đổi badge giao hàng. Đơn online chưa có cờ hiện "Chưa thanh toán".
 
 ---
 
-## 4. Đặc thù nghiệp vụ trên Mobile App (EC402)
-- **Local Database (`expo-sqlite`):**
-  - Lưu cache danh mục sản phẩm xuống máy điện thoại ngay lần tải đầu tiên để giảm độ trễ mạng.
-  - Lưu trữ ngoại tuyến (**Offline Gear Checklist**) từ kết quả của *Smart Gear-Finder*, giúp người dùng mở app kiểm tra đồ đạc ngay cả khi đang ở vùng núi không có sóng 4G/Wi-Fi.
-- **Push Notifications (Thông báo đẩy tự động):**
-  - Backend MedusaJS lắng nghe sự kiện đổi trạng thái đơn hàng (`order.placed`, `order.fulfillment_created`) và tự động bắn thông báo đẩy về điện thoại của khách hàng.
+## 4. Ứng dụng di động (EC402)
+
+Đã có trên app: trang chủ, danh mục, chi tiết sản phẩm, chi tiết combo, quiz Gear-Finder lọc trên máy, giỏ với món lẻ, bộ finder và combo một dòng. Danh mục được cache bằng `expo-sqlite` và đọc cache trước khi tải lại.
+
+Chưa làm, nên đặc tả không xem các mục sau là hành vi hiện tại:
+
+- Đặt hàng trên app theo luật checkout web.
+- Tab Đơn hàng hiện đơn của khách. Màn hiện tại để trống.
+- Tab Tài khoản dùng tài khoản Medusa. Màn hiện tại để trống.
+- Thông báo đẩy khi có đơn và khi tạo vận đơn.
+- Checklist đồ offline từ kết quả Gear-Finder.

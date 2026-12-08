@@ -192,6 +192,12 @@ export function CustomerLoginView() {
                   error={errors.password}
                 />
 
+                <div className="flex justify-end">
+                  <Link href="/account/forgot-password" className="text-xs font-semibold text-[#64748B] hover:text-[#111827]">
+                    Quên mật khẩu?
+                  </Link>
+                </div>
+
                 <button
                   type="submit"
                   disabled={submitting}

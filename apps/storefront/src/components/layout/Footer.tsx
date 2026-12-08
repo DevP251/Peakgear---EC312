@@ -1,10 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Footer Component
+// Footer. Course site notice, standard-shipping copy, no placeholder company details.
 // Full Vietnam E-Commerce Legal Compliance (NĐ 52/2013, 85/2021 & NĐ 13/2023)
 // ─────────────────────────────────────────────────────────────────────────────
 
 import Link from 'next/link'
-import { SITE_LEGAL, POLICIES } from '@/config/site-legal'
+import { POLICIES } from '@/config/site-legal'
 
 export function Footer() {
   return (
@@ -43,7 +43,7 @@ export function Footer() {
               </span>
               <div>
                 <h4 className="text-sm font-bold text-white">Giao nhanh 2h nội thành</h4>
-                <p className="text-xs text-[#94A3B8] mt-0.5">Freeship đơn từ 500.000 đ, hỗ trợ kiểm hàng trước khi thanh toán.</p>
+                <p className="text-xs text-[#94A3B8] mt-0.5">Giao tiêu chuẩn miễn phí từ 500.000 đ. Giao cồng kềnh vẫn 55.000 đ.</p>
               </div>
             </div>
           </div>
@@ -68,12 +68,8 @@ export function Footer() {
             </p>
 
             <div className="mt-6 pt-4 border-t border-[#374151] space-y-1.5 text-xs">
-              <p className="text-white font-bold">{SITE_LEGAL.companyName}</p>
-              <p>Mã số thuế: <strong className="text-white font-mono">{SITE_LEGAL.taxId}</strong></p>
-              <p>Ngày &amp; Nơi cấp: {SITE_LEGAL.issuedDateAndPlace}</p>
-              <p>Trụ sở: {SITE_LEGAL.headquartersAddress}</p>
-              <p>Hotline: <strong className="text-[#F97316] font-mono">{SITE_LEGAL.hotline}</strong> ({SITE_LEGAL.operatingHours})</p>
-              <p>Email: <a href={`mailto:${SITE_LEGAL.email}`} className="text-white hover:underline">{SITE_LEGAL.email}</a></p>
+              <p className="text-white font-bold">Website đồ án môn học</p>
+              <p>PeakGear là website làm cho môn học, không phải cửa hàng thương mại.</p>
             </div>
           </div>
 
@@ -120,36 +116,16 @@ export function Footer() {
 
           {/* Col 4: Bo Cong Thuong Official Badge & Customer Care */}
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-white">Chứng nhận TMĐT</h3>
-            <div className="mt-4 space-y-4">
-              {/* Official MoIT SVG Badge */}
-              <div className="flex items-center gap-3 p-3 rounded-lg border border-[#374151] bg-[#1E293B]">
-                <svg width="36" height="36" viewBox="0 0 48 48" fill="none" aria-hidden className="shrink-0">
-                  <circle cx="24" cy="24" r="22" fill="#005BAA" stroke="#FFFFFF" strokeWidth="2" />
-                  <path d="M24 6L28 18H40L30 25L34 38L24 30L14 38L18 25L8 18H20L24 6Z" fill="#D32F2F" stroke="#FFEB3B" strokeWidth="1" />
-                  <circle cx="24" cy="24" r="10" fill="#FFEB3B" />
-                  <path d="M24 16L26 22H32L27 26L29 32L24 28L19 32L21 26L16 22H22L24 16Z" fill="#D32F2F" />
-                </svg>
-                <div className="text-left">
-                  <span className="block font-bold text-[10px] tracking-wider text-red-400 uppercase leading-tight">
-                    ĐÃ THÔNG BÁO
-                  </span>
-                  <span className="block font-extrabold text-xs text-white uppercase tracking-tight">
-                    BỘ CÔNG THƯƠNG
-                  </span>
-                </div>
-              </div>
-
-              <p className="text-[11px] leading-relaxed text-[#94A3B8]">
-                Website thương mại điện tử tuân thủ đầy đủ Nghị định 52/2013/NĐ-CP, Nghị định 85/2021/NĐ-CP và Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân.
-              </p>
-            </div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-white">Đồ án môn học</h3>
+            <p className="mt-4 text-[11px] leading-relaxed text-[#94A3B8]">
+              Website này phục vụ đồ án, không nhận đơn thương mại và không thay cho cửa hàng thật.
+            </p>
           </div>
         </div>
 
         {/* Bottom Copyright */}
         <div className="mt-12 pt-8 border-t border-[#374151] flex flex-wrap items-center justify-between gap-4 text-xs">
-          <p>© 2026 PeakGear.vn — Bản quyền thuộc về {SITE_LEGAL.companyName}</p>
+          <p>© 2026 PeakGear — Website đồ án môn học, không phải cửa hàng thương mại.</p>
           <div className="flex items-center gap-4 text-[11px] text-[#64748B]">
             <span>Dữ liệu sản phẩm chuẩn hóa từ danh mục Decathlon VN &amp; Fanfan.vn</span>
           </div>

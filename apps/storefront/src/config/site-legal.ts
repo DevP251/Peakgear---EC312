@@ -98,8 +98,9 @@ export const POLICIES: PolicyDocument[] = [
       {
         heading: '2. Biểu phí giao hàng và Miễn phí vận chuyển',
         content: [
-          'Miễn phí vận chuyển toàn quốc cho tất cả đơn hàng có tổng giá trị thanh toán từ 500.000 đ trở lên.',
-          'Đối với đơn hàng dưới 500.000 đ: Áp dụng phí vận chuyển tiêu chuẩn 35.000 đ trên toàn quốc.',
+          'Miễn phí vận chuyển chỉ áp dụng cho giao tiêu chuẩn khi tổng hàng từ 500.000 đ trở lên.',
+          'Đơn giao tiêu chuẩn dưới 500.000 đ tính phí 35.000 đ.',
+          'Giao hàng cồng kềnh luôn tính 55.000 đ, kể cả khi đơn từ 500.000 đ.',
         ],
       },
       {

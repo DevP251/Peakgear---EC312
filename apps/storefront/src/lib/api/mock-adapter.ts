@@ -2552,7 +2552,7 @@ export const mockAdapter = {
   // ───────────────────────────────────────────────────────────────────────────
   // Auth, Customer Profile & Orders (Zero Password Leakage)
   // ───────────────────────────────────────────────────────────────────────────
-  async login(emailInput: string, passwordInput: string, requiredRole?: UserRole): Promise<SafeUserSession> {
+  async login(emailInput: string, passwordInput: string): Promise<SafeUserSession> {
     const email = (emailInput || '').trim().toLowerCase()
     if (!email || !/\S+@\S+\.\S+/.test(email)) {
       throw new Error('Vui lòng nhập địa chỉ email hợp lệ.')
@@ -2569,10 +2569,6 @@ export const mockAdapter = {
       throw new Error('Email hoặc mật khẩu không chính xác.')
     }
 
-    if (requiredRole === 'customer' && account.role === 'admin') {
-      throw new Error('Vui lòng sử dụng tài khoản khách hàng để đăng nhập.')
-    }
-
     const token = `pg_sess_${account.role}_${Math.random().toString(36).slice(2, 12)}`
     const safeSession = sanitizeUserToSession(account, token)
     ACTIVE_SESSIONS.set(token, safeSession)
@@ -2581,7 +2577,7 @@ export const mockAdapter = {
   },
 
   async loginCustomer(email: string, password: string): Promise<SafeUserSession> {
-    return this.login(email, password, 'customer')
+    return this.login(email, password)
   },
 
   async register(payload: RegisterCustomerPayload): Promise<SafeUserSession> {

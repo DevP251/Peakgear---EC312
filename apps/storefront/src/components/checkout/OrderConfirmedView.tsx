@@ -3,9 +3,10 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Order } from "@/types/storefront";
-import { SITE_LEGAL } from "@/config/site-legal";
+import { MockPaymentPanel } from "@/components/checkout/MockPaymentPanel";
 import {
   OrderStatusBadge,
+  PaymentStateBadge,
   OrderItemsBreakdown,
   formatPaymentMethodLabel,
   formatVnd,
@@ -100,6 +101,9 @@ export function OrderConfirmedView({ initialOrder, orderIdParam }: OrderConfirme
               <span className="text-[#64748B]">Mã đơn hàng:</span>
               <span className="font-mono font-black text-[#111827] text-sm">{orderId}</span>
               {order && <OrderStatusBadge status={order.status} />}
+              {order ? (
+                <PaymentStateBadge method={order.payment_method} paymentStatus={order.payment_status} />
+              ) : null}
             </div>
 
             {/* Primary Navigation CTAs */}
@@ -117,6 +121,18 @@ export function OrderConfirmedView({ initialOrder, orderIdParam }: OrderConfirme
                 Tiếp tục mua sắm
               </Link>
             </div>
+
+            {order ? (
+              <MockPaymentPanel
+                orderId={order.id}
+                method={order.payment_method}
+                onPaid={() =>
+                  setOrder((current) =>
+                    current ? { ...current, payment_status: "paid" } : current
+                  )
+                }
+              />
+            ) : null}
           </div>
 
           {/* Detailed Invoice Summary */}
@@ -193,15 +209,6 @@ export function OrderConfirmedView({ initialOrder, orderIdParam }: OrderConfirme
               </div>
             </div>
           )}
-
-          <div className="bg-[#111827] text-white rounded-2xl p-6 text-center">
-            <h3 className="text-sm font-bold uppercase tracking-wider mb-1.5 text-[#FACC15]">
-              Hỗ Trợ Khách Hàng PeakGear
-            </h3>
-            <p className="text-xs text-slate-300">
-              Hotline: <strong className="text-[#F97316] font-mono">{SITE_LEGAL.hotline}</strong> ({SITE_LEGAL.operatingHours})
-            </p>
-          </div>
         </div>
       </div>
     </div>

@@ -50,6 +50,38 @@ export function formatPaymentMethodLabel(method: string): string {
   }
 }
 
+export function formatPaymentStateLabel(method: string, paymentStatus?: string): string | null {
+  if (method === 'cod' || paymentStatus === 'cod') return 'Thanh toán khi nhận hàng'
+  if (paymentStatus === 'paid') return 'Đã thanh toán'
+  if (method === 'bank_transfer' || method === 'ewallet' || paymentStatus === 'unpaid') {
+    return 'Chưa thanh toán'
+  }
+  return null
+}
+
+export function PaymentStateBadge({
+  method,
+  paymentStatus,
+}: {
+  method: string
+  paymentStatus?: string
+}) {
+  const label = formatPaymentStateLabel(method, paymentStatus)
+  if (!label) return null
+  const paid = label === 'Đã thanh toán'
+  const cod = label === 'Thanh toán khi nhận hàng'
+  const badgeClass = paid
+    ? 'bg-[#16A34A]/10 text-[#16A34A] border-[#16A34A]/30'
+    : cod
+      ? 'bg-slate-100 text-[#111827] border-[#CBD5E1]'
+      : 'bg-[#FACC15]/20 text-[#111827] border-[#FACC15]'
+  return (
+    <span className={`inline-flex items-center px-2.5 py-1 rounded-full border text-[11px] font-bold ${badgeClass}`}>
+      {label}
+    </span>
+  )
+}
+
 export function formatVnd(amount: number): string {
   return `${new Intl.NumberFormat('vi-VN').format(amount)} đ`
 }
