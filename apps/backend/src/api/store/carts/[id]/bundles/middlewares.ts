@@ -1,4 +1,4 @@
-import { MiddlewareRoute, validateAndTransformBody } from "@medusajs/framework/http"
+import { authenticate, MiddlewareRoute, validateAndTransformBody } from "@medusajs/framework/http"
 import { z } from "@medusajs/framework/zod"
 
 export const PostStoreCartBundleSchema = z.object({
@@ -23,6 +23,9 @@ export const storeCartBundleMiddlewares: MiddlewareRoute[] = [
   {
     matcher: "/store/carts/:id/bundles",
     method: "POST",
-    middlewares: [validateAndTransformBody(PostStoreCartBundleSchema)],
+    middlewares: [
+      authenticate("customer", ["session", "bearer"]),
+      validateAndTransformBody(PostStoreCartBundleSchema),
+    ],
   },
 ]

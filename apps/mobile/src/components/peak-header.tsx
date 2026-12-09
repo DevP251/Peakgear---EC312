@@ -26,10 +26,6 @@ export function PeakHeader() {
           </Text>
         </View>
         <View style={styles.actions}>
-          <View accessibilityLabel="Thông báo" style={styles.iconButton}>
-            <SymbolIcon name="bell" color={palette.text} size={22} />
-            <View style={styles.dot} />
-          </View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Giỏ hàng"
@@ -114,15 +110,6 @@ const styles = StyleSheet.create({
     height: 40,
     alignItems: "center",
     justifyContent: "center",
-  },
-  dot: {
-    position: "absolute",
-    top: 8,
-    right: 8,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: palette.accent,
   },
   badge: {
     position: "absolute",

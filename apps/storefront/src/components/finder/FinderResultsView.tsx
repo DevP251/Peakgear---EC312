@@ -1,19 +1,161 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { FinderRecommendations, Product } from "@/types/storefront";
+import { FinderRecommendations, FinderRecommendedProduct, Product } from "@/types/storefront";
 import { useCart } from "@/lib/cart-context";
 import { storeApi } from "@/lib/api";
+import { recommendFinderOnCatalog } from "@/lib/api/mock-adapter";
 import {
   cleanHiddenFinderBranchAnswers,
   serializeFinderAnswersToQuery,
 } from "@/lib/finder-url";
 
 interface FinderResultsViewProps {
-  recommendations: FinderRecommendations;
+  catalog: Product[];
+  answers: Record<string, string | string[]>;
+  resultId: string;
+  hasQuery: boolean;
+}
+
+interface FinderSlot {
+  group: string;
+  groupName: string;
+  options: FinderRecommendedProduct[];
+  defaultProductId: string;
+}
+
+function finderProductImage(product: Product, brokenImages: Record<string, boolean>) {
+  if (brokenImages[product.id]) return "/images/placeholder.svg";
+  return product.thumbnail || product.images?.[0] || "/images/placeholder.svg";
+}
+
+function finderProductTitle(product: Product) {
+  return product.title || product.name || "Sản phẩm";
+}
+
+function finderProductOutOfStock(product: Product) {
+  return product.stock <= 0;
+}
+
+function uniqueSlotOptions(options: FinderRecommendedProduct[]) {
+  const seen = new Set<string>();
+  const unique: FinderRecommendedProduct[] = [];
+  for (const option of options) {
+    if (seen.has(option.product.id)) continue;
+    seen.add(option.product.id);
+    unique.push(option);
+  }
+  return unique;
+}
+
+function FinderSlotPicker({
+  slot,
+  picked,
+  isOpen,
+  brokenImages,
+  onBrokenImage,
+  onToggle,
+  onPick,
+  formatPrice,
+}: {
+  slot: FinderSlot;
+  picked: FinderRecommendedProduct;
+  isOpen: boolean;
+  brokenImages: Record<string, boolean>;
+  onBrokenImage: (productId: string) => void;
+  onToggle: () => void;
+  onPick: (productId: string) => void;
+  formatPrice: (amount: number) => string;
+}) {
+  const chosen = picked.product;
+  const options = uniqueSlotOptions(slot.options);
+  const canSwap = options.length > 1;
+  const listId = `finder-slot-${slot.group}`;
+
+  return (
+    <div className="rounded-2xl border border-[#CBD5E1] bg-[#F8FAFC] p-3">
+      <div className="flex items-center gap-4">
+        <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-white">
+          <Image
+            src={finderProductImage(chosen, brokenImages)}
+            alt={finderProductTitle(chosen)}
+            fill
+            sizes="96px"
+            className="object-contain p-2"
+            onError={() => onBrokenImage(chosen.id)}
+          />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#111827]">{slot.groupName}</p>
+          <p className="mt-1 line-clamp-2 text-sm font-bold leading-snug text-[#111827]">
+            {finderProductTitle(chosen)}
+          </p>
+          <p className="mt-1 text-sm font-extrabold tabular-nums text-[#111827]">{formatPrice(chosen.price)}</p>
+          {finderProductOutOfStock(chosen) ? (
+            <p className="mt-1 text-xs font-bold text-[#64748B]">Hết hàng</p>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={listId}
+          disabled={!canSwap}
+          onClick={onToggle}
+          className="shrink-0 rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs font-bold text-[#111827] hover:border-[#111827] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Đổi món
+        </button>
+      </div>
+      {isOpen ? (
+        <div
+          id={listId}
+          role="listbox"
+          aria-label={`Đổi ${slot.groupName}`}
+          className="mt-3 max-h-80 space-y-2 overflow-y-auto"
+        >
+          {options.map((option) => {
+            const product = option.product;
+            const selected = product.id === chosen.id;
+            const outOfStock = finderProductOutOfStock(product);
+            return (
+              <button
+                key={product.id}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                disabled={outOfStock}
+                onClick={() => onPick(product.id)}
+                className={`flex w-full items-center gap-3 rounded-xl border-2 bg-white p-2 text-left ${
+                  selected ? "border-[#111827]" : "border-[#CBD5E1]"
+                } ${outOfStock ? "cursor-not-allowed opacity-60" : "hover:border-[#111827]"}`}
+              >
+                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-[#F8FAFC]">
+                  <Image
+                    src={finderProductImage(product, brokenImages)}
+                    alt=""
+                    fill
+                    sizes="64px"
+                    className="object-contain p-1.5"
+                    onError={() => onBrokenImage(product.id)}
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-sm font-semibold leading-snug text-[#111827]">
+                    {finderProductTitle(product)}
+                  </p>
+                  <p className="mt-0.5 text-sm tabular-nums text-[#111827]">{formatPrice(product.price)}</p>
+                  {outOfStock ? <p className="mt-0.5 text-xs font-bold text-[#64748B]">Hết hàng</p> : null}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 const GROUP_DISPLAY_NAMES: Record<string, string> = {
@@ -29,82 +171,70 @@ const GROUP_DISPLAY_NAMES: Record<string, string> = {
   accessory: "Phụ kiện khác",
 };
 
-export function FinderResultsView({ recommendations: initialRecommendations }: FinderResultsViewProps) {
+export function FinderResultsView({
+  catalog,
+  answers: initialAnswers,
+  resultId,
+  hasQuery,
+}: FinderResultsViewProps) {
   const router = useRouter();
-  const [recommendations, setRecommendations] = useState<FinderRecommendations>(initialRecommendations);
+  const [answers, setAnswers] = useState(initialAnswers);
+  const [seenAnswersKey, setSeenAnswersKey] = useState(() => JSON.stringify(initialAnswers));
+  const nextAnswersKey = JSON.stringify(initialAnswers);
+  if (nextAnswersKey !== seenAnswersKey) {
+    setSeenAnswersKey(nextAnswersKey);
+    setAnswers(initialAnswers);
+  }
+  const recommendations = useMemo(() => {
+    const next = recommendFinderOnCatalog(catalog, answers);
+    return { ...next, id: resultId };
+  }, [answers, catalog, resultId]);
   const [activeTab, setActiveTab] = useState<"products" | "bundles">("products");
   const [selectedGroupFilter, setSelectedGroupFilter] = useState<string>("all");
-  const [isUpdatingFilters, setIsUpdatingFilters] = useState(false);
-  const { addItem, addFinderBundle, openDrawer } = useCart();
+  const { addItem, addFinderBundle } = useCart();
   const [addingId, setAddingId] = useState<string | null>(null);
   const [isAddingBundle, setIsAddingBundle] = useState(false);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
 
-  // Hydrate client-side recommendation session across SSR/client boundary via Adapter Boundary if no URL query was passed
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (!initialRecommendations.isFallback) return;
-
-    const cachedRaw = initialRecommendations.id
-      ? sessionStorage.getItem(`pg_finder_result_${initialRecommendations.id}`)
-      : null;
-
-    if (cachedRaw) {
-      try {
-        const parsed = JSON.parse(cachedRaw) as FinderRecommendations;
-        setRecommendations(parsed);
-        return;
-      } catch {
-        // ignore invalid cache
-      }
-    }
-
+    if (hasQuery || typeof window === "undefined") return;
     const savedAnswers = sessionStorage.getItem("pg_finder_answers");
-    if (savedAnswers) {
-      try {
-        const parsedAnswers = JSON.parse(savedAnswers) as Record<string, unknown>;
-        storeApi.submitFinderAnswers(parsedAnswers).then((fresh) => {
-          setRecommendations({ ...fresh, id: initialRecommendations.id || fresh.id });
-        });
-      } catch {
-        // keep fallback
-      }
+    if (!savedAnswers) return;
+    try {
+      const parsedAnswers = JSON.parse(savedAnswers) as Record<string, unknown>;
+      setAnswers(cleanHiddenFinderBranchAnswers(parsedAnswers));
+    } catch {
+      // keep the answers from the URL
     }
-  }, [initialRecommendations]);
+  }, [hasQuery]);
 
   const formatPrice = (amount: number) => {
     return new Intl.NumberFormat("vi-VN").format(amount) + " đ";
   };
 
-  const handleAddProduct = (prod: Product) => {
+  const handleAddProduct = async (prod: Product) => {
     setAddingId(prod.id);
-    addItem(prod, 1);
-    openDrawer();
-    setTimeout(() => setAddingId(null), 500);
+    const added = await addItem(prod, 1);
+    if (added) {
+      setTimeout(() => setAddingId(null), 500);
+      return;
+    }
+    setAddingId(null);
   };
 
-  const applyNewAnswers = async (nextRawAnswers: Record<string, unknown>) => {
-    setIsUpdatingFilters(true);
-    try {
-      const cleaned = cleanHiddenFinderBranchAnswers(nextRawAnswers);
-      const nextRec = await storeApi.submitFinderAnswers(cleaned);
-      setRecommendations(nextRec);
-      setSelectedGroupFilter("all");
+  const applyNewAnswers = (nextRawAnswers: Record<string, unknown>) => {
+    const cleaned = cleanHiddenFinderBranchAnswers(nextRawAnswers);
+    setAnswers(cleaned);
+    setSelectedGroupFilter("all");
 
-      if (typeof window !== "undefined") {
-        sessionStorage.setItem("pg_finder_answers", JSON.stringify(cleaned));
-        if (nextRec.id) {
-          sessionStorage.setItem(`pg_finder_result_${nextRec.id}`, JSON.stringify(nextRec));
-        }
-      }
-
-      const qs = serializeFinderAnswersToQuery(cleaned);
-      router.replace(`/gear-finder/results/${nextRec.id || "live"}${qs ? `?${qs}` : ""}`, {
-        scroll: false,
-      });
-    } finally {
-      setIsUpdatingFilters(false);
+    if (typeof window !== "undefined") {
+      sessionStorage.setItem("pg_finder_answers", JSON.stringify(cleaned));
     }
+
+    const qs = serializeFinderAnswersToQuery(cleaned);
+    router.replace(`/gear-finder/results/${resultId}${qs ? `?${qs}` : ""}`, {
+      scroll: false,
+    });
   };
 
   const handleRemoveCriterion = (removableKey?: string, removeValue?: string) => {
@@ -154,6 +284,8 @@ export function FinderResultsView({ recommendations: initialRecommendations }: F
     [products]
   );
   const [finderPicks, setFinderPicks] = useState<Record<string, string>>({});
+  const [openSlotGroup, setOpenSlotGroup] = useState<string | null>(null);
+  const slotPickerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const next: Record<string, string> = {};
@@ -161,7 +293,26 @@ export function FinderResultsView({ recommendations: initialRecommendations }: F
       next[slot.group] = slot.defaultProductId;
     }
     setFinderPicks(next);
+    setOpenSlotGroup(null);
   }, [finderSlots]);
+
+  useEffect(() => {
+    if (!openSlotGroup) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!slotPickerRef.current?.contains(event.target as Node)) {
+        setOpenSlotGroup(null);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenSlotGroup(null);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openSlotGroup]);
 
   const selectedFinderItems = finderSlots.map((slot) => {
     const pickedId = finderPicks[slot.group] || slot.defaultProductId;
@@ -222,7 +373,7 @@ export function FinderResultsView({ recommendations: initialRecommendations }: F
             <div className="pt-6">
               <div className="flex items-center justify-between mb-2.5">
                 <div className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider">
-                  Tiêu chí đang áp dụng {isUpdatingFilters && "• Đang cập nhật..."}
+                  Tiêu chí đang áp dụng
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -232,7 +383,6 @@ export function FinderResultsView({ recommendations: initialRecommendations }: F
                     <button
                       key={`${c.label}-${c.valueText}-${idx}`}
                       type="button"
-                      disabled={isUpdatingFilters}
                       onClick={() => handleRemoveCriterion(c.removableKey, c.removeValue)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] text-xs hover:border-[#DC2626] hover:bg-red-50/30 transition-colors disabled:opacity-50"
                       title="Bấm để gỡ tiêu chí này"
@@ -353,7 +503,6 @@ export function FinderResultsView({ recommendations: initialRecommendations }: F
                           <button
                             key={sug.id}
                             type="button"
-                            disabled={isUpdatingFilters}
                             onClick={() => handleApplyRelaxation(sug.patch)}
                             className="text-left p-4 rounded-2xl border-2 border-[#CBD5E1] bg-[#F8FAFC] hover:border-[#F97316] hover:bg-white transition-all flex flex-col justify-between gap-2 disabled:opacity-50"
                           >
@@ -735,27 +884,32 @@ export function FinderResultsView({ recommendations: initialRecommendations }: F
                 <p className="mt-1 text-sm text-[#64748B]">
                   Mỗi nhóm một món. Đổi món trong cùng nhóm nếu muốn.
                 </p>
-                <div className="mt-6 flex flex-col gap-4">
-                  {finderSlots.map((slot) => (
-                    <label key={slot.group} className="flex flex-col gap-1.5">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#111827]">
-                        {slot.groupName}
-                      </span>
-                      <select
-                        value={finderPicks[slot.group] || slot.defaultProductId}
-                        onChange={(event) =>
-                          setFinderPicks((prev) => ({ ...prev, [slot.group]: event.target.value }))
+                <div ref={slotPickerRef} className="mt-6 flex flex-col gap-4">
+                  {finderSlots.map((slot) => {
+                    const pickedId = finderPicks[slot.group] || slot.defaultProductId;
+                    const picked =
+                      slot.options.find((option) => option.product.id === pickedId) || slot.options[0];
+                    return (
+                      <FinderSlotPicker
+                        key={slot.group}
+                        slot={slot}
+                        picked={picked}
+                        isOpen={openSlotGroup === slot.group}
+                        brokenImages={brokenImages}
+                        onBrokenImage={(productId) =>
+                          setBrokenImages((prev) => ({ ...prev, [productId]: true }))
                         }
-                        className="min-h-[44px] rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-sm text-[#111827]"
-                      >
-                        {slot.options.map((option) => (
-                          <option key={option.product.id} value={option.product.id}>
-                            {option.product.title || option.product.name} — {formatPrice(option.product.price)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  ))}
+                        onToggle={() =>
+                          setOpenSlotGroup((current) => (current === slot.group ? null : slot.group))
+                        }
+                        onPick={(productId) => {
+                          setFinderPicks((prev) => ({ ...prev, [slot.group]: productId }));
+                          setOpenSlotGroup(null);
+                        }}
+                        formatPrice={formatPrice}
+                      />
+                    );
+                  })}
                 </div>
                 <div className="mt-6 rounded-2xl bg-[#F8FAFC] border border-[#CBD5E1] p-4 text-sm">
                   <div className="flex justify-between text-[#64748B]">

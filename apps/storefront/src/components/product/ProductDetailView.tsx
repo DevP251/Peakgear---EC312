@@ -15,7 +15,7 @@ interface ProductDetailViewProps {
 
 export function ProductDetailView({ product, relatedBundles }: ProductDetailViewProps) {
   const router = useRouter();
-  const { addItem, openDrawer } = useCart();
+  const { addItem } = useCart();
 
   const validImages = (product.images || []).filter(
     (img) => typeof img === "string" && img.length > 0 && !img.includes("NO_URL")
@@ -55,10 +55,10 @@ export function ProductDetailView({ product, relatedBundles }: ProductDetailView
     }
   };
 
-  const handleAddToCart = () => {
-    if (isOutOfStock) return;
+  const handleAddToCart = async () => {
+    if (isOutOfStock || isAdding) return;
     setIsAdding(true);
-    addItem(
+    const added = await addItem(
       product,
       quantity,
       selectedVariant?.color || undefined,
@@ -68,8 +68,11 @@ export function ProductDetailView({ product, relatedBundles }: ProductDetailView
       currentPrice,
       selectedVariant?.sku
     );
-    openDrawer();
-    setTimeout(() => setIsAdding(false), 500);
+    if (added) {
+      setTimeout(() => setIsAdding(false), 500);
+      return;
+    }
+    setIsAdding(false);
   };
 
   const handleBuyNow = async () => {

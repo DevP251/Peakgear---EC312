@@ -24,13 +24,6 @@ export function CustomerLoginView() {
     }
   }, [isLoading, session, router, returnTo])
 
-  // Demo autofill ONLY populates ephemeral form inputs (zero storage write)
-  const handleQuickFillDemo = () => {
-    setEmail('khachhang@peakgear.vn')
-    setPassword('PeakGear@2026')
-    setErrors({})
-  }
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     const nextErrors: Record<string, string> = {}
@@ -141,21 +134,6 @@ export function CustomerLoginView() {
                     </Link>
                   </p>
                 </div>
-              </div>
-
-              {/* 1-Tap Demo Fill Helper (populates input state only) */}
-              <div className="mb-6 p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#CBD5E1] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="text-xs">
-                  <p className="font-bold text-[#111827]">Tài khoản Khách hàng mẫu</p>
-                  <p className="text-[11px] text-[#64748B]">Có sẵn lịch sử đơn, Bundle &amp; sổ địa chỉ</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleQuickFillDemo}
-                  className="px-3.5 py-2 rounded-xl bg-[#111827] text-white text-xs font-bold hover:bg-[#F97316] transition-colors shrink-0"
-                >
-                  Điền nhanh tài khoản Khách demo
-                </button>
               </div>
 
               {errors.form && (

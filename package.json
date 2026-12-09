@@ -14,7 +14,9 @@
     "backend:seed": "turbo seed --filter=@dtc/backend",
     "backend:dev": "turbo dev --filter=@dtc/backend",
     "storefront:dev": "turbo dev --filter=@dtc/storefront",
-    "mobile:dev": "npm run start -w @dtc/mobile"
+    "mobile:dev": "npm run start -w @dtc/mobile",
+    "mobile:android": "npm run android -w @dtc/mobile",
+    "mobile:studio": "powershell -NoProfile -ExecutionPolicy Bypass -File apps/mobile/scripts/open-android-studio.ps1"
   },
   "pnpm": {
     "overrides": {

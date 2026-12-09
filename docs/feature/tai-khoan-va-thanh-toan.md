@@ -65,7 +65,7 @@ Response `200` khi phát link mới:
 
 ```json
 {
-  "url": "http://localhost:8000/pay/mock?order=order_xxx&token=...&amount=879000",
+  "url": "http://localhost:3000/pay/mock?order=order_xxx&token=...&amount=879000",
   "paid": false
 }
 ```

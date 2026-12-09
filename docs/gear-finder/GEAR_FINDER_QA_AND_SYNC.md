@@ -30,7 +30,7 @@ Toàn bộ **200 mã sản phẩm cha Decathlon** (`2.730` dòng `specs` chuẩn
 
 Hợp đồng hiện tại nằm ở [`docs/PROJECT_SPEC.md`](../PROJECT_SPEC.md):
 
-- Storefront lấy sản phẩm bằng `GET /store/products`, rồi lọc trên client.
+- Server Next tải catalog một lần bằng `GET /store/products`, rồi trình duyệt lọc. Đổi câu trả lời không gọi lại Medusa.
 - Sản phẩm lẻ thêm bằng `POST /store/carts/:id/line-items`.
 - Bundle từ kết quả lọc gồm mọi nhóm còn sản phẩm và chỉ tạo khi có từ 3 nhóm trở lên. Thêm bằng `POST /store/carts/:id/bundles`. Server giảm 10% không công khai trên các dòng của bộ đó.
 - Combo cố định là một sản phẩm giá cố định, tách khỏi bundle này. Mã giảm công khai áp lên combo như sản phẩm thường.

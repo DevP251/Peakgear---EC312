@@ -94,7 +94,11 @@ export function CartDrawer() {
         {/* Dynamic Freeship Bar (CRO Standard) */}
         <div className="px-6 py-3 bg-[#F8FAFC] border-b border-[#CBD5E1]">
           <div className="flex items-center justify-between text-xs mb-1.5">
-            {cart.isFreeShipping ? (
+            {cart.shippingCode === 'bulky' ? (
+              <span className="font-bold text-[#111827]">
+                Giỏ có lều hoặc gậy. Giao cồng kềnh 55.000 đ.
+              </span>
+            ) : cart.isFreeShipping ? (
               <span className="font-bold text-[#16A34A] inline-flex items-center gap-1.5">
                 <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -106,16 +110,20 @@ export function CartDrawer() {
                 Mua thêm <strong className="text-[#111827] price-num tabular-nums">{cart.amountForFreeShipping.toLocaleString('vi-VN')} đ</strong> để được <strong className="text-[#16A34A]">miễn phí giao tiêu chuẩn</strong>
               </span>
             )}
-            <span className="font-mono text-[11px] text-[#64748B] tabular-nums">{freeshipProgress}%</span>
+            {cart.shippingCode === 'bulky' ? null : (
+              <span className="font-mono text-[11px] text-[#64748B] tabular-nums">{freeshipProgress}%</span>
+            )}
           </div>
-          <div className="h-2 w-full bg-[#E2E8F0] rounded-full overflow-hidden">
-            <div
-              className={`h-full transition-all duration-300 rounded-full ${
-                cart.isFreeShipping ? 'bg-[#16A34A]' : 'bg-[#F97316]'
-              }`}
-              style={{ width: `${freeshipProgress}%` }}
-            />
-          </div>
+          {cart.shippingCode === 'bulky' ? null : (
+            <div className="h-2 w-full bg-[#E2E8F0] rounded-full overflow-hidden">
+              <div
+                className={`h-full transition-all duration-300 rounded-full ${
+                  cart.isFreeShipping ? 'bg-[#16A34A]' : 'bg-[#F97316]'
+                }`}
+                style={{ width: `${freeshipProgress}%` }}
+              />
+            </div>
+          )}
         </div>
 
         {/* Cart Item List */}

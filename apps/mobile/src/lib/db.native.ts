@@ -12,12 +12,7 @@ function openDatabase() {
           payload TEXT NOT NULL,
           updated_at INTEGER NOT NULL
         );
-        CREATE TABLE IF NOT EXISTS gear_checklist (
-          id TEXT PRIMARY KEY NOT NULL,
-          title TEXT NOT NULL,
-          payload TEXT NOT NULL,
-          updated_at INTEGER NOT NULL
-        );
+        DROP TABLE IF EXISTS gear_checklist;
       `)
       return db
     })

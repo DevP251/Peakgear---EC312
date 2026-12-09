@@ -206,6 +206,7 @@ export interface CartItem {
   medusaLineId?: string
   discountAmount?: number
   bundleDiscountRate?: number
+  bulky?: boolean
   product?: Product
 }
 
@@ -219,6 +220,7 @@ export interface Cart {
   itemCount?: number
   bundleDiscount?: number
   freeShippingThreshold: number
+  shippingCode?: 'standard' | 'bulky'
   isFreeShipping: boolean
   amountForFreeShipping: number
   vatAmount: number

@@ -16,7 +16,7 @@ export default async function passwordResetHandler({
   }
 
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
-  const storefrontUrl = process.env.STOREFRONT_URL || "http://localhost:8000"
+  const storefrontUrl = process.env.STOREFRONT_URL || "http://localhost:3000"
   const link = new URL("/account/reset-password", storefrontUrl)
   link.searchParams.set("token", data.token)
   link.searchParams.set("email", data.entity_id)
