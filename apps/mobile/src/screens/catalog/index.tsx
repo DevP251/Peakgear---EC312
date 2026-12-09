@@ -2,6 +2,7 @@ import { useLocalSearchParams } from "expo-router"
 import { useEffect, useState } from "react"
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from "react-native"
 
+import { OfflineBanner } from "@/components/offline-banner"
 import { ProductCard } from "@/components/product-card"
 import { useTabClearance } from "@/components/peak-tab-bar"
 import { palette } from "@/constants/palette"
@@ -72,9 +73,7 @@ export function CatalogScreen() {
         <View style={styles.header}>
           <Text style={styles.title}>Tất cả sản phẩm</Text>
           <Text style={styles.subtitle}>Trang bị trekking, hiking và cắm trại. Combo không nằm trong danh mục này.</Text>
-          {catalog.offline && catalog.products.length > 0 ? (
-            <Text style={styles.note}>Đang xem dữ liệu đã lưu trên máy.</Text>
-          ) : null}
+          <OfflineBanner />
           <View style={styles.chips}>
             {ACTIVITIES.map((item) => {
               const selected = activity === item.id

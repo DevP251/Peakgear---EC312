@@ -21,7 +21,7 @@ alwaysApply: true
 
 ## 3. Quy tắc Mobile App (`apps/mobile` - React Native / Expo)
 - **Kết nối mạng trên máy ảo Android Studio:** Tuyệt đối không hardcode `localhost:9000` trong app. Sử dụng biến môi trường `EXPO_PUBLIC_MEDUSA_BACKEND_URL` (mặc định `http://10.0.2.2:9000` cho Android Emulator) kèm header `x-publishable-api-key`.
-- **Cache khi mất mạng:** `expo-sqlite` giữ bản đã tải để xem offline: danh mục, combo, dòng giỏ, đơn của khách, hồ sơ và một địa chỉ mặc định. Mất mạng thì chỉ đọc. Thêm giỏ, sửa giỏ, đặt hàng, hủy đơn và sửa hồ sơ cần server. Không có checklist Gear-Finder và không lưu kết quả quiz thành bảng riêng. JWT khách để `expo-secure-store`. Không có thông báo đẩy.
+- **Cache khi mất mạng:** `expo-sqlite` giữ danh mục, combo, mã giỏ của phiên, và snapshot theo khách: dòng giỏ, đơn, hồ sơ và một địa chỉ mặc định. Giỏ mở lấy theo khách đang đăng nhập qua `GET /store/customers/me/cart`. Mất mạng thì chỉ đọc bản đã tải. Thêm giỏ, sửa giỏ, đặt hàng, hủy đơn, mở thanh toán giả lập và sửa hồ sơ cần server. Không có checklist Gear-Finder và không lưu kết quả quiz thành bảng riêng. JWT khách để `expo-secure-store`. Không có thông báo đẩy.
 
 ## 4. Bảo mật chung
 - Không bao giờ hardcode chuỗi kết nối Supabase (`DATABASE_URL`), Cloudinary secret hoặc API key vào code.

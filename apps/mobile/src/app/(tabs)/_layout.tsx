@@ -1,4 +1,4 @@
-import { Tabs } from "expo-router"
+import { Tabs, usePathname } from "expo-router"
 import { StyleSheet, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
@@ -7,14 +7,20 @@ import { PeakTabBar } from "@/components/peak-tab-bar"
 import { palette } from "@/constants/palette"
 import { SearchProvider } from "@/lib/search-context"
 
+function showsCatalogHeader(pathname: string) {
+  return pathname !== "/account" && pathname !== "/(tabs)/account"
+}
+
 export default function TabLayout() {
   const insets = useSafeAreaInsets()
+  const pathname = usePathname()
   const height = 52 + Math.max(insets.bottom, 12)
+  const showHeader = showsCatalogHeader(pathname)
 
   return (
     <SearchProvider>
       <View style={styles.screen}>
-        <PeakHeader />
+        {showHeader ? <PeakHeader /> : null}
         <Tabs
           tabBar={(props) => <PeakTabBar state={props.state} navigateToTab={props.navigateToTab} />}
           screenOptions={{

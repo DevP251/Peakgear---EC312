@@ -2,13 +2,13 @@ import { createContext, use, useCallback, useEffect, useMemo, useState, type Rea
 
 import { fetchCatalogProducts, fetchCombos } from "@/lib/catalog-api"
 import { readJson, writeJson } from "@/lib/db"
+import { isNetworkError, markOffline, markOnline } from "@/lib/network"
 import type { CatalogProduct, Combo } from "@/lib/types"
 
 type CatalogState = {
   products: CatalogProduct[]
   combos: Combo[]
   ready: boolean
-  offline: boolean
   refreshing: boolean
   error: string | null
   refresh: () => Promise<void>
@@ -20,7 +20,6 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<CatalogProduct[]>([])
   const [combos, setCombos] = useState<Combo[]>([])
   const [ready, setReady] = useState(false)
-  const [offline, setOffline] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -28,8 +27,8 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     const [nextProducts, nextCombos] = await Promise.all([fetchCatalogProducts(), fetchCombos()])
     setProducts(nextProducts)
     setCombos(nextCombos)
-    setOffline(false)
     setError(null)
+    markOnline()
     await Promise.all([writeJson("catalog", nextProducts), writeJson("combos", nextCombos)])
   }, [])
 
@@ -38,7 +37,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     try {
       await pull()
     } catch (err) {
-      setOffline(true)
+      if (isNetworkError(err)) markOffline()
       setError(err instanceof Error ? err.message : "Không tải được dữ liệu")
     } finally {
       setRefreshing(false)
@@ -60,7 +59,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         await pull()
       } catch (err) {
         if (cancelled) return
-        setOffline(true)
+        if (isNetworkError(err)) markOffline()
         setError(err instanceof Error ? err.message : "Không tải được dữ liệu")
       }
     }
@@ -71,8 +70,8 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   }, [pull])
 
   const value = useMemo(
-    () => ({ products, combos, ready, offline, refreshing, error, refresh }),
-    [products, combos, ready, offline, refreshing, error, refresh]
+    () => ({ products, combos, ready, refreshing, error, refresh }),
+    [products, combos, ready, refreshing, error, refresh]
   )
 
   return <CatalogContext value={value}>{children}</CatalogContext>

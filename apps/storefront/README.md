@@ -1,7 +1,7 @@
 # PeakGear Storefront
 
 > **Stack:** Next.js 15 (App Router) · TypeScript · Tailwind CSS v4 · Inter font  
-> **Data:** Mock JSON adapter → MedusaJS v2 Store API adapter (flip `NEXT_PUBLIC_USE_MOCK_DATA`)  
+> **Data:** MedusaJS v2 Store API. `NEXT_PUBLIC_USE_MOCK_DATA` không còn chuyển sang dữ liệu giả.
 > **Phase status:** P0 (Design System) ✅ · P1 (Custom Features) ✅ · P2 (Polish/QA) ✅
 
 ---
@@ -14,7 +14,7 @@ npm install
 
 # Copy env template
 cp .env.example .env.local
-# Edit .env.local if needed (default: mock data)
+# Edit .env.local: backend URL and publishable key
 
 # Dev server (Turbopack)
 npm run dev
@@ -54,14 +54,14 @@ peakgear-storefront/
 │   │   └── ui/                     # ToastContainer
 │   ├── lib/
 │   │   ├── api/
-│   │   │   ├── index.ts            # Exports storeApi (mock or live)
-│   │   │   ├── mock-adapter.ts     # Full Mock Adapter (all business logic here)
-│   │   │   └── client.ts           # MedusaJS v2 live client (ready for BE)
-│   │   └── cart-context.tsx        # Global Cart & Drawer state (localStorage)
+│   │   │   ├── index.ts            # storeApi: catalog và combo live, helper lọc còn trong mock
+│   │   │   ├── mock-adapter.ts     # Hàm lọc còn lại, không phải nguồn danh mục
+│   │   │   └── client.ts           # MedusaJS v2 client
+│   │   └── cart-context.tsx        # Giỏ Medusa của khách đang đăng nhập
 │   ├── config/
 │   │   └── site-legal.ts           # VN e-commerce legal config & 5 policies
 │   ├── mocks/
-│   │   └── catalog.json            # Cleaned product data (200 SKUs)
+│   │   └── catalog.json            # Không còn là nguồn danh mục
 │   └── types/
 │       └── storefront.ts           # All shared TypeScript interfaces
 ├── AGENTS.md                       # Design token rules & anti-fake constraints
@@ -76,8 +76,8 @@ peakgear-storefront/
 
 | Decision | Detail |
 |---|---|
-| **Adapter Boundary** | All business logic (prices, discounts, stock) in `mock-adapter.ts`. Components only call `storeApi.*` |
-| **Two price paths** | Finder bundle: private 10% from 3+ groups, quoted by the adapter. Fixed combo: one fixed price, no tiered 10/15/20 and no item customization |
+| **Adapter Boundary** | Danh mục, combo, giỏ, đặt hàng và tài khoản đi qua SDK. Giá sau giảm, phí giao và tồn kho lấy từ giỏ Medusa |
+| **Two price paths** | Finder bundle: private 10% from 3+ groups, written by `POST /store/carts/:id/bundles` as adjustment `finder-bundle`. `calculateCartTotals` only sums `discountAmount` already on the lines. Fixed combo: one fixed price, no tiered 10/15/20 and no item customization |
 | **Anti-fake** | No fake ratings, no `% match` score, no fake phone/address |
 | **Legal** | Checkbox not pre-checked, VAT shown, 5 policy pages at `/policies/[slug]` |
 | **Accessibility** | Semantic HTML, Esc closes modals, focus rings, `prefers-reduced-motion` |
@@ -92,7 +92,7 @@ See [.env.example](.env.example) for full list. Key vars:
 |---|---|---|
 | `NEXT_PUBLIC_MEDUSA_BACKEND_URL` | `http://localhost:9000` | Medusa v2 BE URL |
 | `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` | `pk_test_...` | Medusa API key |
-| `NEXT_PUBLIC_USE_MOCK_DATA` | `true` | Use mock adapter |
+| `NEXT_PUBLIC_USE_MOCK_DATA` | không còn tác dụng | Không chuyển storefront sang dữ liệu giả |
 
 ---
 
@@ -108,18 +108,13 @@ See [.env.example](.env.example) for full list. Key vars:
 | `/bundles/[handle]` | Dynamic SSR | Fixed-price combo, no customizer |
 | `/cart` | Static client | Cart with BundleCartGroup |
 | `/checkout` | Static client | Checkout (legal compliant) |
-| `/order/confirmed` | Dynamic | Order confirmation |
+| `/checkout/success` | Client | Xác nhận đơn. Checkout mở trang này |
+| `/order/confirmed` | Client | Cùng view với `/checkout/success` |
 | `/policies/[slug]` | Static SSG | 5 legal policy pages |
 
 ---
 
-## Switching from Mock to Live Backend
-
-1. Set `NEXT_PUBLIC_USE_MOCK_DATA=false` in `.env.local`
-2. Set `NEXT_PUBLIC_MEDUSA_BACKEND_URL` to your deployed Medusa URL  
-3. Set `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` from Medusa Admin  
-4. The 5 Custom Endpoints must be deployed — see [HANDOFF.md](HANDOFF.md) for specs  
-5. Update `src/lib/api/index.ts` to export `medusaClient` instead of `storeApi`
+Danh mục, combo, giỏ, đặt hàng và tài khoản luôn đi qua Medusa. Hợp đồng route nằm trong [HANDOFF.md](HANDOFF.md).
 
 ---
 

@@ -8,6 +8,7 @@ import { useCart } from "@/lib/cart-context"
 import { buildFinderGroups, filterFinderProducts, quoteFinderBundle } from "@/lib/finder"
 import { finderVariantId, sellableVariantId } from "@/lib/map-product"
 import { formatVnd } from "@/lib/money"
+import { useNetwork } from "@/lib/network-context"
 import type { CatalogProduct, FinderAnswers } from "@/lib/types"
 
 export function FinderResults({
@@ -68,9 +69,10 @@ function TabButton({ label, selected, onPress }: { label: string; selected: bool
 
 function ProductRow({ product }: { product: CatalogProduct }) {
   const cart = useCart()
+  const { offline } = useNetwork()
   const [note, setNote] = useState<string | null>(null)
   const variantId = sellableVariantId(product)
-  const canAdd = Boolean(variantId) && product.stock > 0 && !cart.busy
+  const canAdd = Boolean(variantId) && product.stock > 0 && !cart.busy && !offline
 
   return (
     <View style={styles.row}>
@@ -112,6 +114,7 @@ function BundlePane({
   bottom: number
 }) {
   const cart = useCart()
+  const { offline } = useNetwork()
   const [picks, setPicks] = useState<Record<string, string>>({})
   const [note, setNote] = useState<string | null>(null)
 
@@ -170,7 +173,7 @@ function BundlePane({
       <Text style={styles.price}>Còn {formatVnd(quote.total)}</Text>
       <Pressable
         accessibilityRole="button"
-        disabled={cart.busy}
+        disabled={cart.busy || offline}
         onPress={() => {
           const items = selected.flatMap((product) => {
             const variantId = finderVariantId(product)
@@ -184,7 +187,7 @@ function BundlePane({
             setNote(result.ok ? "Đã thêm bộ vào giỏ" : result.message)
           })
         }}
-        style={[styles.add, cart.busy ? styles.addOff : null]}
+        style={[styles.add, cart.busy || offline ? styles.addOff : null]}
       >
         <Text style={styles.addText}>Thêm cả bộ vào giỏ</Text>
       </Pressable>

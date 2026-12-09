@@ -71,13 +71,14 @@ Chuẩn Medusa, qua `src/lib/api/sdk.ts`, `src/lib/medusa-cart.ts` và `src/lib/
 
 - Sản phẩm và region Việt Nam, `vnd`
 - Auth `emailpass`, customer, địa chỉ
-- Tạo giỏ, thêm dòng, `transferCart`, gắn shipping option, `initiatePaymentSession` với `pp_system_default`, `cart.complete`
+- Tạo giỏ rồi `transferCart` ngay. Checkout gọi `transferCart` lại. Giỏ đang mở lấy bằng `GET /store/customers/me/cart`. Thêm dòng, gắn shipping option, `initiatePaymentSession` với `pp_system_default`, `cart.complete`
 - `sdk.store.order.list` cho lịch sử đơn
 
 Route riêng của Peakgear. Hợp đồng request và response nằm trong `docs/feature`:
 
 | Method | Endpoint | Việc |
 | --- | --- | --- |
+| `GET` | `/store/customers/me/cart` | Giỏ chưa hoàn tất mới nhất của khách, hoặc `cart_id` null. JWT khách |
 | `POST` | `/store/carts/:id/bundles` | Thêm bộ Gear-Finder. Body `source: "finder"` và `items`. JWT khách |
 | `POST` | `/store/customers/me/password` | Đổi mật khẩu khi đang đăng nhập |
 | `POST` | `/store/orders/:id/cancel` | Hủy khi đơn còn `pending` và chưa có vận đơn mở |

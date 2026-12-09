@@ -13,7 +13,9 @@ import { useAuth } from '@/lib/auth-context'
 import {
   addMedusaFinderBundle,
   addMedusaLineItem,
+  clearMedusaCartLines,
   forgetMedusaCart,
+  loadCustomerCart,
   loadMedusaCartItems,
   removeMedusaLineItem,
   removeMedusaLineItems,
@@ -47,7 +49,7 @@ interface CartContextType {
   removeFinderBundle: (bundleId: string) => Promise<void>
   removingBundleId: string | null
   isCartReady: boolean
-  clearCart: () => void
+  clearCart: () => Promise<void>
   isDrawerOpen: boolean
   openDrawer: () => void
   closeDrawer: () => void
@@ -63,6 +65,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
   const { session, isLoading: authLoading } = useAuth()
+  const customerId = session?.id
   const [medusaItems, setMedusaItems] = useState<CartItem[]>([])
   const [extraItems, setExtraItems] = useState<CartItem[]>([])
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
@@ -73,8 +76,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const items = useMemo(() => [...medusaItems, ...extraItems], [medusaItems, extraItems])
 
   useEffect(() => {
+    if (authLoading) return
     let active = true
-    loadMedusaCartItems()
+    forgetMedusaCart()
+    setMedusaItems([])
+    setExtraItems([])
+    if (!customerId) {
+      setIsLoaded(true)
+      return () => {
+        active = false
+      }
+    }
+    setIsLoaded(false)
+    loadCustomerCart(customerId)
       .then((lines) => {
         if (active) setMedusaItems(lines)
       })
@@ -87,7 +101,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false
     }
-  }, [])
+  }, [authLoading, customerId])
 
   useEffect(() => {
     if (isLoaded) {
@@ -297,11 +311,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
       })
   }, [addToast, medusaItems])
 
-  const clearCart = useCallback(() => {
-    forgetMedusaCart()
-    setMedusaItems([])
-    setExtraItems([])
-  }, [])
+  const clearCart = useCallback(async () => {
+    try {
+      await clearMedusaCartLines()
+      setMedusaItems([])
+      setExtraItems([])
+    } catch {
+      addToast('Không xóa được giỏ hàng')
+    }
+  }, [addToast])
 
   // Calculate cart totals using adapter
   const cart = storeApi.calculateCartTotals(items)

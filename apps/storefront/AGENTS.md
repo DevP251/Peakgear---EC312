@@ -71,14 +71,14 @@
 
 ### 3.1. Adapter Boundary (`src/lib/api/`)
 - Mọi truy xuất dữ liệu từ giao diện phải đi qua interface chuẩn `src/lib/api/index.ts`.
-- Chuyển đổi linh hoạt qua biến môi trường `NEXT_PUBLIC_USE_MOCK_DATA=true|false`.
+- `NEXT_PUBLIC_USE_MOCK_DATA` không còn chuyển storefront sang dữ liệu giả. Danh mục, combo, giỏ, đặt hàng và tài khoản luôn đi qua SDK.
 - **Ràng buộc nghiệp vụ:** Lọc Gear-Finder chạy trên client sau khi đã có danh sách sản phẩm. Giảm 10% chỉ của bundle từ kết quả lọc, giá cố định của combo, tổng giỏ, phí vận chuyển và tồn kho lấy từ cart server. **Component giao diện không tự nhân 10% và không tự tính giá sau giảm.** Mã giảm công khai không được UI tự áp vào combo; mã đó đi qua promotion của giỏ khi combo đủ điều kiện.
 
 ### 3.2. Chống dữ liệu giả (Anti-Fake Policy)
 - **Review / Đánh giá:** KHÔNG hiển thị số sao hoặc số lượt đánh giá giả lập nếu dataset không có review thật.
 - **Badges:** KHÔNG tự gắn nhãn "Best Seller", "New", "Hot" nếu không có trường dữ liệu xác nhận.
 - **Finder Accuracy:** KHÔNG bịa đặt số `% match score` (ví dụ *"Độ chuẩn xác 98%"*) khi chưa có mô hình chấm điểm thực tế.
-- **Thông tin pháp lý:** Thông tin chủ quản tại Footer sử dụng placeholder `[Chờ PO/Nhóm cập nhật thông tin chính thức]` cho giấy phép/địa chỉ để tránh tạo dữ liệu giả mạo.
+- **Thông tin pháp lý:** Footer ghi website này là đồ án môn học, không phải cửa hàng thương mại. Không điền tên công ty, mã số thuế, hotline hay email giả.
 
 ---
 
@@ -101,7 +101,7 @@
 - Câu trả lời lọc danh sách sản phẩm trên client. Không gọi API quiz riêng.
 - **Trang kết quả có 2 tab:**
   - **Sản phẩm lẻ:** danh sách sau khi lọc. Thêm từng món vào giỏ như sản phẩm thường, không giảm giá.
-  - **Bundle:** một bộ tách khỏi combo cố định. Dưới 3 nhóm thì tab trống. Từ 3 nhóm trở lên, mỗi nhóm còn sản phẩm góp một món. Mặc định chọn sản phẩm còn hàng, rồi giá thấp nhất. Khách đổi món trong cùng nhóm của tập đã lọc. Nút thêm bộ gọi `POST /store/carts/:id/bundles`. Giá sau giảm 10% hiển thị từ cart server trả về. Mức giảm này không phải mã khách gõ.
+  - **Bundle:** một bộ tách khỏi combo cố định. Dưới 3 nhóm thì tab trống. Từ 3 nhóm trở lên, mỗi nhóm còn sản phẩm góp một món. Mặc định chọn sản phẩm còn hàng, rồi giá `vnd` cao nhất. Khách đổi món trong cùng nhóm của tập đã lọc. Nút thêm bộ gọi `POST /store/carts/:id/bundles`. Giá sau giảm 10% hiển thị từ cart server trả về. Mức giảm này không phải mã khách gõ.
 
 ### 4.4. Combo cố định (`/bundles/[handle]`)
 - Một sản phẩm, giá bán cố định, không tùy chỉnh thành phần.

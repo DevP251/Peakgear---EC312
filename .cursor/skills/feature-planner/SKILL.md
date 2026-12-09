@@ -13,7 +13,7 @@ Khi người dùng yêu cầu làm tính năng mới hoặc dùng từ khóa "l�
 
 2. **Định nghĩa Contract & Kiến trúc**:
    - **Data/Schema**: Các trường mới cần thêm vào `metadata` hoặc bảng DB.
-   - **API Contract**: Liệt kê rõ Method, Endpoint (ví dụ `POST /store/gear-quiz`), Request Body JSON, và Response JSON mẫu.
+   - **API Contract**: Liệt kê rõ Method, Endpoint, Request Body JSON và Response JSON mẫu. Bám route đang có, ví dụ `POST /store/carts/:id/bundles`. Không bịa `POST /store/gear-finder` hay `POST /store/gear-quiz`: quiz lọc trên client, không có API quiz.
    - **Business Logic**: Mô tả thuật toán, điều kiện lọc, hoặc luồng xử lý từng bước.
 
 3. **Danh sách Edge Cases & Rủi ro**:

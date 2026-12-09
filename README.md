@@ -10,11 +10,11 @@ Hai luồng bán kèm, tách nhau:
 - **Smart Gear-Finder** — quiz trên storefront. Server Next tải catalog một lần bằng `GET /store/products`, rồi trình duyệt lọc, không gọi lại Medusa. Kết quả có tab sản phẩm lẻ và tab một bundle. Bundle gồm mọi nhóm còn sản phẩm, chỉ tạo khi có từ 3 nhóm trở lên. Server giảm 10% trên đúng các dòng của bộ này. Mức giảm không phải mã khách gõ được.
 - **Combo cố định** — một sản phẩm với giá bán cố định, có trên trang chủ, trang sản phẩm và `/bundles/[handle]`. Trong giỏ là một dòng. Mã giảm giá công khai áp lên combo như sản phẩm thường khi combo đủ điều kiện của mã.
 
-Thị trường vận hành là Việt Nam, đơn vị tiền tệ `VND`. Đặc tả nghiệp vụ đầy đủ nằm ở [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md).
+Thị trường vận hành là Việt Nam, đơn vị tiền tệ `VND`. Đặc tả nghiệp vụ nằm ở [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md). Kiến trúc riêng của từng client nằm ở [`docs/web.md`](docs/web.md) và [`docs/mobile.md`](docs/mobile.md).
 
 ## Kiến trúc hệ thống
 
-Web, mobile và Admin cùng gọi REST API của MedusaJS v2. Gear-Finder lọc danh sách sản phẩm trên storefront. Thêm bundle từ kết quả lọc gọi `POST /store/carts/:id/bundles`: server lưu từng sản phẩm và giảm 10% không công khai trên các dòng của bộ. Combo cố định là một sản phẩm giá cố định; mã giảm công khai đi qua promotion của Medusa. Tồn kho, đơn hàng và người dùng nằm trên PostgreSQL (Supabase). Ảnh sản phẩm nằm trên Cloudinary. Ứng dụng di động dùng SQLite để xem lại dữ liệu đã tải khi mất mạng: danh mục, combo, dòng giỏ, đơn và hồ sơ. Thêm giỏ, đặt hàng và sửa hồ sơ cần mạng. Không có checklist Gear-Finder và không có thông báo đẩy.
+Web, mobile và Admin cùng gọi REST API của MedusaJS v2. Gear-Finder lọc danh sách sản phẩm trên trình duyệt hoặc trên app. Thêm bundle từ kết quả lọc gọi `POST /store/carts/:id/bundles`: server lưu từng sản phẩm và giảm 10% không công khai trên các dòng của bộ. Combo cố định là một sản phẩm giá cố định; mã giảm công khai đi qua promotion của Medusa. Tồn kho, đơn hàng và người dùng nằm trên PostgreSQL (Supabase). Ảnh sản phẩm nằm trên Cloudinary. Ứng dụng di động dùng SQLite để xem lại danh mục, combo, dòng giỏ, đơn, hồ sơ và một địa chỉ mặc định đã tải. Thêm giỏ, sửa giỏ, đặt hàng, hủy đơn, mở thanh toán giả lập và sửa hồ sơ cần mạng. Không có checklist Gear-Finder và không có thông báo đẩy.
 
 ```mermaid
 flowchart LR
@@ -76,8 +76,8 @@ Peakgear---EC312/
 │   │       ├── app/                  # Trang: home, collections, products, cart,
 │   │       │                         # checkout, gear-finder, bundles, policies
 │   │       ├── components/           # UI: layout, product, cart, finder, bundle
-│   │       ├── lib/api/              # storeApi: mock adapter và Medusa client
-│   │       ├── mocks/catalog.json    # Danh mục mock cho giai đoạn frontend
+│   │       ├── lib/api/              # storeApi: Medusa và hàm lọc, giỏ, quiz
+│   │       ├── mocks/catalog.json    # Nguồn seed; storefront không import
 │   │       ├── config/               # Nội dung tĩnh (chính sách)
 │   │       └── types/                # Kiểu dùng chung của storefront
 │   └── mobile/                       # Expo SDK 58 (EC402): tab, Medusa client, SQLite
@@ -89,7 +89,7 @@ Peakgear---EC312/
 └── README.md
 ```
 
-`apps/backend/src/modules`, `workflows`, `subscribers`, `jobs` và `links` hiện là khung Medusa. Gear-Finder lọc trên client. Phần backend riêng của bundle từ kết quả lọc là route `POST /store/carts/:id/bundles` (chưa viết). Combo cố định dùng product và promotion có sẵn của Medusa. Subscriber hiện có chỉ in link đặt lại mật khẩu. Không có thông báo đẩy. Giao diện storefront đang đọc `src/mocks/catalog.json` cho đến khi nối Store API.
+`apps/backend/src/modules` chỉ còn README khung: không có custom module. Workflow đang chạy gồm thêm bộ Gear-Finder, gắn lại adjustment `finder-bundle`, tạo và sửa combo, hủy đơn, thanh toán giả lập, đổi mật khẩu và lấy giỏ theo khách. Subscriber hiện có chỉ in link đặt lại mật khẩu. `jobs` và `links` vẫn là khung, chưa có tác vụ hay link riêng. Gear-Finder lọc trên client. Route `POST /store/carts/:id/bundles` đã ghi từng dòng và adjustment 10%. Combo cố định là sản phẩm Medusa, tạo và sửa qua Admin `/admin/combos`. Không có thông báo đẩy. Storefront và app đọc Store API. `apps/storefront/src/mocks/catalog.json` còn lại để script seed danh mục và combo đọc. Storefront và app không import file này lúc chạy.
 
 ## Công nghệ sử dụng
 
@@ -97,7 +97,7 @@ Peakgear---EC312/
 | --- | --- |
 | Backend | MedusaJS v2 (`@medusajs/medusa` 2.22), Node.js ≥ 22.23, TypeScript, Turborepo, npm workspaces |
 | Frontend Web | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4 |
-| Mobile App | React Native, Expo, `expo-sqlite` (cache danh mục khi mất mạng) |
+| Mobile App | React Native, Expo, `expo-sqlite` (danh mục, combo và snapshot giỏ, đơn, hồ sơ khi mất mạng) |
 | Database / Cloud | Supabase (PostgreSQL), Cloudinary (ảnh sản phẩm) |
 
 ## Cài đặt và chạy dự án
