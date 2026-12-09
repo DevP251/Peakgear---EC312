@@ -5,6 +5,8 @@ description: Hướng dẫn tạo Custom Module, Data Model (DML), Service, Work
 
 # Quy trình phát triển Custom Module trên MedusaJS v2
 
+Peakgear hiện không có custom module. `apps/backend/src/modules` chỉ có README khung. Gear-Finder, combo, hủy đơn, đổi mật khẩu và thanh toán giả lập dùng metadata, workflow và route. Chỉ tạo module khi cần một bảng Postgres mới.
+
 Khi được yêu cầu tạo module mới trong `apps/backend/src/modules/<module-name>/`, luôn tuân thủ đúng 4 bước sau:
 
 ## 1. Định nghĩa Data Model (`models/<model-name>.ts`)

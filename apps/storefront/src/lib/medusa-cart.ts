@@ -6,6 +6,7 @@ const CART_ID_KEY = "peakgear-medusa-cart-id"
 const PLACEHOLDER = "/images/placeholder.svg"
 const CART_FIELDS = [
   "id",
+  "customer_id",
   "currency_code",
   "item_subtotal",
   "discount_total",
@@ -63,11 +64,13 @@ type MedusaLine = {
 
 type MedusaCart = {
   id: string
+  customer_id?: string | null
   items?: MedusaLine[] | null
 }
 
 let cartIdMemory: string | null = null
 let ensurePromise: Promise<string> | null = null
+let cartLoadGeneration = 0
 
 function readStoredCartId(): string | null {
   if (typeof window === "undefined") return cartIdMemory
@@ -82,6 +85,7 @@ function rememberCartId(id: string) {
 }
 
 export function forgetMedusaCart() {
+  cartLoadGeneration += 1
   cartIdMemory = null
   ensurePromise = null
   if (typeof window !== "undefined") {
@@ -250,13 +254,38 @@ export async function loadMedusaCartItems(): Promise<CartItem[]> {
   }
 }
 
+export async function loadCustomerCart(customerId: string): Promise<CartItem[]> {
+  const generation = cartLoadGeneration
+  const result = await sdk.client.fetch<{ cart_id: string | null }>("/store/customers/me/cart")
+  if (generation !== cartLoadGeneration) return []
+  if (readStoredCartId()) return loadMedusaCartItems()
+  if (!result.cart_id) return []
+  try {
+    const cart = await retrieveCart(result.cart_id)
+    if (generation !== cartLoadGeneration || readStoredCartId()) return loadMedusaCartItems()
+    if (cart.customer_id && cart.customer_id !== customerId) return []
+    rememberCartId(cart.id)
+    return mapHydratedCart(cart)
+  } catch {
+    return []
+  }
+}
+
 async function ensureCartId(): Promise<string> {
   const existing = readStoredCartId()
   if (existing) return existing
   if (!ensurePromise) {
+    const generation = cartLoadGeneration
     ensurePromise = (async () => {
       const regionId = await getVietnamRegionId()
       const { cart } = await sdk.store.cart.create({ region_id: regionId })
+      if (generation !== cartLoadGeneration) {
+        throw new Error("Giỏ hàng đã đổi theo tài khoản.")
+      }
+      await sdk.store.cart.transferCart(cart.id)
+      if (generation !== cartLoadGeneration) {
+        throw new Error("Giỏ hàng đã đổi theo tài khoản.")
+      }
       rememberCartId(cart.id)
       return cart.id
     })().finally(() => {
@@ -585,4 +614,24 @@ export async function removeMedusaLineItems(lineIds: string[]): Promise<CartItem
   const cart = await retrieveCart(cartId)
   rememberCartId(cart.id)
   return mapHydratedCart(cart)
+}
+
+export async function clearMedusaCartLines(): Promise<void> {
+  const cartId = readStoredCartId()
+  if (!cartId) return
+  let cart: MedusaCart
+  try {
+    cart = await retrieveCart(cartId)
+  } catch (error) {
+    if (isMissingCart(error)) {
+      forgetMedusaCart()
+      return
+    }
+    throw error
+  }
+  const lineIds = (cart.items || []).map((line) => line.id).filter((id): id is string => Boolean(id))
+  for (const lineId of lineIds) {
+    await sdk.store.cart.deleteLineItem(cartId, lineId)
+  }
+  forgetMedusaCart()
 }

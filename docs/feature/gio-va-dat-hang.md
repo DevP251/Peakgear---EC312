@@ -2,7 +2,7 @@
 
 Tiền là `vnd`, số nguyên, không nhân 100. Mọi request Store API gửi header `x-publishable-api-key`. Route của khách đã đăng nhập còn gửi JWT mà SDK lưu sau khi đăng nhập. Cách trả tiền và ghi chú nằm trong metadata của đơn, không có bảng riêng.
 
-Xem hàng và làm quiz không cần đăng nhập. Thêm món lẻ, combo hoặc bộ Gear-Finder thì phải có JWT khách. Chưa đăng nhập, nút thêm giỏ mở trang đăng nhập và quay lại trang đang xem. `POST /store/carts`, `POST /store/carts/:id/line-items` và `POST /store/carts/:id/bundles` đều yêu cầu JWT khách. Đặt hàng cũng bắt buộc JWT. Lúc checkout, `transferCart` gắn giỏ vào tài khoản đang đăng nhập. Đơn cũ không tự gắn vào tài khoản mới.
+Xem hàng và làm quiz không cần đăng nhập. Thêm món lẻ, combo hoặc bộ Gear-Finder thì phải có JWT khách. Chưa đăng nhập, nút thêm giỏ mở trang đăng nhập và quay lại trang đang xem. `POST /store/carts`, `POST /store/carts/:id/line-items` và `POST /store/carts/:id/bundles` đều yêu cầu JWT khách. Đặt hàng cũng bắt buộc JWT. `transferCart` chạy lúc tạo giỏ, và checkout gọi lại. `GET /store/customers/me/cart` trả `{ "cart_id": "cart_xxx" }` hoặc `{ "cart_id": null }` cho giỏ chưa hoàn tất của khách đang đăng nhập. Đơn cũ không tự gắn vào tài khoản mới.
 
 Ba loại dòng trong giỏ:
 

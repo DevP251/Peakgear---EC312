@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Bundle, BundleComponent, Product } from "@/types/storefront";
 import { useCart } from "@/lib/cart-context";
-import { storeApi } from "@/lib/api";
 
 interface BundleDetailViewProps {
   bundle: Bundle;
@@ -48,31 +47,20 @@ function SubsystemIcon({ groupKey }: { groupKey: "pack" | "shelter" | "sleep" | 
   }
 }
 
-export function BundleDetailView({ bundle: initialBundle }: BundleDetailViewProps) {
+export function BundleDetailView({ bundle }: BundleDetailViewProps) {
   const { addBundle } = useCart();
-  const [bundle, setBundle] = useState<Bundle>(initialBundle);
-  const [bundleSlots, setBundleSlots] = useState<BundleComponent[]>(initialBundle.components);
+  const [bundleSlots, setBundleSlots] = useState<BundleComponent[]>(bundle.components);
   const [selectedIds, setSelectedIds] = useState<string[]>(
-    initialBundle.components.map((c) => c.productId)
+    bundle.components.map((c) => c.productId)
   );
-  const [isPending, startTransition] = useTransition();
   const [swappingTarget, setSwappingTarget] = useState<BundleComponent | null>(null);
 
   const formatPrice = (amount: number) => {
     return new Intl.NumberFormat("vi-VN").format(amount) + " đ";
   };
 
-  // Trigger server/adapter preview whenever component selection changes
   const updateSelection = (newSelectedIds: string[]) => {
     setSelectedIds(newSelectedIds);
-    startTransition(async () => {
-      try {
-        const preview = await storeApi.previewBundleCustomization(initialBundle.id, newSelectedIds);
-        setBundle(preview);
-      } catch (err) {
-        console.error("Bundle preview error:", err);
-      }
-    });
   };
 
   const handleToggleComponent = (comp: BundleComponent) => {
@@ -255,11 +243,7 @@ export function BundleDetailView({ bundle: initialBundle }: BundleDetailViewProp
               <h2 className="text-xl font-bold text-[#111827]">
                 Cấu Hình 5 Nhóm Trang Bị Trong Gói
               </h2>
-              <div className="text-xs text-[#64748B]">
-                {isPending
-                  ? "Đang tính toán lại chiết khấu..."
-                  : "Thành phần gói đã cố định"}
-              </div>
+              <div className="text-xs text-[#64748B]">Thành phần gói đã cố định</div>
             </div>
 
             {categories.map((cat) => {
@@ -457,7 +441,7 @@ export function BundleDetailView({ bundle: initialBundle }: BundleDetailViewProp
               <button
                 type="button"
                 onClick={handleAddBundleToCart}
-                disabled={!bundle.isAvailable || !bundle.variantId || isPending}
+                disabled={!bundle.isAvailable || !bundle.variantId}
                 className={`w-full h-12 px-6 rounded-xl font-bold text-sm tracking-wide transition-all shadow-md flex items-center justify-center gap-2 uppercase ${
                   !bundle.isAvailable
                     ? "bg-slate-300 text-slate-500 cursor-not-allowed border border-slate-300"
@@ -469,8 +453,6 @@ export function BundleDetailView({ bundle: initialBundle }: BundleDetailViewProp
                 </svg>
                 {!bundle.isAvailable
                   ? "Tạm hết hàng"
-                  : isPending
-                  ? "Đang tính lại gói..."
                   : "Thêm cả bộ vào giỏ"}
               </button>
 
@@ -559,14 +541,14 @@ export function BundleDetailView({ bundle: initialBundle }: BundleDetailViewProp
           <button
             type="button"
             onClick={handleAddBundleToCart}
-            disabled={!bundle.isAvailable || !bundle.variantId || isPending}
+            disabled={!bundle.isAvailable || !bundle.variantId}
             className={`h-11 px-5 rounded-xl font-bold text-xs uppercase transition-all ${
               !bundle.isAvailable
                 ? "bg-slate-300 text-slate-500 cursor-not-allowed"
                 : "bg-[#F97316] text-white"
             }`}
           >
-            {isPending ? "Đang tính..." : "Thêm cả bộ"}
+            Thêm cả bộ
           </button>
         </div>
       </div>

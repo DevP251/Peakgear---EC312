@@ -1,6 +1,14 @@
-# Bug đã xử lý
+# Bug
 
-Ghi ngày 8/12/2026. Năm mục dưới đã xong. Phần mô tả là hành vi hiện tại, không phải việc còn phải sửa. Tiền vẫn là `vnd`, số nguyên.
+Tiền vẫn là `vnd`, số nguyên.
+
+## Đã xử lý
+
+Ghi ngày 9/12/2026.
+
+- [x] Giỏ đổi theo tài khoản
+
+Ghi ngày 8/12/2026. Năm mục dưới đã xong. Phần mô tả là hành vi hiện tại, không phải việc còn phải sửa.
 
 - [x] Bỏ tài khoản mẫu
 - [x] Hệ thống chọn phương thức vận chuyển
@@ -49,3 +57,9 @@ Nút **Hủy đơn** trong lịch sử đơn mở popup do trang vẽ. Popup nó
 Xem hàng và làm quiz không cần đăng nhập. Thêm món lẻ, combo và bộ Gear-Finder chỉ chạy khi đã có JWT khách. Chưa đăng nhập, nút thêm giỏ mở `/account/login` và quay lại trang đang xem. Giỏ không tăng.
 
 `POST /store/carts`, `POST /store/carts/:id/line-items` và `POST /store/carts/:id/bundles` yêu cầu JWT khách. Đặt hàng vẫn bắt buộc đăng nhập. JWT cũ bị từ chối thì không xóa token để thử lại như khách vãng lai.
+
+## Giỏ đổi theo tài khoản
+
+Đăng nhập tài khoản nào thì hiện giỏ mở của tài khoản đó. `GET /store/customers/me/cart` trả `cart_id` của giỏ chưa hoàn tất mới nhất, hoặc `null`. Storefront xóa id đang nhớ khi đổi session, rồi tải giỏ của khách vừa đăng nhập. Tài khoản chưa có giỏ thì giỏ trống. Đăng nhập lại tài khoản cũ thì thấy món của tài khoản đó.
+
+Tạo giỏ mới thì `transferCart` gắn `customer_id` ngay. Checkout vẫn gọi `transferCart`. Xóa cả giỏ xóa các dòng trên server trước khi quên id. Giỏ cũ chưa gắn `customer_id` không được gán cho người đăng nhập sau.

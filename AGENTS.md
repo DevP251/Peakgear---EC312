@@ -237,14 +237,14 @@ claude mcp add --transport http medusa-cloud https://cloud.medusajs.com/mcp # or
 ## Peakgear Project Context & Skills Directory (EC312 & EC402)
 
 - **Project Domain:** Peakgear — Headless Trekking & Outdoor E-Commerce, Vietnam market (`vnd`, integer amounts, never multiply by 100).
-- **Business Spec:** Always read `PROJECT_SPEC.md` at the repo root before designing or modifying features.
-- **Mobile Companion App (`apps/mobile` - EC402):** React Native / Expo app running on Android Emulator (`EXPO_PUBLIC_MEDUSA_BACKEND_URL=http://10.0.2.2:9000`). `expo-sqlite` caches the last catalog and combos today. Planned offline snapshots also cover cart lines, the customer's orders, and profile, for reading only. Cart edits, checkout, and profile edits need the server. There is no Gear-Finder checklist and no push notifications.
+- **Business Spec:** Always read `docs/PROJECT_SPEC.md` before designing or modifying features.
+- **Mobile Companion App (`apps/mobile` - EC402):** React Native / Expo app running on Android Emulator (`EXPO_PUBLIC_MEDUSA_BACKEND_URL=http://10.0.2.2:9000`). `expo-sqlite` caches the catalog, combos, the current session cart id, and per-customer snapshots of cart lines, orders, profile, and one default address. The open cart is loaded for the signed-in customer with `GET /store/customers/me/cart`. Offline reads those snapshots only. Cart edits, checkout, cancel, mock payment, and profile edits need the server. There is no Gear-Finder checklist and no push notifications.
 
 ### Skills Architecture
 Agent skills are split across two standard directories (both are actively loaded by Cursor):
 1. **Official & Framework Skills (`.agents/skills/`):** Installed via `npx skills` (e.g., `building-with-medusa`, `building-storefronts`, `vercel-react-best-practices`, `web-design-guidelines`). Use these for framework-level best practices.
 2. **Peakgear Custom Business Skills (`.cursor/skills/`):**
-   - `medusa-custom-modules` — Scaffold custom modules, DML models, workflows, and Store API routes in `apps/backend`.
-   - `storefront-medusa-wiring` — Replace mock data in `apps/storefront` with live `@medusajs/js-sdk` calls.
+   - `medusa-custom-modules` — Scaffold a custom module only when a new Postgres table is required. Gear-Finder, combos, and mock payment do not use one.
+   - `storefront-medusa-wiring` — Keep `apps/storefront` on live `@medusajs/js-sdk` calls. Catalog, cart, checkout, and account already use the Store API.
    - `peakgear-smart-features` — Gear-Finder: server Next tải catalog một lần, quiz lọc trên trình duyệt, không gọi lại Medusa. Bundle từ kết quả lọc cần từ 3 nhóm trở lên và giảm 10% không công khai qua `POST /store/carts/:id/bundles`. Combo cố định là một sản phẩm giá cố định, nhận mã giảm công khai như sản phẩm thường. Không có `POST /store/gear-finder`.
    - `peakgear-docs-writer` — Generate `docs/API.md`, `README.md`, and Mermaid diagrams from actual codebase.

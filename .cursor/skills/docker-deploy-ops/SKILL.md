@@ -5,7 +5,7 @@ description: Cấu hình Docker, Docker Compose và checklist triển khai produ
 
 # Quy chuẩn Đóng gói & Triển khai Production (PeakGear)
 
-Khi chỉnh sửa `Dockerfile`, `docker-compose.yml` hoặc chuẩn bị deploy lên server, bắt buộc kiểm tra:
+Repo hiện chưa có `Dockerfile` hay `docker-compose.yml`. Khi thêm các file đó hoặc chuẩn bị deploy lên server, bắt buộc kiểm tra:
 
 ## 1. Cấu hình Container & Network
 - **MedusaJS Backend**: Chạy lệnh `npx medusa db:migrate` trước khi start server production (`npm run start`). Khai báo `healthcheck` trỏ tới `/health`.

@@ -3,11 +3,13 @@ import { useLocalSearchParams } from "expo-router"
 import { useState } from "react"
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
 
+import { OfflineBanner } from "@/components/offline-banner"
 import { StackHeader } from "@/components/stack-header"
 import { palette } from "@/constants/palette"
 import { useCart } from "@/lib/cart-context"
 import { useCatalog } from "@/lib/catalog-context"
 import { formatVnd } from "@/lib/money"
+import { useNetwork } from "@/lib/network-context"
 
 function plainCopy(value: string) {
   return value
@@ -25,6 +27,7 @@ export function ProductScreen() {
   const productId = typeof params.id === "string" ? params.id : ""
   const catalog = useCatalog()
   const cart = useCart()
+  const { offline } = useNetwork()
   const product = catalog.products.find((item) => item.id === productId || item.handle === productId)
   const [chosenId, setChosenId] = useState<string | undefined>(undefined)
   const [note, setNote] = useState<string | null>(null)
@@ -32,7 +35,7 @@ export function ProductScreen() {
     product?.variants.find((variant) => variant.id === chosenId) ||
     product?.variants.find((variant) => variant.stock > 0) ||
     product?.variants[0]
-  const canAdd = Boolean(selected && selected.stock > 0 && !cart.busy)
+  const canAdd = Boolean(selected && selected.stock > 0 && !cart.busy && !offline)
 
   return (
     <View style={styles.screen}>
@@ -47,6 +50,7 @@ export function ProductScreen() {
         </View>
       ) : (
         <ScrollView style={styles.fill} contentContainerStyle={styles.content}>
+          <OfflineBanner />
           {product.thumbnail ? (
             <Image source={{ uri: product.thumbnail }} style={styles.image} contentFit="cover" />
           ) : (

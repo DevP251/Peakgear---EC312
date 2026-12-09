@@ -15,5 +15,5 @@ Khi được yêu cầu viết tài liệu (`README.md`, API Docs, đặc tả h
 
 ## 3. Chuẩn định dạng cho từng loại tài liệu
 - **Tài liệu API (`docs/API.md`):** Trình bày rõ `Method + Endpoint`, `Headers` (nhấn mạnh `x-publishable-api-key`), `Request Body / Query Params` (kèm ví dụ JSON thực tế dùng tiền tệ `vnd`), và `Response JSON`.
-- **Tài liệu báo cáo đồ án (EC312 & EC402):** Viết văn phong học thuật rõ ràng, mạch lạc bằng tiếng Việt; phân tách rành mạch giữa **Lõi hệ thống (MedusaJS + Supabase)**, **2 Module mở rộng**, và **Đặc thù di động (SQLite khi mất mạng)**. Không có thông báo đẩy.
+- **Tài liệu báo cáo đồ án (EC312 & EC402):** Viết văn phong học thuật rõ ràng, mạch lạc bằng tiếng Việt; phân tách rành mạch giữa **Lõi hệ thống (MedusaJS + Supabase)**, **nghiệp vụ mở rộng bằng metadata và workflow** (Gear-Finder, bộ giảm 10%, combo, thanh toán giả lập — không có custom module và không có bảng riêng), và **Đặc thù di động (SQLite khi mất mạng)**. Không có thông báo đẩy.
 - **Hướng dẫn cài đặt (`README.md`):** Mọi lệnh terminal và biến môi trường phải đặt trong code block thuần túy, không bọc định dạng link Markdown `[...](...)` vào URL hay chuỗi kết nối database.

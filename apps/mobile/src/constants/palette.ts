@@ -18,3 +18,4 @@ export const palette = {
 
 export const freeshipThreshold = 500000
 export const standardShippingFee = 35000
+export const bulkyShippingFee = 55000

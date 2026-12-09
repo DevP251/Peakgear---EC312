@@ -1,6 +1,6 @@
 # Đặc tả Dự án & Nghiệp vụ: Peakgear E-Commerce Ecosystem
 
-Mô tả đầy đủ bốn nhóm tính năng web, gồm hợp đồng request và response, nằm trong [docs/feature](./feature):
+Kiến trúc và đặc tả từng client nằm ở [docs/web.md](./web.md) và [docs/mobile.md](./mobile.md). Hợp đồng request và response nằm trong [docs/feature](./feature):
 
 - [Xem hàng và combo cố định](./feature/xem-hang-va-combo.md)
 - [Gear-Finder và bộ giảm 10%](./feature/gear-finder.md)
@@ -11,7 +11,7 @@ Mô tả đầy đủ bốn nhóm tính năng web, gồm hợp đồng request v
 - **Tên dự án:** Peakgear — Hệ thống thương mại điện tử chuyên dụng cho thiết bị trekking, leo núi và cắm trại.
 - **Mục tiêu học thuật:**
   - **EC312 (Thiết kế hệ thống TMĐT):** Xây dựng nền tảng Headless E-Commerce hoàn chỉnh với Web Storefront và các tính năng mở rộng Gear-Finder, bộ giảm 10%, combo cố định, đặt hàng và tài khoản khách.
-  - **EC402 (Phát triển ứng dụng TMĐT di động):** Phát triển ứng dụng di động tích hợp với cùng lõi. Phần đã làm và phần chưa làm được tách ở mục 4.
+  - **EC402 (Phát triển ứng dụng TMĐT di động):** Ứng dụng di động dùng cùng lõi. Hành vi đang chạy nằm ở mục 4.
 - **Danh mục:** Thiết bị outdoor (balo, lều, giày trekking, trang phục, bếp và dụng cụ sinh tồn). Đặc tả không ràng buộc số lượng SKU.
 - **Thị trường & Tiền tệ:** Việt Nam. Đơn vị tiền tệ `vnd`, số nguyên, không nhân 100.
 - **Storefront** ghi website này là đồ án môn học, không phải cửa hàng thương mại. Không có cổng admin trên storefront. Admin dùng Medusa Admin.
@@ -34,7 +34,7 @@ Hệ thống dùng chung một lõi Backend và Cơ sở dữ liệu duy nhất 
 
 ### A. Xem hàng, giỏ và đặt hàng
 1. Khách duyệt danh mục hoặc tìm sản phẩm theo thuộc tính trong `metadata`. Sản phẩm vào danh mục khi có `metadata.gear_group` hợp lệ. Combo có `metadata.kind = "combo"` không đi vào danh mục sản phẩm lẻ.
-2. Xem hàng và quiz Gear-Finder không cần đăng nhập. Thêm vào giỏ (món lẻ, combo, bộ Gear-Finder) và đặt hàng bắt buộc JWT khách. Chưa đăng nhập thì nút thêm giỏ mở trang đăng nhập. `transferCart` lúc checkout gắn giỏ vào tài khoản đang đăng nhập. Đơn cũ không tự gắn vào tài khoản mới.
+2. Xem hàng và quiz Gear-Finder không cần đăng nhập. Thêm vào giỏ (món lẻ, combo, bộ Gear-Finder) và đặt hàng bắt buộc JWT khách. Chưa đăng nhập thì nút thêm giỏ mở trang đăng nhập. `transferCart` lúc tạo giỏ gắn giỏ vào tài khoản đang đăng nhập. Checkout gọi lại `transferCart`. Giỏ đang mở được lấy theo khách đó qua `GET /store/customers/me/cart`. Đơn cũ không tự gắn vào tài khoản mới.
 3. Địa chỉ Việt Nam: `first_name` là họ tên, `address_1` là đường, `address_2` là phường, `city` là tỉnh hoặc thành phố, `province` là quận hoặc huyện, `country_code` là `vn`.
 4. Hệ thống tự chọn cách giao, khách không chọn. Giỏ có lều (`tent`), gậy (`pole`) hoặc combo có thành phần `shelter` thì gắn giao cồng kềnh (`bulky`), luôn 55.000 đ. Giỏ còn lại gắn giao tiêu chuẩn (`standard`): 35.000 đ, hoặc 0 khi `item_total` từ 500.000 đ. Miễn phí không phải mã giảm.
 5. `metadata.payment_method` nhận `cod`, `bank_transfer` hoặc `ewallet`. VAT 8% trên giao diện là phần giải thích `Math.round((hàng sau giảm * 8) / 108)` và không cộng vào tổng. Hóa đơn, nếu có, lưu `vat_company`, `vat_tax_id`, `vat_email`.
@@ -83,11 +83,17 @@ Hệ thống dùng chung một lõi Backend và Cơ sở dữ liệu duy nhất 
 
 ## 4. Ứng dụng di động (EC402)
 
-Đã có trên app: trang chủ, danh mục, chi tiết sản phẩm, chi tiết combo, quiz Gear-Finder lọc trên máy, giỏ với món lẻ, bộ finder và combo một dòng. `expo-sqlite` hiện giữ bản danh mục và combo đã tải, cùng `cart_id`. Không có checklist đồ từ Gear-Finder.
+App dùng cùng Store API và cùng luật tiền, giao hàng, combo, bộ Gear-Finder với web. JWT và mã khách nằm ở `expo-secure-store`, không ghi vào SQLite.
 
-Chưa làm, nên đặc tả không xem các mục sau là hành vi hiện tại:
+Đã có:
 
-- Đặt hàng trên app theo luật checkout web.
-- Tab Đơn hàng hiện đơn của khách. Màn hiện tại để trống.
-- Tab Tài khoản dùng tài khoản Medusa. Màn hiện tại để trống.
-- SQLite còn ghi snapshot dòng giỏ, đơn của khách, hồ sơ và một địa chỉ mặc định sau mỗi lần tải thành công. Mất mạng thì chỉ xem snapshot đó. Thêm giỏ, sửa giỏ, đặt hàng, hủy đơn, thanh toán giả lập và sửa hồ sơ không chạy khi không gọi được server. Có mạng thì các việc đó đi qua Store API như web, rồi ghi đè snapshot. JWT khách nằm ở `expo-secure-store`, không nằm ở SQLite. Kết quả quiz không có bảng riêng.
+- Trang chủ, danh mục, chi tiết sản phẩm, chi tiết combo.
+- Quiz Gear-Finder lọc trên máy. Tab bộ chỉ hiện từ 3 nhóm. Mỗi nhóm mặc định món còn hàng, rồi giá `vnd` cao nhất. Đổi món bằng dải ngang trong nhóm. Món hết hàng vẫn bấm được trên dải đó. Web thì khóa món hết hàng. Tab bộ tính tạm giảm 10% trên máy để khách xem trước. Giỏ thật chỉ nhận adjustment `finder-bundle` do server ghi.
+- Giỏ: món lẻ, bộ finder, combo một dòng. Phí giao theo luật web.
+- Đăng nhập, đăng ký, đăng xuất và quên mật khẩu. Link đặt lại in ra log backend. App không có màn đặt lại mật khẩu.
+- Tab Tài khoản sửa tên, số điện thoại Việt Nam và một địa chỉ mặc định. Đổi mật khẩu gọi `POST /store/customers/me/password`.
+- Màn đặt hàng: địa chỉ Việt Nam điền sẵn từ hồ sơ, hệ thống chọn cách giao, `payment_method` là `cod`, `bank_transfer` hoặc `ewallet`, checkbox điều khoản chưa tích sẵn. Không có form hóa đơn VAT.
+- Màn xác nhận hiện mã đơn, dòng hàng, phí giao và tổng. Chuyển khoản và ví mở `STOREFRONT_URL/pay/mock` bằng trình duyệt. COD không có QR.
+- Tab Đơn hàng liệt kê đơn của khách, mở chi tiết và hủy khi badge còn Chờ xác nhận.
+
+`expo-sqlite` giữ danh mục, combo, mã giỏ của phiên, và snapshot theo khách: dòng giỏ, đơn, hồ sơ và một địa chỉ mặc định. Giỏ mở lấy bằng `GET /store/customers/me/cart`. Mất mạng, nghĩa là lời gọi không có status HTTP, thì chỉ đọc snapshot. Thêm giỏ, sửa giỏ, đặt hàng, hủy đơn, mở thanh toán giả lập và sửa hồ sơ không chạy. Có mạng thì các việc đó đi qua Store API, rồi ghi đè snapshot. 401 hoặc 403 lúc tải phiên khách thì xóa JWT và không đọc snapshot hồ sơ. Lỗi HTTP khi tải giỏ thì giỏ trống, không đọc snapshot và không xóa JWT. Không có checklist Gear-Finder, không lưu kết quả quiz thành bảng riêng, và không có thông báo đẩy.

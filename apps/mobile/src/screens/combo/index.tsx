@@ -3,11 +3,13 @@ import { useLocalSearchParams } from "expo-router"
 import { useState } from "react"
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
 
+import { OfflineBanner } from "@/components/offline-banner"
 import { StackHeader } from "@/components/stack-header"
 import { palette } from "@/constants/palette"
 import { useCart } from "@/lib/cart-context"
 import { useCatalog } from "@/lib/catalog-context"
 import { formatVnd } from "@/lib/money"
+import { useNetwork } from "@/lib/network-context"
 
 const ACTIVITY_LABEL: Record<string, string> = {
   hiking: "Hiking",
@@ -20,9 +22,10 @@ export function ComboScreen() {
   const handle = typeof params.handle === "string" ? params.handle : ""
   const catalog = useCatalog()
   const cart = useCart()
+  const { offline } = useNetwork()
   const combo = catalog.combos.find((item) => item.handle === handle)
   const [note, setNote] = useState<string | null>(null)
-  const canAdd = Boolean(combo?.isAvailable && combo.variantId && !cart.busy)
+  const canAdd = Boolean(combo?.isAvailable && combo.variantId && !cart.busy && !offline)
 
   return (
     <View style={styles.screen}>
@@ -37,6 +40,7 @@ export function ComboScreen() {
         </View>
       ) : (
         <ScrollView style={styles.fill} contentContainerStyle={styles.content}>
+          <OfflineBanner />
           {combo.image ? (
             <Image source={{ uri: combo.image }} style={styles.image} contentFit="cover" />
           ) : (

@@ -40,7 +40,7 @@ Route này:
 1. Đọc `metadata.gear_group` của từng sản phẩm. Từ chối giảm giá nếu không đủ 3 nhóm khác nhau. Có thể nhiều hơn 3.
 2. Thêm mỗi biến thể thành một line item, cùng một `metadata.bundle_id`, nguồn là bundle từ kết quả lọc.
 3. Ghi adjustment 10% trên đơn giá của từng dòng thuộc khối đó. Không tạo mã để khách tự gõ. Không áp mức này cho sản phẩm lẻ hay combo cố định.
-4. Trả về cart của Medusa. Khi giỏ tính lại, gắn lại adjustment cho các dòng còn `bundle_id` của bundle này.
+4. Trả về cart của Medusa. Khi giỏ tính lại, gắn lại adjustment `finder-bundle` cho các dòng còn `metadata.bundle_source = "finder"`. Mức giảm là 10% của `unit_price * quantity`, làm tròn số nguyên `vnd`.
 
 Storefront gom các dòng cùng `bundle_id` thành một khối. UI không tự nhân 10%.
 

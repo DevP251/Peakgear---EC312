@@ -29,11 +29,12 @@ npm run mobile:dev
 
 Trong terminal Expo, bấm `a` khi Pixel 7 đã có trong `adb devices`. Expo Go gắn vào máy ảo đang chạy, không tự bật một máy ảo mới. URL backend mặc định là `http://10.0.2.2:9000` (localhost của máy host nhìn từ emulator).
 
-Điền `EXPO_PUBLIC_MEDUSA_PUBLISHABLE_KEY` bằng publishable key trong Medusa Admin. Trên màn Trang chủ, nút **Kiểm tra kết nối** gọi `GET /store/products`.
+Điền `EXPO_PUBLIC_MEDUSA_PUBLISHABLE_KEY` bằng publishable key trong Medusa Admin. Trang chủ kéo danh mục bằng `GET /store/products` khi mở và khi kéo để tải lại. Không có nút kiểm tra kết nối riêng.
 
 ## Cấu trúc
 
 - `src/app/` — route
 - `src/screens/` — nội dung từng màn
 - `src/lib/medusa.ts` — client Store API
-- `src/lib/db.native.ts` — SQLite: hiện cache danh mục, combo và mã giỏ. Plan còn snapshot dòng giỏ, đơn và hồ sơ để xem khi mất mạng
+- `src/lib/db.native.ts` — SQLite: danh mục, combo, mã giỏ của phiên, và snapshot theo khách (dòng giỏ, đơn, hồ sơ, một địa chỉ mặc định). Mất mạng thì chỉ đọc snapshot.
+- `src/screens/` — trang chủ, danh mục, sản phẩm, combo, quiz Gear-Finder, giỏ, đặt hàng, xác nhận đơn, đơn hàng, tài khoản, hồ sơ và đổi mật khẩu.

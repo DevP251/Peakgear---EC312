@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native"
 import { palette } from "@/constants/palette"
 import { useCart } from "@/lib/cart-context"
 import { formatVnd } from "@/lib/money"
+import { useNetwork } from "@/lib/network-context"
 
 export function ProductCard({
   id,
@@ -27,8 +28,9 @@ export function ProductCard({
   width: number
 }) {
   const cart = useCart()
+  const { offline } = useNetwork()
   const [note, setNote] = useState<string | null>(null)
-  const canAdd = Boolean(variantId) && stock > 0 && !cart.busy
+  const canAdd = Boolean(variantId) && stock > 0 && !cart.busy && !offline
 
   return (
     <View style={[styles.card, { width }]}>

@@ -92,6 +92,7 @@ export type CartLine = {
   bundleId?: string
   bundleSource?: "finder" | "preset"
   discountAmount?: number
+  bulky: boolean
 }
 
 export type FinderAnswers = {

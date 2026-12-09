@@ -4,6 +4,7 @@ import { useRef, type ComponentRef } from "react"
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native"
 
 import { ComboCard } from "@/components/combo-card"
+import { OfflineBanner } from "@/components/offline-banner"
 import { ProductCard } from "@/components/product-card"
 import { useTabClearance } from "@/components/peak-tab-bar"
 import { palette } from "@/constants/palette"
@@ -144,9 +145,7 @@ export function HomeScreen() {
       <View style={styles.section}>
         <Text style={styles.kicker}>Thiết bị tiêu biểu</Text>
         <Text style={styles.heading}>Sản phẩm đang được xem</Text>
-        {catalog.offline && catalog.products.length > 0 ? (
-          <Text style={styles.note}>Đang xem dữ liệu đã lưu trên máy.</Text>
-        ) : null}
+        <OfflineBanner />
         {catalog.ready && products.length === 0 ? (
           <Text style={styles.note}>{catalog.error || "Chưa có sản phẩm để hiển thị."}</Text>
         ) : (

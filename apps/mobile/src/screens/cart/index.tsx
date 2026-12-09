@@ -1,10 +1,14 @@
 import { Image } from "expo-image"
+import { router } from "expo-router"
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native"
 
+import { OfflineBanner } from "@/components/offline-banner"
 import { StackHeader } from "@/components/stack-header"
-import { freeshipThreshold, palette, standardShippingFee } from "@/constants/palette"
+import { bulkyShippingFee, freeshipThreshold, palette, standardShippingFee } from "@/constants/palette"
+import { useAuth } from "@/lib/auth-context"
 import { useCart } from "@/lib/cart-context"
 import { formatVnd } from "@/lib/money"
+import { useNetwork } from "@/lib/network-context"
 import type { CartLine } from "@/lib/types"
 
 type CartBlock =
@@ -33,12 +37,18 @@ function cartBlocks(lines: CartLine[]): CartBlock[] {
 
 export function CartScreen() {
   const cart = useCart()
+  const { session } = useAuth()
+  const { offline } = useNetwork()
   const blocks = cartBlocks(cart.lines)
   const subtotal = cart.lines.reduce((sum, line) => sum + line.price * line.quantity, 0)
   const discount = cart.lines.reduce((sum, line) => sum + (line.discountAmount || 0), 0)
   const payable = Math.max(0, subtotal - discount)
-  const shipping = subtotal >= freeshipThreshold ? 0 : standardShippingFee
+  const bulky = cart.lines.some((line) => line.bulky)
+  const shipping =
+    payable === 0 ? 0 : bulky ? bulkyShippingFee : payable >= freeshipThreshold ? 0 : standardShippingFee
+  const total = payable + shipping
   const count = cart.count
+  const freeshipProgress = Math.min(100, Math.round((payable / freeshipThreshold) * 100))
 
   return (
     <View style={styles.screen}>
@@ -48,14 +58,21 @@ export function CartScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={cart.busy} onRefresh={() => void cart.refresh()} tintColor={palette.accent} />}
       >
+        <OfflineBanner />
         {cart.error ? <Text style={styles.error}>{cart.error}</Text> : null}
-        {cart.ready && blocks.length === 0 ? <Text style={styles.copy}>Giỏ đang trống.</Text> : null}
+        {cart.ready && blocks.length === 0 ? (
+          <View style={styles.emptyCopy}>
+            <Text style={styles.copy}>Giỏ đang trống.</Text>
+            {session ? null : <Text style={styles.copy}>Đăng nhập để thêm vào giỏ.</Text>}
+          </View>
+        ) : null}
         {blocks.map((block) =>
           block.kind === "finder" ? (
             <FinderBlock
               key={block.key}
               lines={block.lines}
               busy={cart.busy}
+              locked={offline}
               onRemove={() => void cart.removeFinder(block.bundleId)}
             />
           ) : (
@@ -63,6 +80,7 @@ export function CartScreen() {
               key={block.key}
               line={block.line}
               busy={cart.busy}
+              locked={offline}
               onQuantity={(quantity) => void cart.setQuantity(block.line.id, quantity)}
               onRemove={() => void cart.removeLine(block.line.id)}
             />
@@ -70,24 +88,39 @@ export function CartScreen() {
         )}
         {blocks.length > 0 ? (
           <View style={styles.summary}>
-            <View style={styles.shipTrack}>
-              <View
-                style={[
-                  styles.shipFill,
-                  { width: `${Math.min(100, Math.round((subtotal / freeshipThreshold) * 100))}%` },
-                ]}
-              />
-            </View>
-            <Text style={styles.copy}>
-              {subtotal >= freeshipThreshold
-                ? "Đủ điều kiện miễn phí vận chuyển tiêu chuẩn."
-                : `Mua thêm ${formatVnd(freeshipThreshold - subtotal)} để miễn phí vận chuyển tiêu chuẩn.`}
-            </Text>
+            {bulky ? (
+              <Text style={styles.copy}>
+                Giỏ có lều hoặc gậy. Phí giao cồng kềnh {formatVnd(bulkyShippingFee)}, không áp mốc miễn phí{" "}
+                {formatVnd(freeshipThreshold)}.
+              </Text>
+            ) : (
+              <>
+                <View style={styles.shipTrack}>
+                  <View style={[styles.shipFill, { width: `${freeshipProgress}%` }]} />
+                </View>
+                <Text style={styles.copy}>
+                  {payable >= freeshipThreshold
+                    ? "Đủ điều kiện miễn phí giao tiêu chuẩn."
+                    : `Mua thêm ${formatVnd(freeshipThreshold - payable)} để miễn phí giao tiêu chuẩn.`}
+                </Text>
+              </>
+            )}
             <Row label="Tạm tính" value={formatVnd(subtotal)} />
             {discount > 0 ? <Row label="Giảm bộ Gear-Finder" value={`-${formatVnd(discount)}`} /> : null}
-            <Row label="Giao tiêu chuẩn dự kiến" value={shipping === 0 ? "Miễn phí" : formatVnd(shipping)} />
-            <Row label="Thành tiền hàng" value={formatVnd(payable)} strong />
-            <Text style={styles.copy}>Thanh toán sẽ mở sau, khi trang đặt hàng trên web đã chốt.</Text>
+            <Row label="Phí vận chuyển dự tính" value={shipping === 0 ? "Miễn phí" : formatVnd(shipping)} />
+            <Row label="Tổng thanh toán" value={formatVnd(total)} strong />
+            <Text style={styles.vat}>Đã bao gồm thuế VAT (8%)</Text>
+            <Pressable
+              accessibilityRole="button"
+              disabled={offline}
+              onPress={() => {
+                if (offline) return
+                router.push("/checkout")
+              }}
+              style={({ pressed }) => [styles.checkout, offline ? styles.checkoutOff : null, pressed && !offline ? styles.checkoutPressed : null]}
+            >
+              <Text style={styles.checkoutText}>Tiến hành thanh toán</Text>
+            </Pressable>
           </View>
         ) : null}
       </ScrollView>
@@ -107,15 +140,18 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 function LineBlock({
   line,
   busy,
+  locked,
   onQuantity,
   onRemove,
 }: {
   line: CartLine
   busy: boolean
+  locked: boolean
   onQuantity: (quantity: number) => void
   onRemove: () => void
 }) {
   const variant = [line.variantSize, line.variantColor].filter(Boolean).join(" / ")
+  const frozen = busy || locked
   return (
     <View style={styles.card}>
       {line.image ? (
@@ -129,14 +165,14 @@ function LineBlock({
         {variant ? <Text style={styles.copy}>{variant}</Text> : null}
         <Text style={styles.price}>{formatVnd(line.price)}</Text>
         <View style={styles.qtyRow}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Giảm số lượng" disabled={busy} onPress={() => onQuantity(line.quantity - 1)} style={styles.qty}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Giảm số lượng" disabled={frozen} onPress={() => onQuantity(line.quantity - 1)} style={styles.qty}>
             <Text style={styles.qtyText}>−</Text>
           </Pressable>
           <Text style={styles.qtyValue}>{line.quantity}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Tăng số lượng" disabled={busy} onPress={() => onQuantity(line.quantity + 1)} style={styles.qty}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Tăng số lượng" disabled={frozen} onPress={() => onQuantity(line.quantity + 1)} style={styles.qty}>
             <Text style={styles.qtyText}>+</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" disabled={busy} onPress={onRemove}>
+          <Pressable accessibilityRole="button" disabled={frozen} onPress={onRemove}>
             <Text style={styles.remove}>Xóa</Text>
           </Pressable>
         </View>
@@ -148,13 +184,16 @@ function LineBlock({
 function FinderBlock({
   lines,
   busy,
+  locked,
   onRemove,
 }: {
   lines: CartLine[]
   busy: boolean
+  locked: boolean
   onRemove: () => void
 }) {
   const discount = lines.reduce((sum, line) => sum + (line.discountAmount || 0), 0)
+  const frozen = busy || locked
   return (
     <View style={styles.cardColumn}>
       <Text style={styles.kicker}>BỘ GEAR-FINDER</Text>
@@ -167,7 +206,7 @@ function FinderBlock({
         </View>
       ))}
       {discount > 0 ? <Text style={styles.save}>Đã giảm {formatVnd(discount)}</Text> : null}
-      <Pressable accessibilityRole="button" disabled={busy} onPress={onRemove}>
+      <Pressable accessibilityRole="button" disabled={frozen} onPress={onRemove}>
         <Text style={styles.remove}>Xóa bộ</Text>
       </Pressable>
     </View>
@@ -185,6 +224,9 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     gap: 12,
+  },
+  emptyCopy: {
+    gap: 4,
   },
   card: {
     flexDirection: "row",
@@ -309,6 +351,32 @@ const styles = StyleSheet.create({
   strong: {
     color: palette.text,
     fontSize: 16,
+    fontWeight: "800",
+  },
+  vat: {
+    color: palette.success,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  checkout: {
+    minHeight: 48,
+    borderRadius: 12,
+    borderCurve: "continuous",
+    backgroundColor: palette.accent,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 16,
+    marginTop: 4,
+  },
+  checkoutPressed: {
+    backgroundColor: palette.accentPressed,
+  },
+  checkoutOff: {
+    opacity: 0.45,
+  },
+  checkoutText: {
+    color: palette.white,
+    fontSize: 15,
     fontWeight: "800",
   },
 })

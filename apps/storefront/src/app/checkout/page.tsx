@@ -232,7 +232,7 @@ export default function CheckoutPage() {
       }
 
       setOrderCompletedRedirecting(true);
-      clearCart();
+      await clearCart();
       router.push(`/checkout/success?id=${order.id}`);
     } catch (error) {
       setErrors({
