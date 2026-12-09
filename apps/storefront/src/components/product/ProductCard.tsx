@@ -11,7 +11,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
-  const { addItem, openDrawer } = useCart();
+  const { addItem } = useCart();
   const [imgSrc, setImgSrc] = useState(product.thumbnail || product.images?.[0] || "/images/placeholder.svg");
   const [isAdding, setIsAdding] = useState(false);
 
@@ -21,15 +21,18 @@ export function ProductCard({ product }: ProductCardProps) {
 
   const hasMultipleVariants = Boolean(product.variants && product.variants.length > 1);
 
-  const handleQuickAdd = (e: React.MouseEvent) => {
+  const handleQuickAdd = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (product.stock <= 0 || hasMultipleVariants) return;
+    if (product.stock <= 0 || hasMultipleVariants || isAdding) return;
 
     setIsAdding(true);
-    addItem(product, 1);
-    openDrawer();
-    setTimeout(() => setIsAdding(false), 500);
+    const added = await addItem(product, 1);
+    if (added) {
+      setTimeout(() => setIsAdding(false), 500);
+      return;
+    }
+    setIsAdding(false);
   };
 
   const isOutOfStock = product.stock <= 0;

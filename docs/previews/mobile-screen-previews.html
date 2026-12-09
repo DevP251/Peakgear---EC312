@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Peakgear — màn mobile</title>
+  <style>
+    :root {
+      --text: #111827;
+      --muted: #64748b;
+      --bg: #f8fafc;
+      --card: #fff;
+      --line: #e2e8f0;
+      --accent: #f97316;
+      --soft: #fff7ed;
+      --ink: #111827;
+      --peak: #f97316;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #dbe3ee; color: var(--text); font-family: "Segoe UI", system-ui, sans-serif; }
+    header.page { padding: 28px 28px 0; }
+    header.page h1 { margin: 0 0 6px; font-size: 22px; }
+    header.page p { margin: 0; max-width: 880px; color: #475569; font-size: 14px; line-height: 1.5; }
+    header.page a { color: #c2410c; }
+    .legend { display: flex; gap: 8px; margin: 14px 28px 0; flex-wrap: wrap; }
+    .tag { display: inline-block; border-radius: 99px; padding: 3px 8px; font-size: 11px; font-weight: 700; }
+    .have { background: #dcfce7; color: #166534; }
+    .miss { background: #ffedd5; color: #9a3412; }
+    h2.group { margin: 28px 28px 0; font-size: 16px; }
+    .board { display: flex; gap: 28px; align-items: flex-start; padding: 16px 28px 8px; overflow-x: auto; }
+    .shot { width: 280px; flex: 0 0 auto; }
+    .shot h3 { margin: 0 0 8px; font-size: 13px; font-weight: 700; }
+    .shot h3 span { display: block; margin-top: 3px; color: #64748b; font-weight: 600; }
+    .phone { height: 600px; background: #1c1c1e; border-radius: 32px; padding: 8px; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18); }
+    .screen { height: 100%; background: var(--bg); border-radius: 26px; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .status { height: 22px; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 14px 2px; font-size: 10px; font-weight: 700; background: #fff; }
+    .status.dark { background: transparent; color: white; position: absolute; left: 0; right: 0; z-index: 2; }
+    .top { background: #fff; padding: 4px 10px 8px; }
+    .brandrow { display: flex; align-items: center; justify-content: space-between; min-height: 26px; }
+    .logo { display: flex; align-items: center; gap: 4px; font-weight: 800; font-size: 13px; }
+    .mark { width: 18px; height: 18px; border-radius: 5px; background: var(--ink); color: white; display: grid; place-items: center; font-size: 9px; }
+    .word { letter-spacing: -0.07em; font-weight: 800; }
+    .word b, .logo b { color: var(--peak); letter-spacing: -0.07em; }
+    .acts { display: flex; gap: 8px; align-items: center; color: var(--text); }
+    .acts svg, .tab svg { display: block; }
+    .searchrow { margin-top: 6px; display: flex; gap: 6px; align-items: center; }
+    .search { height: 28px; border-radius: 6px; background: #f5f5f5; color: #9a9a9a; font-size: 11px; display: flex; align-items: center; padding: 0 10px; flex: 1; }
+    .funnel { width: 28px; height: 28px; border-radius: 6px; background: #f5f5f5; color: var(--text); display: grid; place-items: center; flex: 0 0 auto; }
+    .stack { background: #fff; min-height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 14px; font-weight: 700; }
+    .stack i { color: var(--text); font-style: normal; font-weight: 500; }
+    .stack.after { justify-content: flex-start; }
+    .stack.after i { margin-left: 6px; font-size: 20px; }
+    .body { flex: 1; overflow: hidden; padding: 8px 8px 64px; }
+    .body.plain { padding-bottom: 58px; }
+    .body.flush { padding: 0 0 58px; }
+    .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: #fff; border-top: 1px solid #e2e8f0; display: flex; align-items: flex-end; padding: 0 2px 5px; z-index: 4; border-radius: 0 0 26px 26px; }
+    .tab { flex: 1; text-align: center; font-size: 8px; color: #94a3b8; font-weight: 600; }
+    .tab.on, .finder.on { color: var(--accent); }
+    .tab svg { margin: 0 auto 2px; }
+    .finder { flex: 1; text-align: center; margin-top: -22px; font-size: 8px; font-weight: 700; color: #94a3b8; position: relative; z-index: 5; }
+    .bolt { width: 42px; height: 42px; margin: 0 auto 2px; border-radius: 21px; background: var(--accent); color: white; border: 3px solid #fff; display: grid; place-items: center; box-shadow: 0 6px 12px rgba(249, 115, 22, 0.4); }
+    .hero { margin: -8px -8px 8px; min-height: 168px; padding: 28px 12px 12px; color: white; background: linear-gradient(160deg, rgba(17,24,39,.55), rgba(17,24,39,.82)), url("https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=60") center/cover; }
+    .pill { display: inline-flex; border: 1px solid rgba(255,255,255,.35); border-radius: 99px; padding: 2px 8px; font-size: 10px; }
+    .hero h4 { margin: 8px 0 4px; font-size: 15px; line-height: 1.25; color: white; }
+    .hero p { margin: 0 0 8px; font-size: 11px; color: #e5e7eb; }
+    .hero .go { display: inline-block; background: var(--peak); color: white; border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 700; }
+    .metrics { display: flex; gap: 6px; margin-top: 10px; }
+    .metrics div { flex: 1; font-size: 8px; color: #d1d5db; }
+    .metrics strong { display: block; color: white; font-size: 11px; }
+    .finder-card { background: #fff; border-radius: 10px; padding: 10px; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+    .kicker { margin: 0; color: var(--peak); font-size: 10px; font-weight: 800; }
+    h4 { margin: 2px 0 4px; font-size: 13px; }
+    .copy { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.35; }
+    .sorts { display: flex; background: #fff; margin: -8px -8px 8px; }
+    .sorts span { flex: 1; text-align: center; font-size: 10px; color: #666; padding: 8px 0 6px; }
+    .sorts .on { color: var(--accent); font-weight: 700; box-shadow: inset 0 -2px 0 var(--accent); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .pcard { background: #fff; border-radius: 4px; overflow: hidden; }
+    .ph { height: 108px; background: #eee center/cover no-repeat; position: relative; }
+    .ph.pack { background-image: url("https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=500&q=60"); }
+    .ph.tent { background-image: url("https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=500&q=60"); }
+    .ph.camp { background-image: url("https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=500&q=60"); }
+    .ph.bag { background-image: url("https://images.unsplash.com/photo-1520095972714-909e91b038e5?auto=format&fit=crop&w=500&q=60"); }
+    .pad { padding: 6px 8px 8px; }
+    .pname { margin: 0; font-size: 11px; line-height: 1.3; height: 28px; overflow: hidden; }
+    .pprice { margin: 4px 0 0; color: var(--accent); font-size: 13px; font-weight: 700; }
+    .sold { margin: 2px 0 0; color: #999; font-size: 10px; }
+    .plus { position: absolute; right: 6px; bottom: 6px; width: 22px; height: 22px; border-radius: 11px; background: var(--accent); color: white; display: grid; place-items: center; font-size: 14px; font-weight: 700; }
+    .progress { height: 4px; background: #ffedd5; border-radius: 99px; margin: 8px 0 12px; }
+    .progress b { display: block; height: 4px; width: 18%; background: var(--accent); border-radius: 99px; }
+    .ask { margin: 4px 0 8px; font-size: 16px; line-height: 1.3; font-weight: 700; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { background: #fff; border-radius: 4px; padding: 8px 10px; font-size: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+    .chip.on { background: var(--soft); color: var(--accent); outline: 1px solid var(--accent); }
+    .step { font-size: 11px; color: var(--accent); font-weight: 700; }
+    .voucher { background: var(--soft); color: #c2410c; border-radius: 4px; padding: 8px; font-size: 11px; font-weight: 700; margin-bottom: 8px; }
+    .row { display: flex; gap: 8px; background: #fff; padding: 8px; margin-bottom: 6px; }
+    .thumb { width: 56px; height: 56px; flex: 0 0 auto; background: #eee center/cover no-repeat; }
+    .grow { flex: 1; min-width: 0; }
+    .row .name { margin: 0; font-size: 12px; font-weight: 600; }
+    .row .sub { margin: 2px 0 0; color: #999; font-size: 10px; }
+    .row .pprice { font-size: 12px; }
+    .cover { height: 168px; background: #eee center/cover no-repeat; position: relative; }
+    .float { position: absolute; top: 28px; left: 10px; width: 26px; height: 26px; border-radius: 13px; background: rgba(255,255,255,.92); display: grid; place-items: center; font-size: 14px; }
+    .sheet { background: #fff; margin-top: -10px; border-radius: 10px 10px 0 0; padding: 10px 10px 0; position: relative; }
+    .big { color: var(--accent); font-size: 20px; font-weight: 700; margin: 0; }
+    .title { margin: 4px 0; font-size: 14px; font-weight: 600; line-height: 1.3; }
+    .sec { margin-top: 10px; font-size: 12px; font-weight: 700; }
+    .vars { display: flex; gap: 6px; margin-top: 6px; }
+    .var { background: #f5f5f5; border-radius: 2px; padding: 6px 8px; font-size: 11px; }
+    .var.on { background: var(--soft); color: var(--accent); outline: 1px solid var(--accent); }
+    .ribbon { display: inline-block; background: var(--soft); color: var(--accent); border-radius: 2px; padding: 2px 6px; font-size: 10px; font-weight: 700; }
+    .dock { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; background: #fff; border-top: 1px solid #f0f0f0; display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
+    .iconbtn { width: 36px; text-align: center; font-size: 14px; color: #555; }
+    .ghost, .buy, .buyoff { flex: 1; height: 36px; border-radius: 2px; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+    .ghost { color: var(--accent); background: var(--soft); }
+    .buy { color: white; background: var(--accent); }
+    .buy.off, .buyoff { color: #bbb; background: #eee; }
+    .shop { background: #fff; padding: 8px 10px; font-size: 12px; font-weight: 700; display: flex; gap: 6px; align-items: center; }
+    .tick { width: 16px; height: 16px; border-radius: 2px; background: var(--accent); color: white; font-size: 10px; display: grid; place-items: center; }
+    .tick.off { background: #fff; outline: 1px solid #ccc; color: transparent; }
+    .stepper { display: flex; border: 1px solid #eee; border-radius: 2px; overflow: hidden; font-size: 11px; }
+    .stepper span { width: 20px; text-align: center; padding: 2px 0; background: #fff; }
+    .stepper.off span { color: #ccc; background: #fafafa; }
+    .foot { margin-left: auto; text-align: right; }
+    .foot small { display: block; color: #999; font-size: 9px; font-weight: 500; }
+    .auth { background: #fff; min-height: 100%; margin: -8px; padding: 28px 16px; text-align: center; }
+    .auth .logo { justify-content: center; font-size: 18px; margin-bottom: 16px; }
+    .auth h4 { font-size: 16px; margin: 0 0 12px; }
+    .field { background: #f5f5f5; border-radius: 4px; text-align: left; padding: 10px; font-size: 12px; color: #888; margin-bottom: 8px; }
+    .field.filled { color: var(--text); }
+    .links { display: flex; justify-content: space-between; font-size: 12px; color: #555; margin: 4px 0 12px; }
+    .me { background: linear-gradient(#fb923c, #ea580c); color: white; padding: 16px 12px 28px; display: flex; gap: 10px; align-items: center; }
+    .avatar { width: 42px; height: 42px; border-radius: 21px; background: white; color: var(--accent); display: grid; place-items: center; font-weight: 800; }
+    .me strong { display: block; font-size: 14px; }
+    .me p { margin: 2px 0 0; font-size: 11px; opacity: .9; }
+    .overlap { margin: -16px 8px 8px; background: #fff; border-radius: 8px; padding: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+    .stats { display: flex; text-align: center; }
+    .stats div { flex: 1; font-size: 9px; color: #666; }
+    .stats b { display: block; color: var(--text); font-size: 13px; margin-bottom: 2px; }
+    .list { background: #fff; margin-top: 8px; }
+    .item { display: flex; justify-content: space-between; padding: 11px 12px; border-bottom: 1px solid #f5f5f5; font-size: 12px; }
+    .item span { color: #ccc; }
+    .otabs { display: flex; background: #fff; overflow: hidden; }
+    .otabs span { flex: 1; text-align: center; font-size: 10px; color: #666; padding: 8px 2px; }
+    .otabs .on { color: var(--accent); font-weight: 700; box-shadow: inset 0 -2px 0 var(--accent); }
+    .ocard { background: #fff; margin-top: 6px; }
+    .obar { display: flex; justify-content: space-between; padding: 8px 10px; font-size: 11px; }
+    .obar b { color: var(--accent); font-weight: 700; }
+    .ototal { display: flex; justify-content: flex-end; gap: 8px; align-items: center; padding: 6px 10px 8px; font-size: 11px; }
+    .mini { display: flex; justify-content: flex-end; gap: 6px; padding: 0 10px 8px; }
+    .mini i { font-style: normal; border: 1px solid #ddd; border-radius: 2px; padding: 4px 8px; font-size: 10px; }
+    .mini i.fill { border-color: var(--accent); color: var(--accent); }
+    .addr { background: #fff; padding: 10px; display: flex; gap: 8px; }
+    .addr strong { display: block; font-size: 12px; }
+    .pin { color: var(--accent); font-size: 14px; }
+    .block { background: #fff; margin-top: 6px; padding: 8px 10px; }
+    .line { display: flex; justify-content: space-between; font-size: 12px; padding: 6px 0; }
+    .line b { font-weight: 600; }
+    .radio { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-top: 1px solid #f5f5f5; font-size: 12px; }
+    .dot { width: 14px; height: 14px; border-radius: 7px; border: 1px solid #ccc; flex: 0 0 auto; margin-top: 1px; }
+    .dot.on { border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--accent); }
+    .check { display: flex; gap: 6px; align-items: flex-start; font-size: 10px; color: #666; line-height: 1.35; padding-top: 6px; }
+    .box { width: 14px; height: 14px; border: 1px solid #ccc; border-radius: 2px; flex: 0 0 auto; background: #fff; }
+    .note { color: #999; font-size: 10px; line-height: 1.35; margin: 4px 0 0; }
+    .ok { width: 48px; height: 48px; border-radius: 24px; background: #dcfce7; color: #166534; display: grid; place-items: center; font-size: 22px; margin: 12px auto 8px; }
+    .qr { width: 92px; height: 92px; margin: 8px auto; background: repeating-linear-gradient(90deg, #222 0 6px, #fff 6px 12px), repeating-linear-gradient(#222 0 6px, #fff 6px 12px); background-blend-mode: multiply; border: 6px solid #fff; box-shadow: 0 0 0 1px #eee; }
+    .center { text-align: center; padding: 8px; }
+    .amount { font-size: 26px; color: var(--accent); font-weight: 700; margin: 8px 0; }
+    .banner { background: #fff7ed; color: #9a3412; font-size: 11px; padding: 8px 10px; }
+    .dim { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; }
+    .popup { background: #fff; width: 100%; border-radius: 12px 12px 0 0; padding: 8px 12px 14px; }
+    .grab { width: 36px; height: 4px; border-radius: 4px; background: #e5e5e5; margin: 4px auto 10px; }
+    .popup .rowbtns { display: flex; gap: 8px; margin-top: 12px; }
+    .popup .ghost, .popup .buy { height: 36px; }
+    .logout { margin: 12px; background: #dc2626; color: white; border-radius: 8px; text-align: center; font-size: 12px; font-weight: 700; padding: 10px; }
+    .fstage { flex: 1; min-height: 0; position: relative; }
+    .fmask { position: absolute; left: 0; right: 0; top: 0; bottom: 46px; background: rgba(17, 24, 39, .4); z-index: 3; }
+    .fpanel { position: absolute; top: 0; right: 0; bottom: 0; width: 74%; background: #fff; display: flex; flex-direction: column; box-shadow: -6px 0 16px rgba(15, 23, 42, .12); }
+    .fbody { flex: 1; }
+    .fhead { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+    .fbody { padding: 8px 10px; overflow: hidden; }
+    .flabel { margin: 8px 0 4px; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+    .fopt { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 6px; padding: 5px 8px; font-size: 11px; color: var(--muted); }
+    .fopt.on { background: var(--ink); color: white; font-weight: 700; }
+    .fopt.hot { background: var(--soft); color: var(--accent); font-weight: 700; }
+    .ffoot { margin-top: auto; display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); background: var(--bg); }
+    .ffoot .ghost, .ffoot .buy { height: 32px; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <header class="page">
+    <h1>Màn mobile</h1>
+    <p>Trang chủ giữ bố cục đang chạy. Các màn khác vẽ lại theo cách Shopee xếp sản phẩm, giỏ, đơn và tài khoản: ảnh lớn, giá cam, thẻ trắng, thanh đáy. Tab đang để trống không tính là đã có. Prototype bấm được nằm ở <a href="mobile-shell.html">mobile-shell.html</a>.</p>
+  </header>
+  <div class="legend"><span class="tag have">Đã có trong app</span><span class="tag miss">Chưa có, vẽ theo web</span></div>
+
+  <h2 class="group">Đang có trong app</h2>
+  <div class="board">
+    <article class="shot">
+      <h3>Trang chủ <span class="tag have">Đã có · tab /</span></h3>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="top"><div class="brandrow"><div class="logo"><span class="mark">▲</span><span class="word">Peak<b>gear</b></span></div><div class="acts"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6h15l-1.5 8h-12L5 4H3"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg></div></div><div class="searchrow"><div class="search">Tìm balo, lều, túi ngủ...</div></div></div>
+        <div class="body">
+          <div class="hero"><div class="pill">Tiêu chuẩn outdoor</div><h4>Chinh phục mọi địa hình với trang bị chuẩn kỹ thuật</h4><p>Tuyển chọn trang bị từ Decathlon và FanFan.</p><div class="go">Khám phá sản phẩm</div><div class="metrics"><div><strong>400+</strong>Sẵn kho</div><div><strong>30 ngày</strong>Đổi trả</div><div><strong>100%</strong>Chính hãng</div></div></div>
+          <div class="finder-card"><p class="kicker">Smart Gear-Finder</p><h4>Chưa biết chọn trang bị nào?</h4><p class="copy">Lọc ngay trên máy, không cần API quiz.</p></div>
+        </div>
+        <nav class="tabbar"><div class="tab on"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11 12 4l8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-9z"/></svg>Trang chủ</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Sản phẩm</div><div class="finder"><div class="bolt"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="#fff" d="M13.2 2 4 14h6.2L9 22l11-12h-6.3L13.2 2z"/></svg></div>Gear-Finder</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v18l-2.5-1.6L12 21l-2.5-1.6L7 21V3z"/><path d="M10 8h4M10 12h4"/></svg>Đơn hàng</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3"/><path d="M5.5 19c1.3-2.8 3.5-4 6.5-4s5.2 1.2 6.5 4"/></svg>Tài khoản</div></nav>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Sản phẩm <span class="tag have">Đã có · tab /catalog</span></h3>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="top"><div class="brandrow"><div class="word" style="font-size:15px">Sản <b>phẩm</b></div><div class="acts"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6h15l-1.5 8h-12L5 4H3"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg></div></div><div class="searchrow"><div class="search">Tìm balo, lều, túi ngủ...</div><div class="funnel"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16l-6 7v6l-4 2v-8L4 5z"/></svg></div></div></div>
+        <div class="body">
+          <div class="sorts"><span class="on">Phổ biến</span><span>Giá</span><span>Bán chạy</span></div>
+          <div class="grid">
+            <div class="pcard"><div class="ph pack"><span class="plus">+</span></div><div class="pad"><p class="pname">Balo trekking 40L</p><p class="pprice">1.290.000đ</p><p class="sold">Còn hàng</p></div></div>
+            <div class="pcard"><div class="ph tent"><span class="plus">+</span></div><div class="pad"><p class="pname">Lều 2 người</p><p class="pprice">2.450.000đ</p><p class="sold">Còn hàng</p></div></div>
+            <div class="pcard"><div class="ph bag"><span class="plus">+</span></div><div class="pad"><p class="pname">Túi ngủ BLACKDOG</p><p class="pprice">879.000đ</p><p class="sold">Còn hàng</p></div></div>
+            <div class="pcard"><div class="ph camp"><span class="plus">+</span></div><div class="pad"><p class="pname">Bếp gas dã ngoại</p><p class="pprice">420.000đ</p><p class="sold">Còn hàng</p></div></div>
+          </div>
+        </div>
+        <nav class="tabbar"><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11 12 4l8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-9z"/></svg>Trang chủ</div><div class="tab on"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Sản phẩm</div><div class="finder"><div class="bolt"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="#fff" d="M13.2 2 4 14h6.2L9 22l11-12h-6.3L13.2 2z"/></svg></div>Gear-Finder</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v18l-2.5-1.6L12 21l-2.5-1.6L7 21V3z"/><path d="M10 8h4M10 12h4"/></svg>Đơn hàng</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3"/><path d="M5.5 19c1.3-2.8 3.5-4 6.5-4s5.2 1.2 6.5 4"/></svg>Tài khoản</div></nav>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Bộ lọc <span class="tag have">Đã có · sidebar dưới header</span></h3>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="top"><div class="brandrow"><div class="word" style="font-size:15px">Sản <b>phẩm</b></div><div class="acts"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6h15l-1.5 8h-12L5 4H3"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg></div></div><div class="searchrow"><div class="search">Tìm balo, lều, túi ngủ...</div><div class="funnel"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16l-6 7v6l-4 2v-8L4 5z"/></svg></div></div></div>
+        <div class="fstage">
+          <div class="body">
+            <div class="sorts"><span class="on">Phổ biến</span><span>Giá</span><span>Bán chạy</span></div>
+            <div class="grid">
+              <div class="pcard"><div class="ph pack"></div><div class="pad"><p class="pname">Balo trekking 40L</p><p class="pprice">1.290.000đ</p></div></div>
+              <div class="pcard"><div class="ph tent"></div><div class="pad"><p class="pname">Lều 2 người</p><p class="pprice">2.450.000đ</p></div></div>
+            </div>
+          </div>
+          <div class="fmask">
+            <div class="fpanel">
+              <div class="fhead"><strong>Bộ lọc</strong><span>✕</span></div>
+              <div class="fbody">
+                <p class="flabel">Bộ sưu tập</p>
+                <div class="fopt on">Tất cả sản phẩm</div>
+                <div class="fopt">Trekking khắc nghiệt</div>
+                <div class="fopt">Hiking cơ động</div>
+                <div class="fopt">Camping và dã ngoại</div>
+                <p class="flabel">Khoảng giá</p>
+                <div class="fopt hot">Tất cả mức giá</div>
+                <div class="fopt">Dưới 500.000 đ</div>
+                <div class="fopt">500.000 đ – 1.000.000 đ</div>
+                <div class="fopt">Trên 2.000.000 đ</div>
+                <p class="flabel">Thương hiệu</p>
+                <div class="fopt on">Tất cả thương hiệu</div>
+                <div class="fopt">Quechua</div>
+                <div class="fopt">Forclaz</div>
+                <div class="check"><span class="box"></span><span>Chỉ hiển thị còn hàng</span></div>
+              </div>
+              <div class="ffoot"><div class="ghost">Xóa tất cả</div><div class="buy">Áp dụng</div></div>
+            </div>
+          </div>
+        </div>
+        <nav class="tabbar"><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11 12 4l8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-9z"/></svg>Trang chủ</div><div class="tab on"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Sản phẩm</div><div class="finder"><div class="bolt"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="#fff" d="M13.2 2 4 14h6.2L9 22l11-12h-6.3L13.2 2z"/></svg></div>Gear-Finder</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v18l-2.5-1.6L12 21l-2.5-1.6L7 21V3z"/><path d="M10 8h4M10 12h4"/></svg>Đơn hàng</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3"/><path d="M5.5 19c1.3-2.8 3.5-4 6.5-4s5.2 1.2 6.5 4"/></svg>Tài khoản</div></nav>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Gear-Finder <span class="tag have">Đã có · tab /finder</span></h3>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="top"><div class="brandrow"><div class="word" style="font-size:15px">Gear-<b>Finder</b></div><div class="acts"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6h15l-1.5 8h-12L5 4H3"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg></div></div></div>
+        <div class="body">
+          <p class="step">Bước 1 / 10</p>
+          <div class="progress"><b></b></div>
+          <p class="ask">Bạn muốn tìm những loại trang bị nào?</p>
+          <p class="copy">Dưới 3 nhóm thì chưa ghép được bộ giảm 10%.</p>
+          <div class="chips" style="margin-top:10px">
+            <span class="chip on">Balo</span><span class="chip on">Lều</span><span class="chip">Túi ngủ</span><span class="chip">Bếp</span><span class="chip">Đèn</span>
+          </div>
+          <div class="buy" style="margin-top:12px">Tiếp tục</div>
+        </div>
+        <nav class="tabbar"><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11 12 4l8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-9z"/></svg>Trang chủ</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Sản phẩm</div><div class="finder on"><div class="bolt"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="#fff" d="M13.2 2 4 14h6.2L9 22l11-12h-6.3L13.2 2z"/></svg></div>Gear-Finder</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v18l-2.5-1.6L12 21l-2.5-1.6L7 21V3z"/><path d="M10 8h4M10 12h4"/></svg>Đơn hàng</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3"/><path d="M5.5 19c1.3-2.8 3.5-4 6.5-4s5.2 1.2 6.5 4"/></svg>Tài khoản</div></nav>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Kết quả lọc <span class="tag have">Đã có · cùng tab finder</span></h3>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="top"><div class="brandrow"><div class="word" style="font-size:15px">Gear-<b>Finder</b></div><div class="acts"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6h15l-1.5 8h-12L5 4H3"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg></div></div></div>
+        <div class="body">
+          <div class="sorts"><span>Sản phẩm lẻ</span><span class="on">Bộ trang bị</span></div>
+          <div class="voucher">Giảm 10% khi thêm cả bộ. Combo không nằm ở đây.</div>
+          <div class="row"><div class="thumb ph pack"></div><div class="grow"><p class="name">Balo 40L</p><p class="sub">Balo · còn hàng, giá cao nhất</p><p class="pprice">1.290.000đ</p></div></div>
+          <div class="row"><div class="thumb ph tent"></div><div class="grow"><p class="name">Lều 2 người</p><p class="sub">Lều · còn hàng</p><p class="pprice">2.450.000đ</p></div></div>
+          <div class="buy">Thêm cả bộ vào giỏ</div>
+        </div>
+        <nav class="tabbar"><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11 12 4l8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-9z"/></svg>Trang chủ</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Sản phẩm</div><div class="finder on"><div class="bolt"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="#fff" d="M13.2 2 4 14h6.2L9 22l11-12h-6.3L13.2 2z"/></svg></div>Gear-Finder</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v18l-2.5-1.6L12 21l-2.5-1.6L7 21V3z"/><path d="M10 8h4M10 12h4"/></svg>Đơn hàng</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3"/><path d="M5.5 19c1.3-2.8 3.5-4 6.5-4s5.2 1.2 6.5 4"/></svg>Tài khoản</div></nav>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Chi tiết sản phẩm <span class="tag have">Đã có · /product/[id]</span></h3>
+      <div class="phone"><div class="screen">
+        <div class="cover ph pack"><div class="float">‹</div></div>
+        <div class="body flush" style="padding-top:0">
+          <div class="sheet">
+            <p class="big">1.290.000đ</p>
+            <p class="title">Balo trekking 40L</p>
+            <p class="copy">Quechua · còn hàng</p>
+            <p class="sec">Phân loại</p>
+            <div class="vars"><span class="var on">Đen</span><span class="var">Xanh</span></div>
+            <p class="sec">Mô tả</p>
+            <p class="copy">Tải vừa cho trekking cuối tuần. Thêm giỏ cần đăng nhập.</p>
+          </div>
+        </div>
+        <div class="dock"><div class="iconbtn">🛒</div><div class="buy">Thêm vào giỏ</div></div>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Chi tiết combo <span class="tag have">Đã có · /combo/[handle]</span></h3>
+      <div class="phone"><div class="screen">
+        <div class="cover ph camp"><div class="float">‹</div></div>
+        <div class="body flush" style="padding-top:0">
+          <div class="sheet">
+            <span class="ribbon">Giá cố định</span>
+            <p class="big">4.890.000đ</p>
+            <p class="title">Gói Trekking cuối tuần</p>
+            <p class="copy">Một dòng trong giỏ. Không giảm 10% của Gear-Finder.</p>
+            <div class="row" style="padding-left:0"><div class="thumb ph pack"></div><div class="grow"><p class="name">Balo 40L</p><p class="sub">Số lượng 1</p></div></div>
+            <div class="row" style="padding-left:0"><div class="thumb ph tent"></div><div class="grow"><p class="name">Lều 2 người</p><p class="sub">Số lượng 1</p></div></div>
+          </div>
+        </div>
+        <div class="dock"><div class="iconbtn">🛒</div><div class="buy">Thêm vào giỏ</div></div>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Giỏ hàng <span class="tag have">Đã có · /cart</span></h3>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="stack"><i>‹</i> <span class="word">Giỏ <b>hàng</b></span></div>
+        <div class="body plain" style="padding-left:0;padding-right:0">
+          <div class="shop"><span class="tick">✓</span> Peakgear</div>
+          <div class="row"><span class="tick">✓</span><div class="thumb ph camp"></div><div class="grow"><p class="name">Gói Trekking cuối tuần</p><p class="sub">Combo · giá cố định</p><div style="display:flex;justify-content:space-between;align-items:center"><p class="pprice">4.890.000đ</p><div class="stepper"><span>−</span><span>1</span><span>+</span></div></div></div></div>
+          <div class="row"><span class="tick">✓</span><div class="thumb ph pack"></div><div class="grow"><p class="name">Balo 40L · Lều 2 người</p><p class="sub">Bộ Gear-Finder · đã giảm 10%</p><div style="display:flex;justify-content:space-between;align-items:center"><p class="pprice">3.366.000đ</p><div class="stepper"><span>−</span><span>1</span><span>+</span></div></div></div></div>
+          <p class="note" style="padding:0 10px">App hiện chưa có nút đặt hàng. Phí giao gắn lúc đặt.</p>
+        </div>
+      </div></div>
+    </article>
+  </div>
+
+  <h2 class="group">Chưa có trong app</h2>
+  <div class="board">
+    <article class="shot">
+      <h3>Đăng nhập <span class="tag miss">Chưa có · tab Tài khoản khi chưa có phiên</span></h3>
+      <div class="phone"><div class="screen" style="background:#fff">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="body" style="padding-bottom:54px"><div class="auth">
+          <div class="logo"><span class="mark">▲</span><span class="word">Peak<b>gear</b></span></div>
+          <h4>Đăng nhập</h4>
+          <div class="field">Email</div>
+          <div class="field">Mật khẩu</div>
+          <div class="links"><span>Quên mật khẩu?</span><span>Đăng ký</span></div>
+          <div class="buy">Đăng nhập</div>
+          <p class="note">Xem hàng không cần đăng nhập. Thêm giỏ và đặt hàng thì cần.</p>
+        </div></div>
+        <nav class="tabbar"><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11 12 4l8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-9z"/></svg>Trang chủ</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Sản phẩm</div><div class="finder"><div class="bolt"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="#fff" d="M13.2 2 4 14h6.2L9 22l11-12h-6.3L13.2 2z"/></svg></div>Gear-Finder</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v18l-2.5-1.6L12 21l-2.5-1.6L7 21V3z"/><path d="M10 8h4M10 12h4"/></svg>Đơn hàng</div><div class="tab on"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3"/><path d="M5.5 19c1.3-2.8 3.5-4 6.5-4s5.2 1.2 6.5 4"/></svg>Tài khoản</div></nav>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Đăng ký <span class="tag miss">Chưa có · từ đăng nhập</span></h3>
+      <div class="phone"><div class="screen" style="background:#fff">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="stack"><i>‹</i> <span class="word">Đăng <b>ký</b></span></div>
+        <div class="body plain">
+          <div class="field filled">Nguyễn Minh Khang</div>
+          <div class="field filled">0909 123 456</div>
+          <div class="field filled">ban@email.com</div>
+          <div class="field">Mật khẩu, ít nhất 8 ký tự</div>
+          <div class="buy" style="margin-top:8px">Tạo tài khoản</div>
+          <p class="note">Email lưu chữ thường. Tạo xong thì đăng nhập luôn.</p>
+        </div>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Quên mật khẩu <span class="tag miss">Chưa có · link in ra log backend</span></h3>
+      <div class="phone"><div class="screen" style="background:#fff">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="stack"><i>‹</i> <span class="word">Quên <b>mật khẩu</b></span></div>
+        <div class="body plain">
+          <p class="copy">Nhập email đã đăng ký. Link đặt lại in trong log backend, app không gửi email.</p>
+          <div class="field filled" style="margin-top:12px">ban@email.com</div>
+          <div class="buy">Gửi yêu cầu</div>
+        </div>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Đặt lại mật khẩu <span class="tag miss">Chưa có · mở từ link trong log</span></h3>
+      <div class="phone"><div class="screen" style="background:#fff">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="stack"><i>‹</i> <span class="word">Mật <b>khẩu mới</b></span></div>
+        <div class="body plain">
+          <div class="field">Mật khẩu mới</div>
+          <div class="field">Nhập lại</div>
+          <div class="buy">Đặt lại mật khẩu</div>
+          <p class="note">Mật khẩu mới dài từ 8 ký tự, có chữ và số.</p>
+        </div>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Tài khoản <span class="tag miss">Chưa có · tab Tài khoản khi đã đăng nhập</span></h3>
+      <div class="phone"><div class="screen">
+        <div class="status" style="background:#f97316;color:white"><span>9:41</span><span>5G</span></div>
+        <div class="me"><div class="avatar">K</div><div><strong>Nguyễn Minh Khang</strong><p>ban@email.com</p></div></div>
+        <div class="overlap">
+          <div class="stats"><div><b>1</b>Chờ xác nhận</div><div><b>1</b>Đang giao</div><div><b>1</b>Hoàn tất</div><div><b>0</b>Đã hủy</div></div>
+        </div>
+        <div class="list">
+          <div class="item">Hồ sơ và địa chỉ <span>›</span></div>
+          <div class="item">Đổi mật khẩu <span>›</span></div>
+          <div class="item">Đơn hàng <span>›</span></div>
+        </div>
+        <div class="logout">Đăng xuất</div>
+        <nav class="tabbar"><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11 12 4l8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-9z"/></svg>Trang chủ</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Sản phẩm</div><div class="finder"><div class="bolt"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="#fff" d="M13.2 2 4 14h6.2L9 22l11-12h-6.3L13.2 2z"/></svg></div>Gear-Finder</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v18l-2.5-1.6L12 21l-2.5-1.6L7 21V3z"/><path d="M10 8h4M10 12h4"/></svg>Đơn hàng</div><div class="tab on"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3"/><path d="M5.5 19c1.3-2.8 3.5-4 6.5-4s5.2 1.2 6.5 4"/></svg>Tài khoản</div></nav>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Sửa hồ sơ <span class="tag miss">Chưa có · từ tài khoản</span></h3>
+      <div class="phone"><div class="screen" style="background:#fff">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="stack"><i>‹</i> <span class="word">Hồ <b>sơ</b></span></div>
+        <div class="body plain">
+          <div class="field filled">Nguyễn Minh Khang</div>
+          <div class="field filled">0909 123 456</div>
+          <div class="field filled">1 Hàn Thuyên, Linh Trung, Thủ Đức</div>
+          <div class="buy">Lưu</div>
+          <p class="note">Mất mạng thì chỉ xem, không lưu.</p>
+        </div>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Đổi mật khẩu <span class="tag miss">Chưa có · khi đang đăng nhập</span></h3>
+      <div class="phone"><div class="screen" style="background:#fff">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="stack"><i>‹</i> <span class="word">Đổi <b>mật khẩu</b></span></div>
+        <div class="body plain">
+          <div class="field">Mật khẩu hiện tại</div>
+          <div class="field">Mật khẩu mới</div>
+          <div class="field">Nhập lại</div>
+          <div class="buy">Cập nhật</div>
+          <p class="note">Mật khẩu mới phải khác mật khẩu đang dùng.</p>
+        </div>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Đơn hàng <span class="tag miss">Chưa có · tab Đơn hàng</span></h3>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="top"><div class="brandrow"><div class="word" style="font-size:15px">Đơn <b>hàng</b></div><div class="acts"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6h15l-1.5 8h-12L5 4H3"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg></div></div></div>
+        <div class="otabs"><span class="on">Tất cả</span><span>Chờ xác nhận</span><span>Đang giao</span><span>Hoàn tất</span></div>
+        <div class="body" style="padding:0 0 54px">
+          <div class="ocard">
+            <div class="obar"><span>Peakgear</span><b>Chờ xác nhận</b></div>
+            <div class="row"><div class="thumb ph bag"></div><div class="grow"><p class="name">Túi ngủ BLACKDOG</p><p class="sub">x1</p></div><p class="pprice">879.000đ</p></div>
+            <div class="ototal"><span>Tổng cộng</span><strong>879.000đ</strong></div>
+            <div class="mini"><i>Hủy đơn</i><i class="fill">Thanh toán</i></div>
+          </div>
+          <div class="ocard">
+            <div class="obar"><span>Peakgear</span><b>Đang giao hàng</b></div>
+            <div class="row"><div class="thumb ph pack"></div><div class="grow"><p class="name">Balo trekking 40L</p><p class="sub">Thanh toán khi nhận hàng</p></div></div>
+            <div class="ototal"><span>Tổng cộng</span><strong>245.000đ</strong></div>
+          </div>
+        </div>
+        <nav class="tabbar"><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11 12 4l8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-9z"/></svg>Trang chủ</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Sản phẩm</div><div class="finder"><div class="bolt"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="#fff" d="M13.2 2 4 14h6.2L9 22l11-12h-6.3L13.2 2z"/></svg></div>Gear-Finder</div><div class="tab on"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v18l-2.5-1.6L12 21l-2.5-1.6L7 21V3z"/><path d="M10 8h4M10 12h4"/></svg>Đơn hàng</div><div class="tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3"/><path d="M5.5 19c1.3-2.8 3.5-4 6.5-4s5.2 1.2 6.5 4"/></svg>Tài khoản</div></nav>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Chi tiết đơn <span class="tag miss">Chưa có · từ danh sách</span></h3>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="stack"><i>‹</i> <span class="word">Chi <b>tiết đơn</b></span></div>
+        <div class="body plain" style="padding-left:0;padding-right:0;background:#f5f5f5">
+          <div class="addr"><span class="pin">📍</span><div><strong>Nguyễn Minh Khang · 0909 123 456</strong><p class="copy">1 Hàn Thuyên, Linh Trung, Thủ Đức</p></div></div>
+          <div class="block" style="margin-top:6px">
+            <div class="obar" style="padding:0 0 6px"><span>Peakgear</span><b>Chờ xác nhận</b></div>
+            <div class="row" style="padding-left:0"><div class="thumb ph bag"></div><div class="grow"><p class="name">Túi ngủ BLACKDOG</p><p class="sub">x1</p></div></div>
+            <div class="line"><span>Thành tiền hàng</span><b>879.000đ</b></div>
+            <div class="line"><span>Giao tiêu chuẩn</span><b>Miễn phí</b></div>
+            <div class="line"><span>Tổng</span><b style="color:#f97316">879.000đ</b></div>
+            <p class="note">VAT 8% chỉ để giải thích, không cộng vào tổng. Chuyển khoản, chưa thanh toán.</p>
+          </div>
+        </div>
+        <div class="dock"><div class="ghost">Hủy đơn</div><div class="buy">Thanh toán</div></div>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Hủy đơn <span class="tag miss">Chưa có · popup của trang</span></h3>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="stack"><i>‹</i> <span class="word">Chi <b>tiết đơn</b></span></div>
+        <div class="dim"><div class="popup">
+          <div class="grab"></div>
+          <h4 style="font-size:16px;margin:0">Hủy đơn này?</h4>
+          <p class="copy">Chỉ hủy được khi đơn còn Chờ xác nhận và chưa có vận đơn đang mở.</p>
+          <div class="rowbtns"><div class="ghost">Giữ đơn</div><div class="buy" style="background:#dc2626">Xác nhận hủy</div></div>
+        </div></div>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Đặt hàng <span class="tag miss">Chưa có · từ giỏ, bắt buộc đăng nhập</span></h3>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="stack"><i>‹</i> <span class="word">Đặt <b>hàng</b></span></div>
+        <div class="body plain" style="padding:0 0 58px">
+          <div class="addr"><span class="pin">📍</span><div class="grow"><strong>Nguyễn Minh Khang · 0909 123 456</strong><p class="copy">1 Hàn Thuyên, Linh Trung, Thủ Đức</p></div><span style="color:#ccc">›</span></div>
+          <div class="block">
+            <div class="row" style="padding:4px 0"><div class="thumb ph bag"></div><div class="grow"><p class="name">Túi ngủ BLACKDOG</p><p class="sub">x1</p></div><p class="pprice">879.000đ</p></div>
+            <div class="line"><span>Vận chuyển</span><b>Giao tiêu chuẩn · Miễn phí</b></div>
+            <p class="note">Hệ thống đã chọn. Khách không đổi. Lều, gậy hoặc combo có shelter thì gắn giao cồng kềnh 55.000đ.</p>
+          </div>
+          <div class="block">
+            <div class="radio"><span class="dot on"></span><div>Chuyển khoản<p class="note">Có mã giả lập sau khi đặt.</p></div></div>
+            <div class="radio"><span class="dot"></span><div>Thanh toán khi nhận hàng<p class="note">Không có mã QR.</p></div></div>
+            <div class="radio"><span class="dot"></span><div>VNPAY / MoMo<p class="note">Cũng là thanh toán giả lập.</p></div></div>
+            <p class="note">VAT 8% trong giá khoảng 65.111đ, không cộng thêm.</p>
+            <div class="check"><span class="box"></span><span>Tôi đã đọc và đồng ý điều khoản. Ô này chưa được tích sẵn.</span></div>
+          </div>
+        </div>
+        <div class="dock"><div class="foot"><small>Tổng thanh toán</small>879.000đ</div><div class="buy" style="flex:0 0 110px">Đặt hàng</div></div>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Xác nhận <span class="tag miss">Chưa có · sau khi đặt</span></h3>
+      <div class="phone"><div class="screen" style="background:#fff">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="body plain center">
+          <div class="ok">✓</div>
+          <h4 style="font-size:16px">Đặt hàng thành công</h4>
+          <p class="copy">Đơn #1042 · Chờ xác nhận · Chưa thanh toán</p>
+          <div class="qr"></div>
+          <p class="note">Chuyển khoản và ví có mã này. COD không có mã.</p>
+          <div class="ghost" style="margin-top:8px">Mở trang giả lập</div>
+        </div>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Thanh toán giả lập <span class="tag miss">Chưa có · không phải cổng ngân hàng</span></h3>
+      <div class="phone"><div class="screen" style="background:#fff">
+        <div class="status"><span>9:41</span><span>5G</span></div>
+        <div class="stack"><i>‹</i> <span class="word">Thanh <b>toán</b></span></div>
+        <div class="body plain center">
+          <p class="copy">Trang của đồ án, không phải VNPAY hay MoMo.</p>
+          <p class="amount">879.000đ</p>
+          <p class="copy">Đơn #1042</p>
+          <div class="buy" style="margin-top:16px">Xác nhận đã thanh toán</div>
+          <p class="note">Bấm xong, nhãn tiền thành Đã thanh toán. Badge giao hàng không đổi.</p>
+        </div>
+      </div></div>
+    </article>
+
+    <article class="shot">
+      <h3>Giỏ khi mất mạng <span class="tag miss">Chưa có · chỉ xem snapshot</span></h3>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span>Offline</span></div>
+        <div class="stack"><i>‹</i> <span class="word">Giỏ <b>hàng</b></span></div>
+        <div class="banner">Mất mạng. Đang xem bản đã lưu trên máy.</div>
+        <div class="body plain" style="padding-left:0;padding-right:0">
+          <div class="shop"><span class="tick off">✓</span> Peakgear</div>
+          <div class="row"><span class="tick off">✓</span><div class="thumb ph camp"></div><div class="grow"><p class="name">Gói Trekking cuối tuần</p><p class="sub">Combo · giá cố định</p><div style="display:flex;justify-content:space-between;align-items:center"><p class="pprice">4.890.000đ</p><div class="stepper off"><span>−</span><span>1</span><span>+</span></div></div></div></div>
+          <div class="row"><span class="tick off">✓</span><div class="thumb ph pack"></div><div class="grow"><p class="name">Balo 40L · Lều 2 người</p><p class="sub">Bộ Gear-Finder · đã giảm 10%</p><div style="display:flex;justify-content:space-between;align-items:center"><p class="pprice">3.366.000đ</p><div class="stepper off"><span>−</span><span>1</span><span>+</span></div></div></div></div>
+          <p class="note" style="padding:0 10px">Thêm, sửa số lượng, xóa và đặt hàng cần mạng.</p>
+        </div>
+      </div></div>
+    </article>
+  </div>
+</body>
+</html>

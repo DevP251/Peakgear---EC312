@@ -190,6 +190,7 @@ export function mapMedusaCart(cart: MedusaCart): CartItem[] {
         bundleSource: isCombo ? ("preset" as const) : finder ? ("finder" as const) : undefined,
         bundleDiscountRate: finder ? 10 : undefined,
         discountAmount: finder ? finderLineDiscount(line) : undefined,
+        bulky: lineIsBulky(line),
       },
     ]
   })
@@ -265,8 +266,34 @@ async function ensureCartId(): Promise<string> {
   return ensurePromise
 }
 
+const BULKY_GEAR_GROUPS = new Set(["tent", "pole"])
+
+function statusOf(error: unknown): number | undefined {
+  if (!error || typeof error !== "object") return undefined
+  const record = error as { status?: number; response?: { status?: number } }
+  return record.status || record.response?.status
+}
+
 function isMissingCart(error: unknown): boolean {
-  return (error as { status?: number })?.status === 404
+  return statusOf(error) === 404
+}
+
+function lineIsBulky(line: MedusaLine): boolean {
+  const metadata = line.variant?.product?.metadata
+  const group = metadata?.gear_group
+  if (typeof group === "string" && BULKY_GEAR_GROUPS.has(group)) return true
+  const components = metadata?.components
+  if (!Array.isArray(components)) return false
+  return components.some((component) => {
+    if (!component || typeof component !== "object") return false
+    const record = component as Record<string, unknown>
+    if (record.category_group === "shelter") return true
+    return typeof record.gear_group === "string" && BULKY_GEAR_GROUPS.has(record.gear_group)
+  })
+}
+
+export function cartNeedsBulkyShipping(items: CartItem[]): boolean {
+  return items.some((item) => item.bulky)
 }
 
 async function withCart(run: (cartId: string) => Promise<MedusaCart>): Promise<CartItem[]> {

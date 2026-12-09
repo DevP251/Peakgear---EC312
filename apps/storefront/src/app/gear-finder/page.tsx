@@ -1,6 +1,7 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import { storeApi } from "@/lib/api";
+import { loadLiveCatalog } from "@/lib/api/live-catalog";
 import { GearFinderWizard } from "@/components/finder/GearFinderWizard";
 
 export const metadata: Metadata = {
@@ -21,7 +22,10 @@ export const metadata: Metadata = {
 };
 
 export default async function GearFinderPage() {
-  const questions = await storeApi.getFinderConfig("outdoor");
+  const [questions, catalog] = await Promise.all([
+    storeApi.getFinderConfig("outdoor"),
+    loadLiveCatalog(),
+  ]);
 
   const webAppJsonLd = {
     "@context": "https://schema.org",
@@ -64,7 +68,7 @@ export default async function GearFinderPage() {
             </div>
           }
         >
-          <GearFinderWizard questions={questions} />
+          <GearFinderWizard questions={questions} catalog={catalog} />
         </Suspense>
       </div>
     </div>

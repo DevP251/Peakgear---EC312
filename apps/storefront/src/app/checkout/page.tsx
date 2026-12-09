@@ -6,7 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/lib/cart-context";
 import { useAuth } from "@/lib/auth-context";
-import { listMedusaShippingOptions, placeMedusaOrder, type MedusaShippingOption } from "@/lib/medusa-cart";
+import { cartNeedsBulkyShipping, listMedusaShippingOptions, placeMedusaOrder, type MedusaShippingOption } from "@/lib/medusa-cart";
 import type { CartItem } from "@/types/storefront";
 
 const CHECKOUT_STEP_LABELS = [
@@ -19,7 +19,7 @@ const CHECKOUT_STEP_LABELS = [
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cart, clearCart } = useCart();
+  const { cart, clearCart, isCartReady } = useCart();
   const { session, isLoading } = useAuth();
 
   // Step 1: Contact & Delivery Address
@@ -69,17 +69,20 @@ export default function CheckoutPage() {
     }
   }, [session, prefilledFromSession]);
 
+  const bulkyShipping = cartNeedsBulkyShipping(cart.items);
+  const shippingCode = bulkyShipping ? "bulky" : "standard";
+
   useEffect(() => {
     let active = true;
     listMedusaShippingOptions()
       .then((options) => {
         if (!active) return;
         setShippingOptions(options);
-        setShippingMethod((current) => {
-          if (current && options.some((option) => option.id === current)) return current;
-          const standard = options.find((option) => option.code === "standard");
-          return standard?.id || options[0]?.id || "";
-        });
+        const chosen =
+          options.find((option) => option.code === shippingCode) ||
+          options.find((option) => option.code === "standard") ||
+          options[0];
+        setShippingMethod(chosen?.id || "");
       })
       .catch(() => {
         if (active) setShippingOptions([]);
@@ -87,17 +90,17 @@ export default function CheckoutPage() {
     return () => {
       active = false;
     };
-  }, [cart.subtotal, cart.bundleDiscount, cart.itemCount]);
+  }, [cart.subtotal, cart.bundleDiscount, cart.itemCount, shippingCode]);
 
   // Empty cart friendly auto-redirect after 4s if accessed directly with empty cart
   useEffect(() => {
-    if (cart.items.length === 0 && !orderCompletedRedirecting) {
+    if (isCartReady && cart.items.length === 0 && !orderCompletedRedirecting) {
       const timer = setTimeout(() => {
         router.replace("/collections/all");
       }, 4500);
       return () => clearTimeout(timer);
     }
-  }, [cart.items.length, orderCompletedRedirecting, router]);
+  }, [cart.items.length, isCartReady, orderCompletedRedirecting, router]);
 
   const formatPrice = (amount: number) => {
     return new Intl.NumberFormat("vi-VN").format(amount) + " ₫";
@@ -241,6 +244,14 @@ export default function CheckoutPage() {
       setIsSubmitting(false);
     }
   };
+
+  if (!isCartReady) {
+    return (
+      <div className="bg-[#F8FAFC] min-h-[65vh] flex items-center justify-center py-16">
+        <p className="text-sm font-semibold text-[#64748B]">Đang tải giỏ hàng...</p>
+      </div>
+    );
+  }
 
   if (cart.items.length === 0 && !orderCompletedRedirecting) {
     return (
@@ -503,47 +514,28 @@ export default function CheckoutPage() {
                 </div>
 
                 <div className="space-y-3 text-xs">
-                  {shippingOptions.length === 0 ? (
-                    <p className="text-[#64748B]">Chưa tải được phí giao từ cửa hàng.</p>
+                  {selectedShipOpt ? (
+                    <div className="flex items-center justify-between p-4 rounded-2xl border border-[#111827] bg-[#F8FAFC]">
+                      <div>
+                        <div className="font-bold text-[#111827]">{selectedShipOpt.name}</div>
+                        <div className="text-[#64748B] mt-0.5">
+                          {bulkyShipping
+                            ? "Giỏ có lều hoặc gậy, hệ thống chọn giao cồng kềnh."
+                            : "Hệ thống chọn giao tiêu chuẩn."}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0 ml-3">
+                        {selectedShipOpt.amount === 0 ? (
+                          <span className="font-extrabold text-[#16A34A] tabular-nums">Miễn phí (0 ₫)</span>
+                        ) : (
+                          <span className="font-bold text-[#111827] tabular-nums">
+                            {formatPrice(selectedShipOpt.amount)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   ) : (
-                    shippingOptions.map((opt) => {
-                      const isSelected = shippingMethod === opt.id;
-                      return (
-                        <label
-                          key={opt.id}
-                          className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
-                            isSelected
-                              ? "border-[#111827] bg-[#F8FAFC] ring-1 ring-[#111827]"
-                              : "border-[#CBD5E1] hover:border-slate-400"
-                          }`}
-                        >
-                          <div className="flex items-center gap-3">
-                            <input
-                              type="radio"
-                              name="shippingMethod"
-                              value={opt.id}
-                              checked={isSelected}
-                              onChange={() => setShippingMethod(opt.id)}
-                              className="text-[#F97316] focus:ring-[#F97316]"
-                            />
-                            <div>
-                              <div className="font-bold text-[#111827]">{opt.name}</div>
-                              {opt.description ? (
-                                <div className="text-[#64748B] mt-0.5">{opt.description}</div>
-                              ) : null}
-                            </div>
-                          </div>
-
-                          <div className="text-right shrink-0 ml-3">
-                            {opt.amount === 0 ? (
-                              <span className="font-extrabold text-[#16A34A] tabular-nums">Miễn phí (0 ₫)</span>
-                            ) : (
-                              <span className="font-bold text-[#111827] tabular-nums">{formatPrice(opt.amount)}</span>
-                            )}
-                          </div>
-                        </label>
-                      );
-                    })
+                    <p className="text-[#64748B]">Chưa tải được phí giao từ cửa hàng.</p>
                   )}
                   {errors.shipping ? <p className="text-[11px] text-[#DC2626]">{errors.shipping}</p> : null}
                 </div>
@@ -871,7 +863,7 @@ export default function CheckoutPage() {
                     </div>
                   )}
                   <div className="flex justify-between text-[#64748B]">
-                    <span>Phí vận chuyển ({selectedShipOpt?.name || "chưa chọn"})</span>
+                    <span>Phí vận chuyển ({selectedShipOpt?.name || "đang tải"})</span>
                     <span className="font-semibold text-[#111827] tabular-nums">
                       {shippingTotal === 0 ? <span className="text-[#16A34A]">0 ₫ (Miễn phí)</span> : formatPrice(shippingTotal)}
                     </span>

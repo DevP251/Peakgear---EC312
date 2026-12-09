@@ -120,7 +120,11 @@ export default function CartPage() {
             <div className="bg-white border border-[#CBD5E1] rounded-2xl p-5 shadow-xs">
               <div className="flex items-center justify-between text-xs font-semibold mb-2">
                 <span>
-                  {remainingForFreeship === 0 ? (
+                  {cart.shippingCode === "bulky" ? (
+                    <span className="text-[#111827]">
+                      Giỏ có lều hoặc gậy. Phí giao cồng kềnh 55.000 đ, không áp mốc miễn phí 500.000 đ.
+                    </span>
+                  ) : remainingForFreeship === 0 ? (
                     <span className="text-[#16A34A] flex items-center gap-1.5 font-bold">
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -141,12 +145,14 @@ export default function CartPage() {
                   Mốc 500.000 đ • Cồng kềnh 55.000 đ
                 </span>
               </div>
-              <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-[#16A34A] rounded-full transition-all duration-300"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
+              {cart.shippingCode === "bulky" ? null : (
+                <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[#16A34A] rounded-full transition-all duration-300"
+                    style={{ width: `${progressPercent}%` }}
+                  />
+                </div>
+              )}
             </div>
 
             {/* BUNDLE GROUPS (BundleCartGroup) */}

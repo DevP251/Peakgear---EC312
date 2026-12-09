@@ -11,7 +11,7 @@ Tiền tệ là `vnd`, số nguyên, không nhân 100.
 
 ## 1. Smart Gear-Finder
 
-Storefront lấy sản phẩm bằng `GET /store/products` (phân trang, gộp các trang, kèm `metadata` và giá biến thể), rồi lọc trên client theo câu trả lời quiz. Không có API quiz và không có bảng lưu kết quả quiz.
+Server Next tải catalog một lần bằng `GET /store/products` (phân trang, các trang sau cùng lúc, mỗi đợt tối đa 4, kèm `metadata` và giá biến thể), rồi gửi mảng đó xuống quiz và trang kết quả. Trình duyệt lọc trên mảng này. Đổi câu trả lời hoặc bỏ tiêu chí không gọi lại Medusa. Không có API quiz và không có bảng lưu kết quả quiz.
 
 Nhóm trang bị nằm ở `metadata.gear_group`:
 
@@ -20,7 +20,7 @@ Nhóm trang bị nằm ở `metadata.gear_group`:
 Trang kết quả có 2 tab:
 
 - **Sản phẩm lẻ:** danh sách sau khi lọc. Thêm từng món bằng `POST /store/carts/:id/line-items`. Không gắn mức giảm riêng của bundle.
-- **Bundle:** một bộ cho mỗi lần quiz. Dưới 3 nhóm thì tab trống. Từ 3 nhóm trở lên, mỗi nhóm còn sản phẩm góp một món. Món mặc định là sản phẩm còn hàng, rồi tới giá `vnd` cao nhất. Khách đổi được sang sản phẩm khác cùng nhóm trong tập đã lọc. Tab này không hiện combo cố định.
+- **Bundle:** một bộ cho mỗi lần quiz. Dưới 3 nhóm thì tab trống. Từ 3 nhóm trở lên, mỗi nhóm còn sản phẩm góp một món. Món mặc định là sản phẩm còn hàng, rồi tới giá `vnd` cao nhất. Khách đổi sang món khác cùng nhóm trong tập đã lọc. Món đang chọn hiện ảnh, tên nhóm, tên và giá. **Đổi món** mở danh sách nhỏ hơn, cũng có ảnh, tên và giá. Một nhóm mở tại một thời điểm. Bấm ra ngoài hoặc Escape thì đóng. Hết hàng vẫn hiện và không chọn được. Tab này không hiện combo cố định.
 
 ## 2. Bundle từ kết quả lọc
 

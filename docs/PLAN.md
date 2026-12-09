@@ -78,8 +78,25 @@ COD không có mã QR, vẫn trả khi nhận hàng. Chuyển khoản và VNPAY/
 - [ ] Đặt hàng trên app, cùng luật checkout web
 - [ ] Tab Đơn hàng hiện đơn của khách
 - [ ] Tab Tài khoản dùng cùng tài khoản Medusa
-- [ ] Thông báo đẩy khi có đơn và khi tạo vận đơn
-- [ ] Checklist đồ offline từ kết quả Gear-Finder
+- [ ] SQLite giữ thêm snapshot để xem khi mất mạng: dòng giỏ, đơn của khách, hồ sơ và một địa chỉ mặc định. Danh mục và combo giữ như hiện tại. Không có checklist, không lưu kết quả quiz thành bảng riêng
+- [ ] Mất mạng thì chỉ đọc snapshot. Nút thêm giỏ, sửa số lượng, xóa dòng, đặt hàng, hủy đơn, thanh toán giả lập và sửa hồ sơ tắt, vì các việc đó cần server. Có mạng thì gọi server như web, rồi ghi đè snapshot. JWT khách để `expo-secure-store` khi làm đăng nhập, không để SQLite
+
+### 4. Dọn phần thừa trong `mock-adapter.ts`
+
+File vừa chứa bộ lọc đang chạy, vừa chứa backend giả. Không viết lại bộ lọc, không đổi quiz, danh mục hay công thức giỏ. Không tách file và không đổi đường import của các hàm lọc trong lượt này.
+
+Giữ trong file vì storefront đang gọi trên catalog Medusa:
+
+- `queryProductList`, `queryCollectionBrands`, `findCatalogProduct`
+- `previewFinderOnCatalog`, `recommendFinderOnCatalog` và mảng câu hỏi quiz
+- `buildFinderBundleGroups`
+- `calculateCartTotals`. Ngưỡng 500.000 đ, phí tiêu chuẩn 35.000 đ và VAT 8% lấy từ `site-legal.ts`, không đọc kho giả
+
+- [ ] `src/lib/api/index.ts` ngừng trải cả `mockAdapter`. Chỉ gắn những hàm còn được gọi
+- [ ] Xóa object `mockAdapter` và dữ liệu chỉ nó dùng: `catalog.json`, combo giả, tài khoản giả, đơn giả, giao hỏa tốc, `previewBundleCustomization`
+- [ ] `BundleDetailView` bỏ lời gọi preview. Combo live đã có `isCustomizable = false`, nên nhánh đổi món không chạy
+- [ ] `/checkout/success` và `/order/confirmed` bỏ `getOrder` của mock. Đơn thật vẫn lấy từ snapshot `sessionStorage` mà checkout đã ghi
+- [ ] Xóa `src/mocks/catalog.json` khi không còn file nào import
 
 ## Ngoài phạm vi hiện tại
 

@@ -116,7 +116,7 @@ export const issueMockPaymentLinkStep = createStep(
     }
     await writeMetadata(container, update)
 
-    const storefrontUrl = process.env.STOREFRONT_URL || "http://localhost:8000"
+    const storefrontUrl = process.env.STOREFRONT_URL || "http://localhost:3000"
     const link = new URL("/pay/mock", storefrontUrl)
     link.searchParams.set("order", order.id)
     link.searchParams.set("token", token)

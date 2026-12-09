@@ -6,8 +6,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback, ReactNode } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
 import type { Cart, CartItem, Product, Bundle } from '@/types/storefront'
 import { storeApi } from '@/lib/api'
+import { useAuth } from '@/lib/auth-context'
 import {
   addMedusaFinderBundle,
   addMedusaLineItem,
@@ -44,6 +46,7 @@ interface CartContextType {
   removeItem: (itemId: string) => void
   removeFinderBundle: (bundleId: string) => Promise<void>
   removingBundleId: string | null
+  isCartReady: boolean
   clearCart: () => void
   isDrawerOpen: boolean
   openDrawer: () => void
@@ -57,6 +60,9 @@ const STORAGE_KEY = 'peakgear-next-cart-v2'
 const CartContext = createContext<CartContextType | null>(null)
 
 export function CartProvider({ children }: { children: ReactNode }) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const { session, isLoading: authLoading } = useAuth()
   const [medusaItems, setMedusaItems] = useState<CartItem[]>([])
   const [extraItems, setExtraItems] = useState<CartItem[]>([])
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
@@ -108,6 +114,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const openDrawer = useCallback(() => setIsDrawerOpen(true), [])
   const closeDrawer = useCallback(() => setIsDrawerOpen(false), [])
 
+  const ensureCustomer = useCallback(() => {
+    if (authLoading) {
+      addToast('Đang kiểm tra tài khoản...')
+      return false
+    }
+    if (session) return true
+    const returnTo = pathname?.startsWith('/') ? pathname : '/'
+    router.push(`/account/login?returnTo=${encodeURIComponent(returnTo)}`)
+    return false
+  }, [addToast, authLoading, pathname, router, session])
+
   const addItem = useCallback(
     async (
       product: Product,
@@ -119,6 +136,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       variantPrice?: number,
       variantSku?: string
     ) => {
+      if (!ensureCustomer()) return false
       if (!bundleId) {
         const variantId = resolveVariantId(product, variantColor, variantSize, variantSku)
         if (!variantId) {
@@ -173,11 +191,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       openDrawer()
       return true
     },
-    [addToast, openDrawer]
+    [addToast, ensureCustomer, openDrawer]
   )
 
   const addBundle = useCallback(
     async (bundle: Bundle, quantity = 1) => {
+      if (!ensureCustomer()) return
       if (!bundle.variantId) {
         addToast('Không xác định được gói để thêm vào giỏ')
         return
@@ -191,11 +210,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
         addToast('Không thêm được gói vào giỏ. Hãy kiểm tra máy chủ và số lượng tồn.')
       }
     },
-    [addToast, openDrawer]
+    [addToast, ensureCustomer, openDrawer]
   )
 
   const addFinderBundle = useCallback(
     async (products: Product[]) => {
+      if (!ensureCustomer()) return false
       if (products.length < 3) return false
       const items = products.map((product) => ({
         variant_id: resolveFinderVariantId(product),
@@ -219,7 +239,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return false
       }
     },
-    [addToast, openDrawer]
+    [addToast, ensureCustomer, openDrawer]
   )
 
   const updateQuantity = useCallback((itemId: string, quantity: number) => {
@@ -298,6 +318,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         removeItem,
         removeFinderBundle,
         removingBundleId,
+        isCartReady: isLoaded,
         clearCart,
         isDrawerOpen,
         openDrawer,

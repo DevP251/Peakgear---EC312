@@ -7,14 +7,14 @@ Hệ thống thương mại điện tử **headless** chuyên thiết bị trekk
 
 Hai luồng bán kèm, tách nhau:
 
-- **Smart Gear-Finder** — quiz trên storefront. Danh sách sản phẩm lấy từ `GET /store/products`, rồi lọc trên client. Kết quả có tab sản phẩm lẻ và tab một bundle. Bundle gồm mọi nhóm còn sản phẩm, chỉ tạo khi có từ 3 nhóm trở lên. Server giảm 10% trên đúng các dòng của bộ này. Mức giảm không phải mã khách gõ được.
+- **Smart Gear-Finder** — quiz trên storefront. Server Next tải catalog một lần bằng `GET /store/products`, rồi trình duyệt lọc, không gọi lại Medusa. Kết quả có tab sản phẩm lẻ và tab một bundle. Bundle gồm mọi nhóm còn sản phẩm, chỉ tạo khi có từ 3 nhóm trở lên. Server giảm 10% trên đúng các dòng của bộ này. Mức giảm không phải mã khách gõ được.
 - **Combo cố định** — một sản phẩm với giá bán cố định, có trên trang chủ, trang sản phẩm và `/bundles/[handle]`. Trong giỏ là một dòng. Mã giảm giá công khai áp lên combo như sản phẩm thường khi combo đủ điều kiện của mã.
 
 Thị trường vận hành là Việt Nam, đơn vị tiền tệ `VND`. Đặc tả nghiệp vụ đầy đủ nằm ở [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md).
 
 ## Kiến trúc hệ thống
 
-Web, mobile và Admin cùng gọi REST API của MedusaJS v2. Gear-Finder lọc danh sách sản phẩm trên storefront. Thêm bundle từ kết quả lọc gọi `POST /store/carts/:id/bundles`: server lưu từng sản phẩm và giảm 10% không công khai trên các dòng của bộ. Combo cố định là một sản phẩm giá cố định; mã giảm công khai đi qua promotion của Medusa. Tồn kho, đơn hàng và người dùng nằm trên PostgreSQL (Supabase). Ảnh sản phẩm nằm trên Cloudinary. Ứng dụng di động giữ một bản SQLite cục bộ cho danh mục và checklist Gear-Finder. Subscriber trên backend lắng nghe sự kiện đơn hàng và gửi push notification về máy khách.
+Web, mobile và Admin cùng gọi REST API của MedusaJS v2. Gear-Finder lọc danh sách sản phẩm trên storefront. Thêm bundle từ kết quả lọc gọi `POST /store/carts/:id/bundles`: server lưu từng sản phẩm và giảm 10% không công khai trên các dòng của bộ. Combo cố định là một sản phẩm giá cố định; mã giảm công khai đi qua promotion của Medusa. Tồn kho, đơn hàng và người dùng nằm trên PostgreSQL (Supabase). Ảnh sản phẩm nằm trên Cloudinary. Ứng dụng di động dùng SQLite để xem lại dữ liệu đã tải khi mất mạng: danh mục, combo, dòng giỏ, đơn và hồ sơ. Thêm giỏ, đặt hàng và sửa hồ sơ cần mạng. Không có checklist Gear-Finder và không có thông báo đẩy.
 
 ```mermaid
 flowchart LR
@@ -29,7 +29,6 @@ flowchart LR
     API["Store API<br/>products and carts"]
     BundleAdd["POST /store/carts/:id/bundles<br/>private 10% on finder bundle"]
     Combo["Fixed-price combo product<br/>public promo codes"]
-    Subs["Subscribers<br/>Push Notifications"]
   end
 
   subgraph infra [Infrastructure]
@@ -47,7 +46,6 @@ flowchart LR
   API --> DB
   BundleAdd --> DB
   API --> Media
-  Subs -.-> Mobile
 ```
 
 ## Cấu trúc thư mục
@@ -66,7 +64,7 @@ Peakgear---EC312/
 │   │       ├── admin/                # Tùy biến giao diện Admin
 │   │       ├── modules/              # Custom module (chưa dùng cho Gear-Finder hay Bundle)
 │   │       ├── workflows/            # Luồng ghi dữ liệu (createWorkflow)
-│   │       ├── subscribers/          # Sự kiện đơn hàng → push notification
+│   │       ├── subscribers/          # Sự kiện auth, ví dụ in link đặt lại mật khẩu
 │   │       ├── jobs/                 # Tác vụ chạy theo lịch
 │   │       ├── links/                # Liên kết giữa các module
 │   │       ├── lib/                  # Hàm dùng chung
@@ -91,7 +89,7 @@ Peakgear---EC312/
 └── README.md
 ```
 
-`apps/backend/src/modules`, `workflows`, `subscribers`, `jobs` và `links` hiện là khung Medusa. Gear-Finder lọc trên client. Phần backend riêng của bundle từ kết quả lọc là route `POST /store/carts/:id/bundles` (chưa viết). Combo cố định dùng product và promotion có sẵn của Medusa. Subscriber dùng cho push notification. Giao diện storefront đang đọc `src/mocks/catalog.json` cho đến khi nối Store API.
+`apps/backend/src/modules`, `workflows`, `subscribers`, `jobs` và `links` hiện là khung Medusa. Gear-Finder lọc trên client. Phần backend riêng của bundle từ kết quả lọc là route `POST /store/carts/:id/bundles` (chưa viết). Combo cố định dùng product và promotion có sẵn của Medusa. Subscriber hiện có chỉ in link đặt lại mật khẩu. Không có thông báo đẩy. Giao diện storefront đang đọc `src/mocks/catalog.json` cho đến khi nối Store API.
 
 ## Công nghệ sử dụng
 
@@ -99,7 +97,7 @@ Peakgear---EC312/
 | --- | --- |
 | Backend | MedusaJS v2 (`@medusajs/medusa` 2.22), Node.js ≥ 22.23, TypeScript, Turborepo, npm workspaces |
 | Frontend Web | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4 |
-| Mobile App | React Native, Expo, `expo-sqlite` (cache danh mục và checklist offline), `expo-notifications` (push) |
+| Mobile App | React Native, Expo, `expo-sqlite` (cache danh mục khi mất mạng) |
 | Database / Cloud | Supabase (PostgreSQL), Cloudinary (ảnh sản phẩm) |
 
 ## Cài đặt và chạy dự án
@@ -130,7 +128,7 @@ Nội dung tối thiểu của `apps/backend/.env` (giữ nguyên một dòng, k
 ```env
 STORE_CORS=http://localhost:8000
 ADMIN_CORS=http://localhost:5173,http://localhost:9000
-AUTH_CORS=http://localhost:5173,http://localhost:9000,http://localhost:8000
+AUTH_CORS=http://localhost:3000,http://localhost:8000,http://localhost:5173,http://localhost:9000
 JWT_SECRET=supersecret
 COOKIE_SECRET=supersecret
 DATABASE_URL=postgresql://postgres.PROJECT_REF:PASSWORD@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres
@@ -189,7 +187,7 @@ npx next dev --turbopack --port 8000
 
 Backend một mình: `npm run backend:dev` từ thư mục gốc (http://localhost:9000).
 
-App mobile (sau khi backend đã chạy): `npm run mobile:dev` từ thư mục gốc, rồi bấm `a` để mở Android Emulator. `npm run dev` không khởi động Expo.
+App mobile, một lệnh: `npm run mobile:android` (Metro và máy ảo Pixel 7). Muốn máy ảo nằm trong Android Studio thì `npm run mobile:studio`, bấm Run ở Pixel 7, rồi `npm run mobile:dev` và bấm `a`. `npm run dev` không khởi động Expo.
 
 Tài khoản Admin tạo lần đầu bằng CLI của Medusa trong `apps/backend` (email và mật khẩu do từng máy tự đặt, không lưu trong repo):
 

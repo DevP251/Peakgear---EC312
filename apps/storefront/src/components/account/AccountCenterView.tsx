@@ -30,6 +30,7 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null)
   const [loadingOrders, setLoadingOrders] = useState(false)
   const [cancelingOrderId, setCancelingOrderId] = useState<string | null>(null)
+  const [cancelTargetId, setCancelTargetId] = useState<string | null>(null)
   const [cancelError, setCancelError] = useState<{ id: string; text: string } | null>(null)
 
   // Profile form state
@@ -92,7 +93,7 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
   }, [session, loadOrders])
 
   const handleCancelOrder = async (orderId: string) => {
-    if (!window.confirm('Hủy đơn này? Chỉ hủy được khi đơn còn chờ xác nhận.')) return
+    setCancelTargetId(null)
     setCancelingOrderId(orderId)
     setCancelError(null)
     try {
@@ -462,7 +463,7 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
                             {order.status === 'pending' ? (
                               <button
                                 type="button"
-                                onClick={() => handleCancelOrder(order.id)}
+                                onClick={() => setCancelTargetId(order.id)}
                                 disabled={cancelingOrderId === order.id}
                                 className="px-3.5 py-2 rounded-xl border border-[#DC2626]/40 bg-white text-xs font-bold text-[#DC2626] hover:bg-red-50 disabled:opacity-50"
                               >
@@ -609,6 +610,40 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
           </div>
         </div>
       </div>
+      {cancelTargetId ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="cancel-order-title">
+          <button
+            type="button"
+            className="fixed inset-0 bg-[#111827]/60"
+            aria-label="Đóng"
+            onClick={() => setCancelTargetId(null)}
+          />
+          <div className="relative w-full max-w-md bg-white border border-[#CBD5E1] rounded-3xl p-6 shadow-2xl">
+            <h2 id="cancel-order-title" className="text-base font-black text-[#111827]">
+              Hủy đơn này?
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-[#64748B]">
+              Chỉ hủy được khi đơn còn <strong className="text-[#111827]">Chờ xác nhận</strong>. Đơn đã có vận đơn hoặc đã sang bước sau sẽ không hủy được.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCancelTargetId(null)}
+                className="px-4 py-2.5 rounded-xl border border-[#CBD5E1] bg-white text-xs font-bold text-[#111827] hover:bg-[#F8FAFC]"
+              >
+                Giữ đơn
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCancelOrder(cancelTargetId)}
+                className="px-4 py-2.5 rounded-xl bg-[#DC2626] text-white text-xs font-bold hover:bg-[#b91c1c]"
+              >
+                Xác nhận hủy
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

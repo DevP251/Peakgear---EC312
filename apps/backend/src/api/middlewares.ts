@@ -1,4 +1,4 @@
-import { configureStoreSearch, defineMiddlewares } from '@medusajs/framework/http'
+import { authenticate, configureStoreSearch, defineMiddlewares } from '@medusajs/framework/http'
 import { adminComboMiddlewares } from './admin/combos/middlewares'
 import { storeCartBundleMiddlewares } from './store/carts/[id]/bundles/middlewares'
 import { storeCustomerPasswordMiddlewares } from './store/customers/me/password/middlewares'
@@ -14,6 +14,16 @@ export default defineMiddlewares({
     ...storeCustomerPasswordMiddlewares,
     ...storeOrderCancelMiddlewares,
     ...storeMockPaymentMiddlewares,
+    {
+      method: ['POST'],
+      matcher: '/store/carts',
+      middlewares: [authenticate('customer', ['session', 'bearer'])],
+    },
+    {
+      method: ['POST'],
+      matcher: '/store/carts/:id/line-items',
+      middlewares: [authenticate('customer', ['session', 'bearer'])],
+    },
     {
       method: ['POST'],
       matcher: '/store/search',

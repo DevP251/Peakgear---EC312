@@ -27,6 +27,7 @@ const PRODUCT_FIELDS = [
 ].join(",")
 
 const PAGE_SIZE = 50
+const PAGE_CONCURRENCY = 4
 
 let regionIdPromise: Promise<string> | null = null
 let catalogPromise: Promise<Product[]> | null = null
@@ -55,31 +56,50 @@ export async function getVietnamRegionId(): Promise<string> {
   return regionIdPromise
 }
 
+async function listCatalogPage(regionId: string, offset: number) {
+  const page = await sdk.store.product.list({
+    limit: PAGE_SIZE,
+    offset,
+    region_id: regionId,
+    order: "-created_at",
+    fields: PRODUCT_FIELDS,
+  })
+  return {
+    offset,
+    count: typeof page.count === "number" ? page.count : null,
+    products: (page.products || []) as MedusaCatalogProduct[],
+  }
+}
+
+function mapCatalogPage(products: MedusaCatalogProduct[]): Product[] {
+  const mapped: Product[] = []
+  for (const product of products) {
+    const next = mapMedusaProduct(product)
+    if (next) mapped.push(next)
+  }
+  return mapped
+}
+
 async function fetchLiveCatalog(): Promise<Product[]> {
   const regionId = await getVietnamRegionId()
-  const products: Product[] = []
-  let offset = 0
-  let count = Number.POSITIVE_INFINITY
-
-  while (offset < count) {
-    const page = await sdk.store.product.list({
-      limit: PAGE_SIZE,
-      offset,
-      region_id: regionId,
-      order: "-created_at",
-      fields: PRODUCT_FIELDS,
-    })
-    const batch = (page.products || []) as MedusaCatalogProduct[]
-    if (batch.length === 0) break
-    for (const product of batch) {
-      const mapped = mapMedusaProduct(product)
-      if (mapped) products.push(mapped)
-    }
-    count = typeof page.count === "number" ? page.count : offset + batch.length
-    offset += batch.length
+  const first = await listCatalogPage(regionId, 0)
+  const count = first.count ?? first.products.length
+  const pages = [first.products]
+  const offsets: number[] = []
+  for (let offset = PAGE_SIZE; offset < count; offset += PAGE_SIZE) {
+    offsets.push(offset)
   }
 
-  return products
+  for (let index = 0; index < offsets.length; index += PAGE_CONCURRENCY) {
+    const batch = offsets.slice(index, index + PAGE_CONCURRENCY)
+    const results = await Promise.all(batch.map((offset) => listCatalogPage(regionId, offset)))
+    results.sort((left, right) => left.offset - right.offset)
+    for (const result of results) {
+      if (result.products.length > 0) pages.push(result.products)
+    }
+  }
+
+  return pages.flatMap(mapCatalogPage)
 }
 
 export function loadLiveCatalog(): Promise<Product[]> {

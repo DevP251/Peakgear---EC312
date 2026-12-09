@@ -3,8 +3,11 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FinderQuestion, FinderQuestionDependsOn, FinderPreviewResult } from "@/types/storefront";
-import { storeApi } from "@/lib/api";
+import { FinderQuestion, FinderQuestionDependsOn, Product } from "@/types/storefront";
+import {
+  previewFinderOnCatalog,
+  recommendFinderOnCatalog,
+} from "@/lib/api/mock-adapter";
 import {
   DEFAULT_FINDER_ANSWERS,
   cleanHiddenFinderBranchAnswers,
@@ -13,6 +16,7 @@ import {
 
 interface GearFinderWizardProps {
   questions: FinderQuestion[];
+  catalog: Product[];
 }
 
 const VALID_ANSWER_KEYS = new Set(Object.keys(DEFAULT_FINDER_ANSWERS));
@@ -125,7 +129,7 @@ function evaluateDependsOn(
   return parentVal === dependsOn.value;
 }
 
-export function GearFinderWizard({ questions }: GearFinderWizardProps) {
+export function GearFinderWizard({ questions, catalog }: GearFinderWizardProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -135,8 +139,11 @@ export function GearFinderWizard({ questions }: GearFinderWizardProps) {
   const [isLoaded, setIsLoaded] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<FinderPreviewResult | null>(null);
-  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+
+  const preview = useMemo(
+    () => previewFinderOnCatalog(catalog, cleanHiddenFinderBranchAnswers(answers)),
+    [answers, catalog]
+  );
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -171,28 +178,6 @@ export function GearFinderWizard({ questions }: GearFinderWizardProps) {
     if (isLoaded && typeof window !== "undefined") {
       sessionStorage.setItem("pg_finder_answers", JSON.stringify(answers));
     }
-  }, [answers, isLoaded]);
-
-  // Live Match Telemetry via Adapter Boundary
-  useEffect(() => {
-    if (!isLoaded) return;
-    let active = true;
-    setIsPreviewLoading(true);
-    const cleaned = cleanHiddenFinderBranchAnswers(answers);
-    storeApi
-      .previewFinderMatch(cleaned)
-      .then((res) => {
-        if (active) setPreview(res);
-      })
-      .catch(() => {
-        // keep last preview
-      })
-      .finally(() => {
-        if (active) setIsPreviewLoading(false);
-      });
-    return () => {
-      active = false;
-    };
   }, [answers, isLoaded]);
 
   const visibleQuestions = useMemo(() => {
@@ -400,15 +385,12 @@ export function GearFinderWizard({ questions }: GearFinderWizardProps) {
     }
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     setIsSubmitting(true);
     setSubmitError(null);
     try {
       const cleaned = cleanHiddenFinderBranchAnswers(answers);
-      const rec = await storeApi.submitFinderAnswers(cleaned);
-      if (typeof window !== "undefined" && rec.id) {
-        sessionStorage.setItem(`pg_finder_result_${rec.id}`, JSON.stringify(rec));
-      }
+      const rec = recommendFinderOnCatalog(catalog, cleaned);
       const qs = serializeFinderAnswersToQuery(cleaned);
       router.push(`/gear-finder/results/${rec.id}${qs ? `?${qs}` : ""}`);
     } catch (e) {
@@ -814,9 +796,6 @@ export function GearFinderWizard({ questions }: GearFinderWizardProps) {
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#FACC15]">
                   Trạng thái lọc trực tiếp
                 </span>
-                {isPreviewLoading && (
-                  <span className="text-[10px] text-slate-300">Đang cập nhật...</span>
-                )}
               </div>
               <div className="text-2xl font-black tabular-nums tracking-tight">
                 Đang khớp {matchedCount} sản phẩm

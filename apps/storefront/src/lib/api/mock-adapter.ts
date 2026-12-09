@@ -2450,8 +2450,9 @@ export const mockAdapter = {
 
     const settings = getOpsState().settings
     const netSubtotal = Math.max(0, subtotal - bundleDiscount)
-    const isFreeShipping = netSubtotal >= settings.freeShippingThreshold
-    const shipping = netSubtotal === 0 ? 0 : isFreeShipping ? 0 : settings.flatShippingFee
+    const bulky = items.some((item) => item.bulky)
+    const isFreeShipping = !bulky && netSubtotal >= settings.freeShippingThreshold
+    const shipping = netSubtotal === 0 ? 0 : bulky ? 55000 : isFreeShipping ? 0 : settings.flatShippingFee
     const total = netSubtotal + shipping
     const vatAmount = Math.round((netSubtotal * settings.vatRate) / (1 + settings.vatRate))
     const amountForFreeShipping = Math.max(0, settings.freeShippingThreshold - netSubtotal)
@@ -2466,6 +2467,7 @@ export const mockAdapter = {
       itemCount,
       bundleDiscount,
       freeShippingThreshold: settings.freeShippingThreshold,
+      shippingCode: bulky ? 'bulky' : 'standard',
       isFreeShipping,
       amountForFreeShipping,
       vatAmount,

@@ -2,7 +2,7 @@
 
 Tiền là `vnd`, số nguyên, không nhân 100. Mọi request Store API gửi header `x-publishable-api-key`. Route của khách đã đăng nhập còn gửi JWT mà SDK lưu sau khi đăng nhập. Cách trả tiền và ghi chú nằm trong metadata của đơn, không có bảng riêng.
 
-Xem hàng, thêm giỏ và làm quiz không cần đăng nhập. Bấm đặt hàng thì phải có JWT khách. Giỏ khách tạo trước khi đăng nhập được chuyển sang tài khoản đó lúc checkout. Đơn cũ đặt khi chưa có tài khoản không tự gắn vào tài khoản mới.
+Xem hàng và làm quiz không cần đăng nhập. Thêm món lẻ, combo hoặc bộ Gear-Finder thì phải có JWT khách. Chưa đăng nhập, nút thêm giỏ mở trang đăng nhập và quay lại trang đang xem. `POST /store/carts`, `POST /store/carts/:id/line-items` và `POST /store/carts/:id/bundles` đều yêu cầu JWT khách. Đặt hàng cũng bắt buộc JWT. Lúc checkout, `transferCart` gắn giỏ vào tài khoản đang đăng nhập. Đơn cũ không tự gắn vào tài khoản mới.
 
 Ba loại dòng trong giỏ:
 
@@ -14,10 +14,10 @@ Ba loại dòng trong giỏ:
 
 Địa chỉ Việt Nam được map như sau: `first_name` là họ tên, `address_1` là số nhà và đường, `address_2` là phường, `city` là tỉnh hoặc thành phố, `province` là quận hoặc huyện, `country_code` là `vn`.
 
-Hai cách giao, phí do Medusa tính:
+Hệ thống tự gắn một cách giao trước khi hoàn tất giỏ. Khách không chọn radio, trang thanh toán chỉ hiện tên và phí.
 
-- **Giao tiêu chuẩn** (`standard`): 35.000 đ. Khi `item_total` từ 500.000 đ trở lên thì phí này là 0. Ngưỡng tính trên tổng hàng sau giảm của finder.
-- **Giao hàng cồng kềnh** (`bulky`): luôn 55.000 đ, kể cả đơn đã đủ 500.000 đ.
+- Giỏ có lều (`gear_group` là `tent`), gậy (`pole`), hoặc combo có thành phần nhóm `shelter` thì gắn **Giao hàng cồng kềnh** (`bulky`). Phí luôn 55.000 đ.
+- Giỏ còn lại gắn **Giao tiêu chuẩn** (`standard`): 35.000 đ, hoặc 0 khi `item_total` từ 500.000 đ. Ngưỡng tính trên tổng hàng sau giảm của finder.
 
 Cách trả tiền khách chọn được ghi vào `metadata.payment_method`: `cod`, `bank_transfer` hoặc `ewallet`. Ghi chú vào `metadata.note`. Nếu khách xin hóa đơn, `metadata` còn có `vat_company`, `vat_tax_id` và `vat_email`. Dòng VAT 8% trên giao diện là `Math.round((hàng sau giảm * 8) / 108)`, chỉ để giải thích. Số này không cộng vào tổng đơn.
 

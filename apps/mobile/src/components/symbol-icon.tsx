@@ -1,7 +1,7 @@
 import { SymbolView } from "expo-symbols"
 import type { StyleProp, ViewStyle } from "react-native"
 
-type IconName = "home" | "bag" | "bolt" | "orders" | "person" | "bell" | "cart"
+type IconName = "home" | "bag" | "bolt" | "orders" | "person" | "cart"
 
 const NAMES = {
   home: { ios: "house.fill", android: "home", web: "home" },
@@ -9,7 +9,6 @@ const NAMES = {
   bolt: { ios: "bolt.fill", android: "bolt", web: "bolt" },
   orders: { ios: "list.bullet.rectangle.fill", android: "receipt_long", web: "receipt_long" },
   person: { ios: "person.fill", android: "person", web: "person" },
-  bell: { ios: "bell.fill", android: "notifications", web: "notifications" },
   cart: { ios: "cart.fill", android: "shopping_cart", web: "shopping_cart" },
 } as const
 
