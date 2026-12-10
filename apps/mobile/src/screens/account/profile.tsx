@@ -1,8 +1,9 @@
 import { router } from "expo-router"
 import { useEffect, useState } from "react"
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
+import { ScrollView, StyleSheet, Text, View } from "react-native"
 
 import { OfflineBanner } from "@/components/offline-banner"
+import { defaultProvince, ProvinceField } from "@/components/province-field"
 import { palette } from "@/constants/palette"
 import { profileFieldErrors, type CustomerAddress } from "@/lib/auth-api"
 import { useAuth } from "@/lib/auth-context"
@@ -11,36 +12,19 @@ import { useNetwork } from "@/lib/network-context"
 
 import { AuthButton, AuthField, AuthStackHeader, FormError } from "./form"
 
-const PROVINCES = [
-  "Thành phố Hồ Chí Minh",
-  "Thành phố Hà Nội",
-  "Thành phố Đà Nẵng",
-  "Tỉnh Lâm Đồng",
-  "Tỉnh Bình Dương",
-  "Tỉnh Khánh Hòa",
-]
-
-const DEFAULT_PROVINCE = PROVINCES[0]
-
-function provinceOptions(current: string) {
-  if (!current || PROVINCES.includes(current)) return PROVINCES
-  return [current, ...PROVINCES]
-}
-
 export function ProfileScreen() {
   const { session, updateProfile } = useAuth()
   const { offline } = useNetwork()
   const saved = session?.defaultAddress
   const [fullName, setFullName] = useState(session?.fullName || "")
   const [phone, setPhone] = useState(session?.phone || "")
-  const [province, setProvince] = useState(saved?.province || DEFAULT_PROVINCE)
+  const [province, setProvince] = useState(saved?.province || defaultProvince)
   const [district, setDistrict] = useState(saved?.district || "")
   const [ward, setWard] = useState(saved?.ward || "")
   const [address, setAddress] = useState(saved?.address || "")
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const options = provinceOptions(province)
 
   useEffect(() => {
     if (!session) router.replace("/account")
@@ -99,23 +83,7 @@ export function ProfileScreen() {
           autoComplete="tel"
         />
         <Text style={styles.section}>Địa chỉ giao hàng mặc định</Text>
-        <Text style={styles.label}>Tỉnh / Thành phố</Text>
-        <View style={styles.provinces}>
-          {options.map((item) => {
-            const selected = item === province
-            return (
-              <Pressable
-                key={item}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                onPress={() => setProvince(item)}
-                style={[styles.province, selected ? styles.provinceOn : null]}
-              >
-                <Text style={[styles.provinceText, selected ? styles.provinceTextOn : null]}>{item}</Text>
-              </Pressable>
-            )
-          })}
-        </View>
+        <ProvinceField value={province} onChange={setProvince} disabled={offline} />
         <AuthField
           label="Quận / Huyện / TP"
           value={district}
@@ -173,31 +141,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "800",
     marginTop: 4,
-  },
-  provinces: {
-    gap: 8,
-  },
-  province: {
-    minHeight: 44,
-    borderRadius: 12,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    borderColor: palette.line,
-    backgroundColor: "#F5F5F5",
-    paddingHorizontal: 14,
-    justifyContent: "center",
-  },
-  provinceOn: {
-    borderColor: palette.accent,
-    backgroundColor: palette.soft,
-  },
-  provinceText: {
-    color: palette.text,
-    fontSize: 15,
-  },
-  provinceTextOn: {
-    color: palette.accent,
-    fontWeight: "700",
   },
   note: {
     color: palette.muted,

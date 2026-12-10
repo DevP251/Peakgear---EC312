@@ -10,7 +10,6 @@ import { useTabClearance } from "@/components/peak-tab-bar"
 import { palette } from "@/constants/palette"
 import { useCatalog } from "@/lib/catalog-context"
 import { sellableVariantId } from "@/lib/map-product"
-import { matchesQuery, useSearch } from "@/lib/search-context"
 
 const HERO =
   "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?q=80&w=1200&auto=format&fit=crop"
@@ -18,41 +17,36 @@ const HERO =
 const ACTIVITIES = [
   {
     id: "trekking",
-    title: "Trekking khắc nghiệt",
-    description: "Trang bị cho hành trình dài ngày, địa hình dốc và tải nặng.",
+    title: "Trekking Khắc Nghiệt",
+    description: "Trang bị chuyên sâu cho hành trình dài ngày, địa hình dốc đá hiểm trở và tải trọng lớn.",
     badge: "Kỹ thuật cao",
     image: "https://images.unsplash.com/photo-1551632811-561732d1e306?q=80&w=800&auto=format&fit=crop",
   },
   {
     id: "hiking",
-    title: "Hiking cuối tuần",
-    description: "Gọn nhẹ, thoáng khí cho cung đường ngắn và dạo bộ địa hình.",
-    badge: "Siêu nhẹ",
+    title: "Hiking Cuối Tuần",
+    description: "Gọn nhẹ, thoáng khí và cơ động cho những cung đường dốc ngắn và dạo bộ địa hình.",
+    badge: "Siêu nhẹ & thoáng khí",
     image: "https://images.unsplash.com/photo-1501555088652-021faa106b9b?q=80&w=800&auto=format&fit=crop",
   },
   {
     id: "camping",
-    title: "Cắm trại",
-    description: "Lều, túi ngủ, bếp và đồ dùng qua đêm ngoài trời.",
-    badge: "Tiện nghi",
+    title: "Cắm Trại & Sinh Tồn",
+    description: "Lều trại, túi ngủ ấm áp, bếp nấu dã ngoại và phụ kiện tiện nghi ngoài trời.",
+    badge: "Tiện nghi & bền bỉ",
     image: "https://images.unsplash.com/photo-1510312305653-8ed496efae75?q=80&w=800&auto=format&fit=crop",
   },
 ]
 
 export function HomeScreen() {
   const catalog = useCatalog()
-  const { query } = useSearch()
   const { width } = useWindowDimensions()
   const bottom = useTabClearance()
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null)
   const activitiesY = useRef(0)
   const cardWidth = (width - 44) / 2
-  const products = catalog.products
-    .filter((product) => matchesQuery(`${product.name} ${product.brand} ${product.categoryName}`, query))
-    .slice(0, 8)
-  const combos = catalog.combos.filter((combo) =>
-    matchesQuery(`${combo.title} ${combo.subtitle} ${combo.activity}`, query)
-  )
+  const products = catalog.products.slice(0, 8)
+  const combos = catalog.combos
 
   return (
     <ScrollView
@@ -73,7 +67,7 @@ export function HomeScreen() {
           </View>
           <Text style={styles.heroTitle}>Chinh phục mọi địa hình với trang bị chuẩn kỹ thuật</Text>
           <Text style={styles.heroCopy}>
-            Tuyển chọn trang bị từ Decathlon và FanFan. Tối ưu trọng lượng, bền trong thời tiết Việt Nam.
+            Tuyển chọn trang bị chuyên dụng từ Decathlon & FanFan. Tối ưu trọng lượng, bền bỉ trong mọi điều kiện thời tiết khắc nghiệt tại Việt Nam.
           </Text>
           <Pressable accessibilityRole="button" onPress={() => router.push("/catalog")} style={styles.primary}>
             <Text style={styles.primaryText}>Khám phá sản phẩm</Text>
@@ -87,7 +81,7 @@ export function HomeScreen() {
           </Pressable>
           <View style={styles.metrics}>
             <View style={styles.metric}>
-              <Text style={styles.metricValue}>400+</Text>
+              <Text style={styles.metricValue}>{catalog.ready ? catalog.products.filter((product) => product.stock > 0).length : "—"}</Text>
               <Text style={styles.metricLabel}>Sản phẩm sẵn kho</Text>
             </View>
             <View style={styles.metric}>
@@ -107,7 +101,7 @@ export function HomeScreen() {
           <Text style={styles.finderKicker}>Peakgear Smart Gear-Finder</Text>
           <Text style={styles.finderTitle}>Chưa biết chọn trang bị nào cho chuyến đi sắp tới?</Text>
           <Text style={styles.finderCopy}>
-            Trả lời vài câu về thông số kỹ thuật. Ứng dụng lọc ngay trên máy, không cần API quiz.
+            Trả lời vài câu hỏi kỹ thuật. Hệ thống đối chiếu thông số thực tế để lọc sản phẩm và bộ trang bị phù hợp.
           </Text>
           <Pressable accessibilityRole="button" onPress={() => router.push("/finder")} style={styles.primary}>
             <Text style={styles.primaryText}>Bắt đầu chọn trang bị</Text>
@@ -160,6 +154,7 @@ export function HomeScreen() {
                 thumbnail={product.thumbnail}
                 stock={product.stock}
                 variantId={sellableVariantId(product)}
+                requiresVariant={product.variants.length > 1}
                 width={cardWidth}
               />
             ))}

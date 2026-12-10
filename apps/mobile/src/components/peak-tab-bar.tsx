@@ -14,7 +14,7 @@ type TabBarProps = {
 
 const TABS = [
   { name: "index", label: "Trang chủ", icon: "home" },
-  { name: "catalog", label: "Sản phẩm", icon: "bag" },
+  { name: "catalog", label: "Sản phẩm", icon: "catalog" },
   { name: "finder", label: "Gear-Finder", icon: "bolt" },
   { name: "orders", label: "Đơn hàng", icon: "orders" },
   { name: "account", label: "Tài khoản", icon: "person" },
@@ -64,7 +64,7 @@ export function PeakTabBar({ state, navigateToTab }: TabBarProps) {
             onPress={() => navigateToTab(route.key)}
             style={styles.tab}
           >
-            <SymbolIcon name={tab.icon} color={focused ? palette.text : palette.muted} size={22} />
+            <SymbolIcon name={tab.icon} color={focused ? palette.accentPressed : palette.muted} size={22} />
             <Text style={[styles.label, focused ? styles.labelOn : null]} numberOfLines={1}>
               {tab.label}
             </Text>
@@ -120,6 +120,6 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   labelOn: {
-    color: palette.text,
+    color: palette.accentPressed,
   },
 })

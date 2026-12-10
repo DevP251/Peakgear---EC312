@@ -45,7 +45,7 @@ export function ForgotPasswordScreen() {
           <>
             <FormError message={error} />
             <AuthField
-              label="Email"
+              label="Địa chỉ email"
               value={email}
               onChangeText={setEmail}
               placeholder="khachhang@peakgear.vn"

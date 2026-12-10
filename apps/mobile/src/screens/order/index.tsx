@@ -1,10 +1,12 @@
 import { Image } from "expo-image"
-import { useFocusEffect } from "expo-router"
-import { useCallback, useState } from "react"
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
+import { router, useFocusEffect } from "expo-router"
+import { useCallback, useRef, useState, type ComponentRef } from "react"
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
+import { OrderStatusBadge } from "@/components/order-status-badge"
 import { OfflineBanner } from "@/components/offline-banner"
+import { SymbolIcon } from "@/components/symbol-icon"
 import { StackHeader } from "@/components/stack-header"
 import { palette } from "@/constants/palette"
 import { formatVnd } from "@/lib/money"
@@ -39,8 +41,10 @@ function orderBlocks(lines: CartLine[]): OrderBlock[] {
   return blocks
 }
 
-export function OrderScreen({ id, placed }: { id: string; placed: boolean }) {
+export function OrderScreen({ id, placed, focusPayment }: { id: string; placed: boolean; focusPayment: boolean }) {
   const insets = useSafeAreaInsets()
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
+  const didFocusPayment = useRef(false)
   const { offline } = useNetwork()
   const [order, setOrder] = useState<CustomerOrder | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -52,21 +56,32 @@ export function OrderScreen({ id, placed }: { id: string; placed: boolean }) {
   useFocusEffect(
     useCallback(() => {
       let active = true
-      getCustomerOrder(id)
-        .then((next) => {
-          if (!active) return
+      let latest = 0
+
+      async function reload() {
+        const request = ++latest
+        try {
+          const next = await getCustomerOrder(id)
+          if (!active || request !== latest) return
           setOrder(next)
           setError(null)
-        })
-        .catch((err: unknown) => {
-          if (!active) return
+        } catch (err) {
+          if (!active || request !== latest) return
           setError(err instanceof Error && err.message ? err.message : "Không tải được đơn hàng.")
-        })
-        .finally(() => {
-          if (active) setLoading(false)
-        })
+        } finally {
+          if (active && request === latest) setLoading(false)
+        }
+      }
+
+      void reload()
+      let previousState = AppState.currentState
+      const subscription = AppState.addEventListener("change", (nextState) => {
+        if (nextState === "active" && previousState !== "active") void reload()
+        previousState = nextState
+      })
       return () => {
         active = false
+        subscription.remove()
       }
     }, [id])
   )
@@ -91,6 +106,7 @@ export function OrderScreen({ id, placed }: { id: string; placed: boolean }) {
       return
     }
     setCancelOpen(false)
+    setOrder({ ...order, badge: "cancelled", badgeLabel: "Đã hủy" })
     setCanceling(false)
     try {
       const next = await getCustomerOrder(order.id)
@@ -103,8 +119,9 @@ export function OrderScreen({ id, placed }: { id: string; placed: boolean }) {
 
   return (
     <View style={styles.screen}>
-      <StackHeader title={placed ? "Đơn hàng" : "Chi tiết đơn"} />
+      <StackHeader title={placed ? "Xác nhận đơn" : "Chi tiết đơn"} />
       <ScrollView
+        ref={scroll}
         style={styles.fill}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
       >
@@ -113,19 +130,26 @@ export function OrderScreen({ id, placed }: { id: string; placed: boolean }) {
         {loading && !order ? <Text style={styles.copy}>Đang tải đơn hàng.</Text> : null}
         {order ? (
           <>
-            <View style={styles.hero}>
-              {placed ? <Text style={styles.kicker}>Đặt hàng thành công</Text> : null}
-              <Text style={styles.code}>{order.code}</Text>
-              {order.code !== order.id ? <Text style={styles.copy}>{order.id}</Text> : null}
+            <View style={[styles.hero, placed && styles.successHero]}>
+              {placed ? (
+                <>
+                  <View style={styles.successIcon}><SymbolIcon name="check" size={28} color={palette.success} /></View>
+                  <Text accessibilityRole="header" style={styles.successTitle}>Đặt hàng thành công</Text>
+                </>
+              ) : null}
+              <Text style={styles.code}>Đơn {order.code}</Text>
               <View style={styles.pills}>
-                <Text style={styles.pill}>{order.badgeLabel}</Text>
-                {order.paymentLabel ? <Text style={styles.pill}>{order.paymentLabel}</Text> : null}
+                <OrderStatusBadge state={order.badge} label={order.badgeLabel} />
+                {order.paymentLabel ? <OrderStatusBadge state={order.paymentState} label={order.paymentLabel} /> : null}
               </View>
             </View>
             {order.address ? (
-              <View style={styles.summary}>
-                {addressLine ? <Text style={styles.name}>{addressLine}</Text> : null}
-                {order.address.line ? <Text style={styles.copy}>{order.address.line}</Text> : null}
+              <View style={[styles.summary, styles.addressCard]}>
+                <SymbolIcon name="pin" color={palette.accentPressed} />
+                <View style={styles.addressBody}>
+                  {addressLine ? <Text style={styles.name}>{addressLine}</Text> : null}
+                  {order.address.line ? <Text style={styles.copy}>{order.address.line}</Text> : null}
+                </View>
               </View>
             ) : null}
             {blocks.map((block) =>
@@ -144,12 +168,31 @@ export function OrderScreen({ id, placed }: { id: string; placed: boolean }) {
               <Row label="Tổng thanh toán" value={formatVnd(order.total)} strong />
               <Text style={styles.vat}>Đã bao gồm thuế VAT (8%). VAT không cộng thêm.</Text>
             </View>
-            <PaymentPanel
-              orderId={order.id}
-              method={order.paymentMethod}
-              paid={order.paymentState === "paid"}
-              savedUrl={order.paymentUrl || ""}
-            />
+            {order.badge !== "cancelled" ? (
+              <View
+                onLayout={({ nativeEvent }) => {
+                  if (!focusPayment || didFocusPayment.current) return
+                  didFocusPayment.current = true
+                  scroll.current?.scrollTo({ y: nativeEvent.layout.y, animated: false })
+                }}
+              >
+                <PaymentPanel
+                  orderId={order.id}
+                  method={order.paymentMethod}
+                  paid={order.paymentState === "paid"}
+                  savedUrl={order.paymentUrl || ""}
+                />
+              </View>
+            ) : null}
+            {placed ? (
+              <Pressable
+                accessibilityRole="button"
+                style={styles.ordersButton}
+                onPress={() => router.dismissTo({ pathname: "/orders", params: { status: "all" } })}
+              >
+                <Text style={styles.ordersButtonLabel}>Xem đơn hàng</Text>
+              </Pressable>
+            ) : null}
             {order.badge === "pending" ? (
               <Pressable
                 accessibilityRole="button"
@@ -240,6 +283,19 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 }
 
 const styles = StyleSheet.create({
+  successHero: { alignItems: "center" },
+  successIcon: {
+    width: 52, height: 52, borderRadius: 26, backgroundColor: palette.successSoft,
+    alignItems: "center", justifyContent: "center",
+  },
+  successTitle: { color: palette.text, fontSize: 21, fontWeight: "800", textAlign: "center" },
+  addressCard: { flexDirection: "row", alignItems: "center", gap: 8 },
+  addressBody: { flex: 1, gap: 4 },
+  ordersButton: {
+    minHeight: 48, padding: 8, borderRadius: 10,
+    justifyContent: "center", alignItems: "center", backgroundColor: palette.accentPressed,
+  },
+  ordersButtonLabel: { color: palette.white, fontWeight: "800", fontSize: 15 },
   screen: {
     flex: 1,
     backgroundColor: palette.background,
@@ -276,16 +332,6 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 8,
     marginTop: 4,
-  },
-  pill: {
-    overflow: "hidden",
-    color: palette.text,
-    backgroundColor: palette.yellow,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    fontSize: 13,
-    fontWeight: "700",
   },
   card: {
     flexDirection: "row",

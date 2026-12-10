@@ -88,7 +88,7 @@ App dùng cùng Store API và cùng luật tiền, giao hàng, combo, bộ Gear-
 Đã có:
 
 - Trang chủ, danh mục, chi tiết sản phẩm, chi tiết combo.
-- Quiz Gear-Finder lọc trên máy. Tab bộ chỉ hiện từ 3 nhóm. Mỗi nhóm mặc định món còn hàng, rồi giá `vnd` cao nhất. Đổi món bằng dải ngang trong nhóm. Món hết hàng vẫn bấm được trên dải đó. Web thì khóa món hết hàng. Tab bộ tính tạm giảm 10% trên máy để khách xem trước. Giỏ thật chỉ nhận adjustment `finder-bundle` do server ghi.
+- Quiz Gear-Finder lọc trên máy. Tab bộ chỉ hiện từ 3 nhóm. Mỗi nhóm mặc định món còn hàng, rồi giá `vnd` cao nhất. Bộ hiển thị thành danh sách dọc; nút Đổi món mở các lựa chọn trong cùng nhóm, mỗi lần mở một nhóm. Món hết hàng vẫn hiển thị nhưng không chọn được. Lựa chọn được giữ khi chuyển giữa hai tab kết quả. Tab bộ tính tạm giảm 10% trên máy để khách xem trước. Giỏ thật chỉ nhận adjustment `finder-bundle` do server ghi.
 - Giỏ: món lẻ, bộ finder, combo một dòng. Phí giao theo luật web.
 - Đăng nhập, đăng ký, đăng xuất và quên mật khẩu. Link đặt lại in ra log backend. App không có màn đặt lại mật khẩu.
 - Tab Tài khoản sửa tên, số điện thoại Việt Nam và một địa chỉ mặc định. Đổi mật khẩu gọi `POST /store/customers/me/password`.

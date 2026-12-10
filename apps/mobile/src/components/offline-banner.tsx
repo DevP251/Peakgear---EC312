@@ -6,12 +6,16 @@ import { useNetwork } from "@/lib/network-context"
 export function OfflineBanner() {
   const { offline } = useNetwork()
   if (!offline) return null
-  return <Text style={styles.note}>Đang xem dữ liệu đã lưu trên máy.</Text>
+  return <Text accessibilityLiveRegion="polite" style={styles.note}>Mất mạng. Đang xem dữ liệu đã lưu trên máy.</Text>
 }
 
 const styles = StyleSheet.create({
   note: {
-    color: palette.muted,
+    color: palette.accentPressed,
+    backgroundColor: palette.soft,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     fontSize: 13,
     lineHeight: 18,
   },

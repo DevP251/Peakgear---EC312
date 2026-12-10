@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Peakgear — prototype mobile</title>
   <style>
+    [hidden] { display: none !important; }
     :root {
       --text: #111827;
       --muted: #64748b;
@@ -59,7 +60,12 @@
     .hero p { color: #e5e7eb; margin: 8px 0 0; }
     .btn, .pay, .add, .ghost, .danger { border: 0; border-radius: 2px; font: inherit; font-weight: 700; cursor: pointer; }
     .btn, .pay { width: 100%; height: 40px; margin-top: 12px; background: var(--accent); color: white; }
-    .hero .btn { background: var(--peak); border-radius: 8px; width: auto; padding: 0 16px; }
+    .hero .btn { background: var(--peak); border-radius: 8px; width: 100%; padding: 0 16px; }
+    .hero .ghost { width: 100%; margin-top: 8px; color: white; border: 1px solid #ffffff70; background: transparent; border-radius: 8px; }
+    .metrics { display: flex; gap: 8px; margin-top: 14px; }
+    .metrics div { flex: 1; font-size: 12px; }
+    .metrics b { display: block; font-size: 17px; }
+    .confirm-danger { background: #dc2626; color: white; }
     .ghost { height: 40px; background: var(--soft); color: var(--accent); }
     .danger { height: 40px; background: #fff; color: var(--accent); outline: 1px solid var(--accent); }
     .btn:disabled, .pay:disabled, .add:disabled, .ghost:disabled { background: #eee; color: #bbb; outline: none; cursor: default; }
@@ -71,12 +77,23 @@
     .ph.tent { background-image: url("https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=600&q=60"); }
     .ph.camp { background-image: url("https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=600&q=60"); }
     .sorts { display: flex; background: #fff; }
-    .sorts span, .chip { border: 0; background: transparent; font: inherit; cursor: pointer; }
-    .sorts span, .tabs-mini .chip { flex: 1; text-align: center; color: #666; padding: 12px 0; font-size: 13px; }
+    .sorts button, .chip { border: 0; background: transparent; font: inherit; cursor: pointer; }
+    .sorts button, .tabs-mini .chip { flex: 1; text-align: center; color: #666; padding: 12px 0; font-size: 13px; }
     .sorts .on, .chip.on { color: var(--accent); font-weight: 700; box-shadow: inset 0 -2px 0 var(--accent); }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; }
     .pcard { background: #fff; border-radius: 2px; overflow: hidden; text-align: left; padding: 0; position: relative; }
-    .shot { height: 150px; }
+    .shot { aspect-ratio: 1; }
+    .pcard-open { display: block; width: 100%; padding: 0; border: 0; background: #fff; font: inherit; text-align: left; cursor: pointer; }
+    .catalog-add { top: 8px; bottom: auto; }
+    .inline-action { border: 0; background: none; color: #9a3412; font: inherit; font-weight: 700; cursor: pointer; padding: 8px; }
+    .web-note { display: inline-block; color: #1e40af; background: #dbeafe; border-radius: 8px; padding: 4px 8px; margin-bottom: 8px; }
+    .address-edit { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; }
+    .address-form { padding: 12px; display: grid; gap: 8px; background: #fff; }
+    .address-form input { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+    .order-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 12px; }
+    .order-actions button { width: auto; margin: 0; padding: 0 12px; }
+    .stepper button { border: 0; background: #fff; min-width: 32px; cursor: pointer; }
+    .fgroup { display: grid; gap: 4px; }
     .meta { padding: 8px; }
     .name { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.3; }
     .price { margin: 6px 0 0; color: var(--accent); font-weight: 700; }
@@ -174,7 +191,7 @@
 </head>
 <body>
   <div class="stage">
-    <p class="note">Prototype bấm được, cùng kiểu với <a href="mobile-screen-previews.html">bảng màn</a>. Trang chủ giữ bố cục hiện tại. Mất mạng thì chỉ xem.</p>
+    <p class="note">Prototype dùng dữ liệu minh họa. Đối chiếu nhãn route và các trạng thái ở <a href="mobile-screen-previews.html">bảng màn</a>. Đặt lại mật khẩu và thanh toán giả lập được đánh dấu khi mở trên web.</p>
     <div class="tools">
       <button id="net-on" class="on" type="button">Có mạng</button>
       <button id="net-off" type="button">Mất mạng</button>
@@ -202,15 +219,18 @@
           <section class="view on" data-view="home">
             <div class="hero">
               <h2>Chinh phục mọi địa hình với trang bị chuẩn kỹ thuật</h2>
-              <p>Tuyển chọn trang bị từ Decathlon và FanFan.</p>
+              <p>Tuyển chọn trang bị chuyên dụng từ Decathlon &amp; FanFan. Tối ưu trọng lượng, bền bỉ trong mọi điều kiện thời tiết khắc nghiệt tại Việt Nam.</p>
               <button class="btn" type="button" data-go="catalog">Khám phá sản phẩm</button>
+              <button class="ghost" type="button" data-act="activities">Chọn theo hoạt động</button>
+              <div class="metrics"><div><b>400+</b>Sản phẩm sẵn kho</div><div><b>30 ngày</b>Đổi trả miễn phí</div><div><b>100%</b>Chính hãng</div></div>
             </div>
             <div class="finder-banner">
               <p class="kicker">Smart Gear-Finder</p>
               <h2>Chưa biết chọn trang bị nào?</h2>
-              <p class="muted">Lọc trên máy. Không có API quiz.</p>
+              <p class="muted">Định vị trang bị phù hợp theo thông số thực tế.</p>
               <button class="btn" type="button" data-go="finder">Bắt đầu chọn trang bị</button>
             </div>
+            <div class="pad" id="activities"><h2>Chọn theo hoạt động</h2><button type="button" data-collection-link="Trekking khắc nghiệt" class="menu">Trekking Khắc Nghiệt <span>›</span></button><button type="button" data-collection-link="Hiking cơ động" class="menu">Hiking Cuối Tuần <span>›</span></button><button type="button" data-collection-link="Camping &amp; dã ngoại" class="menu">Cắm Trại &amp; Sinh Tồn <span>›</span></button></div>
             <div class="pad"><p class="muted">Combo giá cố định</p></div>
             <button class="pcard" type="button" data-go="combo" style="width:calc(100% - 24px);margin:0 12px 28px;display:block">
               <div class="shot ph camp"></div>
@@ -219,54 +239,67 @@
           </section>
 
           <section class="view" data-view="catalog">
-            <div class="sorts"><span class="on">Phổ biến</span><span>Giá</span><span>Bán chạy</span></div>
-            <div class="grid">
-              <article class="pcard">
-                <div class="shot ph pack"></div>
-                <div class="meta">
-                  <p class="name">Balo trekking 40L</p>
-                  <p class="price">1.290.000đ</p>
-                  <button class="add link" type="button" data-go="product">Xem</button>
-                </div>
-                <button class="add" type="button" data-act="add" aria-label="Thêm vào giỏ">+</button>
+            <div class="sorts">
+              <button class="on" type="button" data-sort="newest">Mới nhất</button>
+              <button type="button" data-sort="low">Giá: Thấp đến cao</button>
+              <button type="button" data-sort="high">Giá: Cao đến thấp</button>
+            </div>
+            <p class="muted pad" id="catalog-count"></p>
+            <div class="grid" id="catalog-grid">
+              <article class="pcard" data-demo-product="pack" data-price="1290000" data-brand="Quechua" data-collection="Trekking khắc nghiệt" data-stock="true">
+                <button class="pcard-open" type="button" data-product="pack" aria-label="Xem Balo trekking 40L">
+                  <div class="shot ph pack"></div>
+                  <div class="meta"><p class="muted">Quechua</p><p class="name">Balo trekking 40L</p><p class="price">1.290.000 đ</p><p class="muted">Còn hàng</p></div>
+                </button>
+                <button class="add catalog-add" type="button" data-product="pack" aria-label="Chọn Balo trekking 40L" >+</button>
               </article>
-              <article class="pcard">
-                <div class="shot ph tent"></div>
-                <div class="meta">
-                  <p class="name">Lều 2 người</p>
-                  <p class="price">2.450.000đ</p>
-                </div>
-                <button class="add" type="button" data-act="add" aria-label="Thêm vào giỏ">+</button>
+              <article class="pcard" data-demo-product="tent" data-price="2450000" data-brand="Forclaz" data-collection="Camping & dã ngoại" data-stock="true">
+                <button class="pcard-open" type="button" data-product="tent" aria-label="Xem Lều 2 người">
+                  <div class="shot ph tent"></div>
+                  <div class="meta"><p class="muted">Forclaz</p><p class="name">Lều 2 người</p><p class="price">2.450.000 đ</p><p class="muted">Còn hàng</p></div>
+                </button>
+                <button class="add catalog-add" type="button" data-product="tent" aria-label="Chọn Lều 2 người" >+</button>
+              </article>
+              <article class="pcard" data-demo-product="bag" data-price="879000" data-brand="BLACKDOG" data-collection="Camping & dã ngoại" data-stock="false">
+                <button class="pcard-open" type="button" data-product="bag" aria-label="Xem Túi ngủ BLACKDOG">
+                  <div class="shot ph camp"></div>
+                  <div class="meta"><p class="muted">BLACKDOG</p><p class="name">Túi ngủ BLACKDOG</p><p class="price">879.000 đ</p><p class="muted">Hết hàng</p></div>
+                </button>
+                <button class="add catalog-add" type="button" data-product="bag" aria-label="Chọn Túi ngủ BLACKDOG" disabled>+</button>
               </article>
             </div>
           </section>
 
           <section class="view" data-view="finder">
             <div id="quiz" class="pad">
-              <p class="muted" style="color:var(--accent);font-weight:700">Bước 1 / 10</p>
+              <p class="muted" style="color:var(--accent);font-weight:700">Bước 1 / 6</p>
               <div class="progress"><b></b></div>
               <h2>Bạn muốn tìm những loại trang bị nào?</h2>
-              <p class="muted">Dưới 3 nhóm thì chưa ghép được bộ giảm 10%.</p>
+              <p class="muted">Chọn một hoặc nhiều nhóm trang bị.</p>
               <div style="margin-top:12px">
-                <button class="qopt on" type="button">Balo</button>
-                <button class="qopt on" type="button">Lều</button>
+                <button class="qopt" type="button">Balo và ba lô nhỏ</button>
+                <button class="qopt" type="button">Lều</button>
                 <button class="qopt" type="button">Túi ngủ</button>
-                <button class="qopt" type="button">Bếp</button>
+                <button class="qopt" type="button">Đèn đội đầu và đèn pin</button>
               </div>
-              <button class="btn" type="button" data-act="results">Tiếp tục</button>
+              <button class="btn" type="button" data-act="results" disabled>Xem kết quả mẫu</button>
             </div>
             <div id="results" hidden>
               <div class="tabs-mini sorts">
-                <button class="chip" id="tab-products" type="button" data-act="tab-products">Sản phẩm lẻ</button>
-                <button class="chip on" id="tab-bundle" type="button" data-act="tab-bundle">Bộ trang bị</button>
+                <button class="chip on" id="tab-products" type="button" data-act="tab-products">Sản phẩm lẻ</button>
+                <button class="chip" id="tab-bundle" type="button" data-act="tab-bundle">Bộ trang bị</button>
             </div>
-              <div id="bundle-pane">
+              <div id="bundle-pane" hidden>
+                 <p class="pad muted" id="bundle-empty" hidden>Cần ít nhất 3 nhóm để ghép bộ.</p><div id="bundle-match">
                 <div class="voucher">Giảm 10% khi thêm cả bộ. Combo không nằm ở đây.</div>
-                <div class="row"><div class="thumb ph pack"></div><div class="grow"><p class="name">Balo 40L</p><p class="muted">Còn hàng, mặc định giá cao nhất</p><p class="price">1.290.000đ</p></div></div>
+                <div class="row"><div class="thumb ph pack"></div><div class="grow"><p class="name" id="finder-pick">Balo 40L</p><p class="muted">Balo · Còn hàng</p><p class="price">1.290.000 đ</p></div><button class="inline-action" type="button" data-act="swap">Đổi món</button></div><div id="finder-alternatives" hidden><button type="button" class="inline-action" data-act="choose">Balo 40L · Xanh</button><button type="button" class="inline-action" data-act="choose">Balo 40L · Đen</button></div>
                 <div class="row"><div class="thumb ph tent"></div><div class="grow"><p class="name">Lều 2 người</p><p class="muted">Còn hàng</p><p class="price">2.450.000đ</p></div></div>
+                <div class="row"><div class="thumb ph camp"></div><div class="grow"><p class="name">Túi ngủ BLACKDOG</p><p class="muted">Túi ngủ · Còn hàng</p><p class="price">879.000 đ</p></div></div>
+                <p class="pad muted">Mỗi nhóm một món. Đổi món trong cùng nhóm nếu muốn.</p>
                 <div class="pad"><button class="btn" type="button" data-act="add-bundle">Thêm cả bộ vào giỏ</button><button class="ghost" type="button" data-act="quiz" style="width:100%;margin-top:8px">Sửa câu trả lời</button></div>
                 </div>
-              <div id="products-pane" hidden>
+              </div>
+               <div id="products-pane">
                 <div class="row"><div class="thumb ph pack"></div><div class="grow"><p class="name">Balo 40L</p><p class="price">1.290.000đ</p><p class="muted">Món lẻ không giảm 10%.</p></div><button class="add" type="button" data-act="add" style="position:static" aria-label="Thêm vào giỏ">+</button></div>
                 </div>
                 </div>
@@ -275,14 +308,16 @@
           <section class="view" data-view="orders">
             <div id="orders-guest" class="auth">
               <p class="muted">Đăng nhập để xem đơn của tài khoản này.</p>
-              <button class="btn" type="button" data-go="account">Đăng nhập</button>
+              <button class="btn" type="button" data-act="orders-login">Đăng nhập</button>
                 </div>
             <div id="orders-user" hidden>
-              <div class="otabs"><span class="on">Tất cả</span><span>Chờ xác nhận</span><span>Đang giao</span><span>Hoàn tất</span></div>
-              <button class="card" type="button" data-go="order">
+              <div class="sorts"><button type="button" data-order-filter="all" class="on">Tất cả</button><button type="button" data-order-filter="pending">Chờ xác nhận</button><button type="button" data-order-filter="shipping">Đang giao</button><button type="button" data-order-filter="completed">Hoàn tất</button><button type="button" data-order-filter="cancelled">Đã hủy</button></div>
+              <button class="card" id="sample-order" type="button" data-go="order">
                 <div class="obar"><span>Peakgear</span><b id="order-badge" class="pill wait">Chờ xác nhận</b></div>
-                <div class="row"><div class="thumb ph camp"></div><div class="grow"><p class="name">Gói Trekking và bộ Gear-Finder</p><p class="muted" id="pay-badge">Chưa thanh toán</p></div><p class="price">8.311.000đ</p></div>
+                <div class="row"><div class="thumb ph camp"></div><div class="grow"><p class="name">Gói Trekking và bộ Gear-Finder</p><p class="muted" id="pay-badge">Chưa thanh toán</p></div><p class="price" id="order-total"></p></div>
               </button>
+              <p class="muted pad" id="orders-empty" hidden>Không có đơn trong mục này.</p>
+              <div class="order-actions" id="order-actions"><button class="danger" id="list-cancel" data-act="ask-cancel" type="button">Hủy đơn</button><button class="btn" id="list-pay" data-act="open-payment" type="button">Thanh toán</button></div>
             </div>
           </section>
 
@@ -305,26 +340,27 @@
               <div class="list">
                 <div class="field" style="margin:0;border-radius:0">0909 123 456</div>
                 <div class="field" style="margin:0;border-radius:0">1 Hàn Thuyên, Linh Trung, Thủ Đức, TP.HCM</div>
-                <div class="pad"><button class="btn" type="button" data-act="save-profile">Lưu hồ sơ</button></div>
+                <button class="menu" type="button" data-go="profile">Hồ sơ và địa chỉ <span>›</span></button>
                 <button class="menu" type="button" data-go="password">Đổi mật khẩu <span>›</span></button>
+                <button class="menu" type="button" data-go="orders">Đơn hàng <span>›</span></button>
               </div>
               <button class="logout" type="button" data-act="logout">Đăng xuất</button>
             </div>
           </section>
 
           <section class="view" data-view="product">
-            <div class="cover ph pack"><button class="float" type="button" id="product-back">‹</button></div>
+            <div class="cover ph pack" id="product-cover"><button class="float" type="button" data-act="back" aria-label="Quay lại">‹</button></div>
             <div class="sheet">
-              <p class="big">1.290.000đ</p>
-              <h2>Balo trekking 40L</h2>
-              <p class="muted">Quechua · còn hàng. Thêm giỏ cần đăng nhập.</p>
+              <p class="big" id="product-price">1.290.000 đ</p>
+              <h2 id="product-name">Balo trekking 40L</h2>
+              <p class="muted" id="product-stock">Quechua · Còn hàng</p>
               <p class="name" style="margin-top:14px">Phân loại</p>
-              <div class="vars"><button class="var on" type="button">Đen</button><button class="var" type="button">Xanh</button></div>
+              <div class="vars"><button class="var" type="button">Đen</button><button class="var" type="button">Xanh</button></div>
             </div>
           </section>
 
           <section class="view" data-view="combo">
-            <div class="cover ph camp"></div>
+            <div class="cover ph camp"><button class="float" type="button" data-act="back" aria-label="Quay lại">‹</button></div>
             <div class="sheet">
               <span class="ribbon">Giá cố định</span>
               <p class="big">4.890.000đ</p>
@@ -336,19 +372,30 @@
           </section>
 
           <section class="view" data-view="cart" id="cart-view">
-            <div class="shop"><span class="tick">✓</span> Peakgear</div>
-            <article class="row"><span class="tick">✓</span><div class="thumb ph camp"></div><div class="grow"><p class="name">Gói Trekking cuối tuần</p><p class="muted">Combo · giá cố định</p><p class="price">4.890.000đ</p></div><div class="stepper"><span>−</span><span>1</span><span>+</span></div></article>
-            <article class="row"><span class="tick">✓</span><div class="thumb ph pack"></div><div class="grow"><p class="name">Balo 40L · Lều 2 người</p><p class="muted">Bộ Gear-Finder · đã giảm 10%</p><p class="price">3.366.000đ</p></div><div class="stepper"><span>−</span><span>1</span><span>+</span></div></article>
-            <p class="muted" style="padding:10px 12px">Giỏ có lều nên lúc đặt hệ thống gắn giao cồng kềnh. Khách không chọn cách giao.</p>
+            <div class="shop">PeakGear</div>
+            <div id="cart-lines"></div>
+            <p id="cart-empty" class="pad muted" hidden>Giỏ đang trống.</p>
+            <div id="cart-summary" class="pad">
+              <div class="sum"><span>Tạm tính</span><b id="cart-subtotal"></b></div>
+              <div class="sum"><span>Phí vận chuyển dự tính</span><b id="cart-shipping"></b></div>
+              <p class="muted">Đã bao gồm thuế VAT (8%).</p>
+            </div>
           </section>
 
+          <section class="view" data-view="profile">
+            <div class="pad">
+              <div class="field">Email đăng nhập</div><div class="field">Họ và tên người nhận</div><div class="field">Số điện thoại (VN)</div>
+              <div class="field">Tỉnh / Thành phố</div><div class="field">Quận / Huyện / TP</div><div class="field">Phường / Xã</div><div class="field">Số nhà, tên đường cụ thể</div>
+              <button class="btn" type="button" data-act="save-profile">Lưu</button>
+            </div>
+          </section>
           <section class="view" data-view="register">
             <div class="pad">
               <div class="field">Nguyễn Minh Khang</div>
               <div class="field">0909 123 456</div>
               <div class="field">ban@email.com</div>
-              <div class="field">Mật khẩu, ít nhất 8 ký tự, có chữ và số</div>
-              <button class="btn" type="button" data-act="login">Tạo tài khoản</button>
+              <div class="field">Mật khẩu, ít nhất 8 ký tự, có chữ và số</div><div class="field">Nhập lại mật khẩu</div><label class="check"><input type="checkbox"> Tôi đồng ý điều kiện giao dịch chung và chính sách bảo vệ thông tin cá nhân.</label>
+              <button class="btn" type="button" data-act="login">Hoàn tất đăng ký</button>
               <p class="muted" style="margin-top:8px">Email lưu chữ thường. Tạo xong thì đăng nhập luôn.</p>
               </div>
           </section>
@@ -357,13 +404,14 @@
             <div class="pad">
               <p class="muted">Nhập email đã đăng ký. Link đặt lại in trong log backend, app không gửi email.</p>
               <div class="field">ban@email.com</div>
-              <button class="btn" type="button" data-go="reset">Gửi yêu cầu</button>
+              <button class="btn" type="button" data-act="forgot">Gửi yêu cầu</button>
+              <p class="muted" id="reset-link" hidden>Link nằm trong log backend. <button type="button" class="inline-action" data-go="reset">Xem mẫu mở trên web</button></p>
               </div>
           </section>
 
           <section class="view" data-view="reset">
             <div class="pad">
-              <div class="field">Mật khẩu mới</div>
+              <span class="web-note">Mở trên web · /account/reset-password</span><div class="field">Mật khẩu mới</div>
               <div class="field">Nhập lại</div>
               <button class="btn" type="button" data-act="reset-done">Đặt lại mật khẩu</button>
             </div>
@@ -373,23 +421,24 @@
             <div class="pad">
               <div class="field">Mật khẩu hiện tại</div>
               <div class="field">Mật khẩu mới</div>
-              <div class="field">Nhập lại</div>
+              <div class="field">Xác nhận mật khẩu mới</div>
               <button class="btn" type="button" data-act="password-done">Cập nhật</button>
               <p class="muted" style="margin-top:8px">Mật khẩu mới phải khác mật khẩu đang dùng.</p>
               </div>
           </section>
 
           <section class="view" data-view="checkout">
-            <div class="addr"><span style="color:var(--accent)">📍</span><div class="grow"><strong>Nguyễn Minh Khang · 0909 123 456</strong><p class="muted">1 Hàn Thuyên, Linh Trung, Thủ Đức, TP.HCM</p></div></div>
+            <button class="addr address-edit" type="button" data-act="address" aria-expanded="false"><div class="grow"><strong id="recipient">Nguyễn Minh Khang · 0909 123 456</strong><p class="muted" id="address-line">1 Hàn Thuyên, Linh Trung, Thủ Đức, TP.HCM</p></div><span>Sửa</span></button>
+            <div class="address-form" id="address-form" hidden><label>Người nhận <input id="recipient-input" value="Nguyễn Minh Khang"></label><label>Số điện thoại <input id="phone-input" value="0909 123 456"></label><label>Địa chỉ giao hàng <input id="address-input" value="1 Hàn Thuyên, Linh Trung, Thủ Đức, TP.HCM"></label><button class="ghost" type="button" data-act="address-save">Lưu</button></div>
             <div class="pad" style="background:#fff;margin-top:6px">
-              <div class="row" style="padding:0"><div class="thumb ph camp"></div><div class="grow"><p class="name">Gói Trekking và bộ Gear-Finder</p><p class="muted">Có lều</p></div><p class="price">8.256.000đ</p></div>
-              <div class="sum"><span>Vận chuyển</span><b>Giao cồng kềnh · 55.000đ</b></div>
-              <p class="muted">Hệ thống đã chọn vì giỏ có lều. Khách không đổi cách giao.</p>
-              <button class="choice on" type="button" data-pay="bank"><span><strong>Chuyển khoản</strong><span class="muted">Sau khi có mã đơn sẽ có QR giả lập.</span></span></button>
+              <div id="checkout-lines"></div>
+              <div class="sum"><span>Vận chuyển</span><b id="checkout-shipping">Giao cồng kềnh · 55.000 đ</b></div>
+              <p class="muted">Hệ thống tự chọn phương thức vận chuyển.</p>
+              <button class="choice on" type="button" data-pay="bank"><span><strong>Chuyển khoản ngân hàng / VietQR</strong><span class="muted">Sau khi có mã đơn sẽ có QR giả lập.</span></span></button>
               <button class="choice" type="button" data-pay="cod"><span><strong>Thanh toán khi nhận hàng</strong><span class="muted">Không có mã QR.</span></span></button>
-              <button class="choice" type="button" data-pay="ewallet"><span><strong>VNPAY / MoMo</strong><span class="muted">Cũng là thanh toán giả lập.</span></span></button>
-              <p class="muted" style="margin-top:8px">VAT 8% chỉ để giải thích, không cộng vào tổng.</p>
-              <label class="check"><input id="terms" type="checkbox" /> Tôi đã đọc và đồng ý điều khoản. Ô này chưa được tích sẵn.</label>
+              <button class="choice" type="button" data-pay="ewallet"><span><strong>Thanh toán trực tuyến qua VNPAY / Ví MoMo</strong><span class="muted">Cũng là thanh toán giả lập.</span></span></button>
+              <p class="muted" style="margin-top:8px">Đã bao gồm thuế VAT (8%).</p>
+              <label class="check"><input id="terms" type="checkbox" /> Tôi đã đọc và đồng ý với Điều khoản dịch vụ, Chính sách đổi trả và xử lý dữ liệu cá nhân.</label>
               </div>
           </section>
 
@@ -398,21 +447,21 @@
               <div class="ok">✓</div>
               <h2>Đặt hàng thành công</h2>
               <p class="muted">Đơn #1042</p>
-              <p style="margin-top:8px"><span class="pill wait">Chờ xác nhận</span> · <span class="pill unpaid" id="done-pay">Chưa thanh toán</span></p>
+              <p style="margin-top:8px"><span class="pill wait" id="done-badge">Chờ xác nhận</span> · <span class="pill unpaid" id="done-pay">Chưa thanh toán</span></p>
               <div id="qr-block">
                 <div class="qr"></div>
                 <p class="muted">Thanh toán giả lập của đồ án, không phải cổng ngân hàng.</p>
                 <button class="ghost" type="button" data-go="mock" style="width:100%;margin-top:8px">Mở trang giả lập</button>
               </div>
               <p class="muted" id="cod-note" hidden style="margin-top:8px">Đơn này thanh toán khi nhận hàng. Không có mã QR.</p>
-              <button class="btn" type="button" data-go="orders">Xem đơn hàng</button>
+              <p class="price" id="done-total"></p><button class="btn" type="button" data-go="orders">Xem đơn hàng</button>
             </div>
           </section>
 
           <section class="view" data-view="mock">
             <div class="center">
-              <p class="muted">Trang của đồ án, không phải VNPAY hay MoMo.</p>
-              <p class="amount">8.311.000đ</p>
+              <span class="web-note">Mở trên web · /pay/mock</span><p class="muted">Trang thanh toán giả lập của đồ án.</p>
+              <p class="amount" id="mock-amount"></p>
               <p class="muted">Đơn #1042</p>
               <button class="btn" type="button" data-act="confirm-pay">Xác nhận đã thanh toán</button>
               <p class="muted" style="margin-top:8px">Bấm xong, nhãn tiền thành Đã thanh toán. Badge giao hàng không đổi.</p>
@@ -424,10 +473,11 @@
             <div class="pad" style="background:#fff;margin-top:6px">
               <div class="obar" style="padding:0 0 8px"><span>Peakgear</span><b id="detail-badge" class="pill wait">Chờ xác nhận</b></div>
               <p class="muted" id="detail-pay">Chưa thanh toán</p>
-              <div class="sum"><span>Hàng sau giảm</span><b>8.256.000đ</b></div>
-              <div class="sum"><span>Giao cồng kềnh</span><b>55.000đ</b></div>
-              <div class="sum"><span>Tổng</span><b style="color:var(--accent)">8.311.000đ</b></div>
+              <div class="sum"><span>Hàng sau giảm</span><b id="detail-subtotal"></b></div>
+              <div class="sum"><span>Phí giao hàng</span><b id="detail-shipping"></b></div>
+              <div class="sum"><span>Tổng</span><b id="detail-total" style="color:var(--accent)"></b></div>
               <p class="muted" id="cancel-note">Chỉ hủy khi còn Chờ xác nhận và chưa có vận đơn mở.</p>
+              <button class="ghost" id="detail-pay-btn" type="button" data-go="mock" style="width:100%;margin-top:8px">Mở trang giả lập</button>
               <button class="danger" id="cancel-btn" type="button" data-act="ask-cancel" style="width:100%;margin-top:12px">Hủy đơn</button>
             </div>
           </section>
@@ -440,7 +490,7 @@
             <p class="muted">Chỉ hủy được khi đơn còn Chờ xác nhận. Đơn đã có vận đơn đang mở sẽ không hủy.</p>
             <div class="rowbtns">
               <button class="ghost" type="button" data-act="keep" style="flex:1">Giữ đơn</button>
-              <button class="btn" type="button" data-act="confirm-cancel" style="flex:1">Xác nhận hủy</button>
+              <button class="btn confirm-danger" type="button" data-act="confirm-cancel" style="flex:1">Xác nhận hủy</button>
             </div>
           </div>
         </div>
@@ -455,31 +505,32 @@
             <div class="fhead"><strong>Bộ lọc sản phẩm</strong><button class="back" type="button" data-act="close-filter">✕</button></div>
             <div class="fbody">
               <p class="flabel">Bộ sưu tập</p>
-              <div class="fgroup">
-                <button class="fopt on" type="button">Tất cả sản phẩm</button>
-                <button class="fopt" type="button">Trekking khắc nghiệt</button>
-                <button class="fopt" type="button">Hiking cơ động</button>
-                <button class="fopt" type="button">Camping và dã ngoại</button>
+              <div class="fgroup" data-filter="collection">
+                <button class="fopt on" type="button" value="">Tất cả sản phẩm</button>
+                <button class="fopt" type="button" value="Trekking khắc nghiệt">Trekking khắc nghiệt</button>
+                <button class="fopt" type="button" value="Hiking cơ động">Hiking cơ động</button>
+                <button class="fopt" type="button" value="Camping &amp; dã ngoại">Camping &amp; dã ngoại</button>
               </div>
               <p class="flabel">Khoảng giá</p>
-              <div class="fgroup">
-                <button class="fopt hot" type="button">Tất cả mức giá</button>
-                <button class="fopt" type="button">Dưới 500.000 đ</button>
-                <button class="fopt" type="button">500.000 đ – 1.000.000 đ</button>
-                <button class="fopt" type="button">1.000.000 đ – 2.000.000 đ</button>
-                <button class="fopt" type="button">Trên 2.000.000 đ</button>
+              <div class="fgroup" data-filter="price">
+                <button class="fopt on" type="button" value="">Tất cả mức giá</button>
+                <button class="fopt" type="button" value="0,500000">Dưới 500.000 đ</button>
+                <button class="fopt" type="button" value="500000,1000000">500.000 đ – 1.000.000 đ</button>
+                <button class="fopt" type="button" value="1000000,2000000">1.000.000 đ – 2.000.000 đ</button>
+                <button class="fopt" type="button" value="2000000,Infinity">Trên 2.000.000 đ</button>
               </div>
               <p class="flabel">Thương hiệu</p>
-              <div class="fgroup">
-                <button class="fopt on" type="button">Tất cả thương hiệu</button>
-                <button class="fopt" type="button">Quechua</button>
-                <button class="fopt" type="button">Forclaz</button>
+              <div class="fgroup" data-filter="brand">
+                <button class="fopt on" type="button" value="">Tất cả thương hiệu</button>
+                <button class="fopt" type="button" value="Quechua">Quechua</button>
+                <button class="fopt" type="button" value="Forclaz">Forclaz</button>
+                <button class="fopt" type="button" value="BLACKDOG">BLACKDOG</button>
               </div>
-              <label class="check"><input type="checkbox" /> Chỉ hiển thị còn hàng</label>
+              <label class="check"><input type="checkbox" id="filter-stock"> Chỉ hiển thị còn hàng</label>
             </div>
             <div class="ffoot">
               <button class="ghost" type="button" data-act="clear-filter">Xóa tất cả</button>
-              <button class="btn" type="button" data-act="close-filter">Áp dụng</button>
+              <button class="btn" type="button" data-act="apply-filter">Áp dụng</button>
             </div>
           </div>
         </div>
@@ -494,284 +545,380 @@
     </div>
   </div>
   <script>
+    const $ = (id) => document.getElementById(id)
+    const money = (amount) => new Intl.NumberFormat("vi-VN").format(amount) + " đ"
     const tabs = new Set(["home", "catalog", "finder", "orders", "account"])
-    const state = { view: "home", back: "home", auth: false, offline: false, pay: "bank", paid: false, canceled: false, count: 2 }
-    const body = document.getElementById("body")
-    const toast = document.getElementById("toast")
-    let toastTimer = 0
+    const cart = new Map()
+    const catalog = [...document.querySelectorAll("[data-demo-product]")]
+    const products = {
+      pack: { name: "Balo trekking 40L", price: 1290000, image: "pack", brand: "Quechua" },
+      tent: { name: "Lều 2 người", price: 2450000, image: "tent", brand: "Forclaz", bulky: true },
+      bag: { name: "Túi ngủ BLACKDOG", price: 879000, image: "camp", brand: "BLACKDOG", available: false },
+      combo: { name: "Gói Trekking cuối tuần", price: 4890000, image: "camp", brand: "Combo · giá cố định", bulky: true },
+      bundle: { name: "Balo 40L · Lều 2 người · Túi ngủ", price: 4157100, image: "pack", brand: "Bộ Gear-Finder · đã giảm 10%", bulky: true, size: 3 }
+    }
+    const state = {
+      view: "home", history: [], returnTo: "account", auth: false, offline: false, seeded: false,
+      pay: "cod", orderPay: "bank", paid: false, canceled: false, orderTotal: 9102100, orderShipping: 55000, orderFilter: "all",
+      sort: "newest", filters: { collection: "", brand: "", price: "", stock: false },
+      product: "pack", variant: "", finderBundle: false
+    }
+    let toastTimer
 
     function say(text) {
-      toast.textContent = text
-      toast.classList.add("on")
+      $("toast").textContent = text
+      $("toast").classList.add("on")
       clearTimeout(toastTimer)
-      toastTimer = setTimeout(() => toast.classList.remove("on"), 1600)
+      toastTimer = setTimeout(() => $("toast").classList.remove("on"), 1800)
     }
 
-    function needNet() {
-      if (!state.offline) return true
-      say("Cần mạng để làm việc này")
-      return false
+    function subtotal() {
+      return [...cart].reduce((sum, [key, qty]) => sum + products[key].price * qty, 0)
     }
 
-    function paintAccount() {
-      document.getElementById("account-guest").hidden = state.auth
-      document.getElementById("account-user").hidden = !state.auth
-      document.getElementById("orders-guest").hidden = state.auth
-      document.getElementById("orders-user").hidden = !state.auth
-      document.getElementById("order-badge").textContent = state.canceled ? "Đã hủy" : "Chờ xác nhận"
-      document.getElementById("order-badge").className = state.canceled ? "pill cancel" : "pill wait"
-      document.getElementById("detail-badge").textContent = state.canceled ? "Đã hủy" : "Chờ xác nhận"
-      document.getElementById("detail-badge").className = state.canceled ? "pill cancel" : "pill wait"
-      const payText = state.paid ? "Đã thanh toán" : "Chưa thanh toán"
-      const payClass = state.paid ? "pill paid" : "pill unpaid"
-      document.getElementById("pay-badge").textContent = state.pay === "cod" ? "Thanh toán khi nhận hàng" : payText
-      document.getElementById("pay-badge").className = state.pay === "cod" ? "pill cod" : payClass
-      document.getElementById("detail-pay").textContent = state.pay === "cod" ? "Thanh toán khi nhận hàng" : payText
-      document.getElementById("detail-pay").className = state.pay === "cod" ? "pill cod" : payClass
-      document.getElementById("done-pay").textContent = state.pay === "cod" ? "Thanh toán khi nhận hàng" : payText
-      document.getElementById("done-pay").className = state.pay === "cod" ? "pill cod" : payClass
-      document.getElementById("qr-block").hidden = state.pay === "cod"
-      document.getElementById("cod-note").hidden = state.pay !== "cod"
-      document.getElementById("cancel-btn").hidden = state.canceled
-      document.getElementById("count").textContent = String(state.count)
-      document.getElementById("cart-view").classList.toggle("frozen", state.offline)
+    function shipping() {
+      if (!cart.size) return 0
+      if ([...cart.keys()].some((key) => products[key].bulky)) return 55000
+      return subtotal() >= 500000 ? 0 : 35000
+    }
+
+    function writeCart() {
+      const visible = state.auth ? [...cart] : []
+      const quantity = visible.reduce((sum, [key, qty]) => sum + (products[key].size || 1) * qty, 0)
+      $("count").textContent = String(quantity)
+      $("count").hidden = quantity === 0
+      $("cart-empty").hidden = visible.length > 0
+      $("cart-summary").hidden = visible.length === 0
+      $("cart-lines").innerHTML = visible.map(([key, qty]) => {
+        const item = products[key]
+        const controls = key === "bundle"
+          ? '<button class="inline-action" type="button" data-qty="' + key + '" data-delta="0">Xóa bộ</button>'
+          : '<div class="stepper"><button type="button" data-qty="' + key + '" data-delta="-1" aria-label="Giảm số lượng">−</button><span>' + qty + '</span><button type="button" data-qty="' + key + '" data-delta="1" aria-label="Tăng số lượng">+</button></div>'
+        return '<article class="row"><div class="thumb ph ' + item.image + '"></div><div class="grow"><p class="name">' + item.name + '</p><p class="muted">' + item.brand + '</p><p class="price">' + money(item.price * qty) + '</p></div>' + controls + '</article>'
+      }).join("")
+      $("checkout-lines").innerHTML = visible.map(([key, qty]) => {
+        const item = products[key]
+        return '<div class="row"><div class="thumb ph ' + item.image + '"></div><div class="grow"><p class="name">' + item.name + '</p><p class="muted">' + qty + ' × ' + money(item.price) + '</p></div></div>'
+      }).join("")
+      $("cart-subtotal").textContent = money(subtotal())
+      $("cart-shipping").textContent = shipping() ? money(shipping()) : "Miễn phí"
+      $("checkout-shipping").textContent = (shipping() === 55000 ? "Giao cồng kềnh" : "Giao tiêu chuẩn") + " · " + $("cart-shipping").textContent
+      $("dock-checkout").textContent = "Mua hàng (" + quantity + ")"
+      $("dock-sum").textContent = money(subtotal() + shipping())
+      document.querySelectorAll("[data-qty]").forEach((node) => node.disabled = state.offline)
+      return quantity > 0
+    }
+
+    function paint() {
+      $("account-guest").hidden = state.auth
+      $("account-user").hidden = !state.auth
+      $("orders-guest").hidden = state.auth
+      $("orders-user").hidden = !state.auth
+      const hasCart = writeCart()
+      const showAdd = state.view === "product" || state.view === "combo"
+      const showCart = state.view === "cart" && hasCart
+      const showPlace = state.view === "checkout" && hasCart
+      $("dock").classList.toggle("on", showAdd || showCart || showPlace)
+      $("body").style.paddingBottom = showAdd || showCart || showPlace ? "72px" : ""
+      $("dock-add").hidden = !showAdd
+      $("dock-checkout").hidden = !showCart
+      $("dock-place").hidden = !showPlace
+      $("dock-total").hidden = !showCart && !showPlace
+      $("dock-add").disabled = state.offline || (state.view === "product" && (!state.variant || products[state.product].available === false))
+      $("dock-add").textContent = state.view === "product" && !state.variant && products[state.product].available !== false ? "Chọn phân loại" : "Thêm vào giỏ"
+      document.querySelectorAll("[data-act='checkout'], [data-act='place'], [data-act='login'], [data-act='save-profile'], [data-act='confirm-cancel']").forEach((node) => node.disabled = state.offline)
+      $("offline-bar").classList.toggle("on", state.offline)
+      $("net-label").textContent = state.offline ? "Offline" : "5G"
+      $("net-on").classList.toggle("on", !state.offline)
+      $("net-off").classList.toggle("on", state.offline)
+      $("cart-view").classList.toggle("frozen", state.offline)
+
+      const showOrder = state.orderFilter === "all" || state.orderFilter === (state.canceled ? "cancelled" : "pending")
+      $("sample-order").hidden = !showOrder
+      $("order-actions").hidden = !showOrder
+      $("orders-empty").hidden = showOrder
+      const badgeText = state.canceled ? "Đã hủy" : "Chờ xác nhận"
+      for (const id of ["order-badge", "detail-badge", "done-badge"]) {
+        $(id).textContent = badgeText
+        $(id).className = state.canceled ? "pill cancel" : "pill wait"
+      }
+      for (const id of ["pay-badge", "detail-pay", "done-pay"]) {
+        $(id).textContent = state.orderPay === "cod" ? "Thanh toán khi nhận hàng" : state.paid ? "Đã thanh toán" : "Chưa thanh toán"
+        $(id).className = state.orderPay === "cod" ? "pill cod" : state.paid ? "pill paid" : "pill unpaid"
+      }
+      for (const id of ["mock-amount", "done-total", "detail-total", "order-total"]) $(id).textContent = money(state.orderTotal)
+      $("qr-block").hidden = state.orderPay === "cod" || state.paid || state.canceled
+      $("cod-note").hidden = state.pay !== "cod"
+      $("cancel-btn").hidden = state.canceled
+      $("list-cancel").hidden = state.canceled
+      $("list-pay").hidden = state.orderPay === "cod" || state.paid || state.canceled
+      $("list-cancel").disabled = state.offline
+      $("list-pay").disabled = state.offline
+      $("detail-pay-btn").hidden = $("list-pay").hidden
+      $("detail-pay-btn").disabled = state.offline
+      $("detail-subtotal").textContent = money(state.orderTotal - state.orderShipping)
+      $("detail-shipping").textContent = state.orderShipping ? money(state.orderShipping) : "Miễn phí"
+      $("cancel-btn").disabled = state.offline
+      $("bundle-pane").hidden = !$("tab-bundle").classList.contains("on")
+      $("bundle-match").hidden = !state.finderBundle
+      $("bundle-empty").hidden = state.finderBundle
       document.querySelectorAll("[data-pay]").forEach((node) => node.classList.toggle("on", node.dataset.pay === state.pay))
-      document.querySelectorAll("[data-act='add'], [data-act='add-bundle'], [data-act='checkout'], [data-act='save-profile'], [data-act='place'], [data-act='login']").forEach((node) => {
-        node.disabled = state.offline
-      })
     }
 
-    function paintWord(node, text) {
-      const space = text.indexOf(" ")
-      const dash = text.indexOf("-")
-      const at = space >= 0 ? space : dash
-      const cut = at >= 0 ? at + 1 : Math.ceil(text.length / 2)
-      node.innerHTML = text.slice(0, cut) + "<b>" + text.slice(cut) + "</b>"
-    }
-
-    function show(next) {
+    function show(next, track = true) {
+      if (track && next !== state.view) {
+        if (tabs.has(next)) state.history = []
+        else state.history.push(state.view)
+      }
       state.view = next
       const stack = !tabs.has(next)
-      const titlesByTab = { catalog: "Sản phẩm", finder: "Gear-Finder", orders: "Đơn hàng" }
-      const showBrand = !stack && next !== "account"
-      document.getElementById("brand").classList.toggle("on", showBrand)
-      document.getElementById("brand").classList.toggle("off", !showBrand)
-      document.getElementById("brand-logo").hidden = next !== "home"
-      document.getElementById("head-title").hidden = !titlesByTab[next]
-      paintWord(document.getElementById("head-title"), titlesByTab[next] || "")
-      document.getElementById("stackhead").classList.toggle("on", stack && next !== "product")
-      document.getElementById("tabbar").classList.toggle("off", stack)
-      body.classList.toggle("stack", stack)
-      document.getElementById("search").classList.toggle("on", next === "home" || next === "catalog")
-      document.getElementById("filter-btn").hidden = next !== "catalog"
-      if (next !== "catalog") document.getElementById("filter-mask").classList.remove("on")
+      const headings = { catalog: "Sản phẩm", finder: "Gear-Finder", orders: "Đơn hàng" }
       const titles = {
-        combo: "Combo", cart: "Giỏ hàng", register: "Đăng ký",
-        forgot: "Quên mật khẩu", reset: "Mật khẩu mới", password: "Đổi mật khẩu",
-        checkout: "Đặt hàng", done: "Đã đặt hàng", mock: "Thanh toán", order: "Chi tiết đơn"
+        cart: "Giỏ hàng", register: "Đăng ký", profile: "Hồ sơ", forgot: "Quên mật khẩu",
+        reset: "Mật khẩu mới", password: "Đổi mật khẩu", checkout: "Đặt hàng",
+        done: "Xác nhận đơn", mock: "Thanh toán", order: "Chi tiết đơn"
       }
-      paintWord(document.getElementById("stack-title"), titles[next] || "Quay lại")
+      const showHeader = !stack && next !== "account"
+      $("brand").classList.toggle("on", showHeader)
+      $("brand").classList.toggle("off", !showHeader)
+      $("brand-logo").hidden = next !== "home"
+      $("head-title").hidden = !headings[next]
+      $("head-title").textContent = headings[next] || ""
+      $("stackhead").classList.toggle("on", Boolean(titles[next]))
+      $("stack-title").textContent = titles[next] || ""
+      $("tabbar").classList.toggle("off", stack)
+      $("body").classList.toggle("stack", stack)
+      $("body").scrollTop = 0
+      $("search").classList.toggle("on", next === "home" || next === "catalog")
+      $("filter-btn").hidden = next !== "catalog"
+      $("filter-mask").classList.remove("on")
+      $("mask").classList.remove("on")
       document.querySelectorAll(".view").forEach((node) => node.classList.toggle("on", node.dataset.view === next))
       document.querySelectorAll(".tab").forEach((node) => node.classList.toggle("on", node.dataset.go === next))
-      const dock = document.getElementById("dock")
-      const showAdd = next === "product" || next === "combo"
-      const showCart = next === "cart"
-      const showPlace = next === "checkout"
-      dock.classList.toggle("on", showAdd || showCart || showPlace)
-      document.getElementById("dock-add").hidden = !showAdd
-      document.getElementById("dock-checkout").hidden = !showCart
-      document.getElementById("dock-place").hidden = !showPlace
-      document.getElementById("dock-total").hidden = !showCart && !showPlace
-      document.getElementById("dock-sum").textContent = showPlace ? "8.311.000đ" : "8.256.000đ"
-      if (stack) body.style.paddingBottom = (showAdd || showCart || showPlace) ? "72px" : "16px"
-      else body.style.paddingBottom = ""
-      paintAccount()
+      paint()
+    }
+
+    function openProduct(id) {
+      state.product = id
+      state.variant = ""
+      const item = products[id]
+      $("product-cover").className = "cover ph " + item.image
+      $("product-name").textContent = item.name
+      $("product-price").textContent = money(item.price)
+      $("product-stock").textContent = item.brand + (item.available === false ? " · Hết hàng" : " · Còn hàng")
+      document.querySelectorAll(".var").forEach((node) => {
+        node.classList.remove("on")
+        node.disabled = item.available === false
+      })
+      show("product")
     }
 
     function openAuth(returnTo) {
-      state.back = returnTo
+      state.returnTo = returnTo
       show("account")
+      say("Đăng nhập để tiếp tục")
+    }
+
+    function updateFilters(filters) {
+      document.querySelectorAll(".fgroup").forEach((group) => {
+        group.querySelectorAll(".fopt").forEach((button) => button.classList.toggle("on", button.value === filters[group.dataset.filter]))
+      })
+      $("filter-stock").checked = filters.stock
+    }
+
+    function paintCatalog() {
+      const { collection, brand, price, stock } = state.filters
+      const [min, max] = price ? price.split(",").map(Number) : [0, Infinity]
+      const cards = [...catalog]
+      if (state.sort !== "newest") cards.sort((left, right) => (state.sort === "low" ? 1 : -1) * (left.dataset.price - right.dataset.price))
+      let count = 0
+      for (const card of cards) {
+        const item = card.dataset
+        card.hidden = Boolean((collection && collection !== item.collection) || (brand && brand !== item.brand) ||
+          Number(item.price) < min || Number(item.price) > max || (stock && item.stock === "false"))
+        if (!card.hidden) count++
+        $("catalog-grid").append(card)
+      }
+      $("catalog-count").textContent = count ? count + " sản phẩm" : "Không có sản phẩm khớp bộ lọc."
+    }
+
+    function placeOrder() {
+      if (!state.auth || state.offline || !cart.size) return
+      if (!$("terms").checked) {
+        say("Cần đồng ý điều khoản")
+        return
+      }
+      state.orderShipping = shipping()
+      state.orderTotal = subtotal() + state.orderShipping
+      state.orderPay = state.pay
+      state.orderFilter = "all"
+      state.canceled = false
+      state.paid = false
+      cart.clear()
+      $("terms").checked = false
+      state.history = ["orders"]
+      show("done", false)
     }
 
     document.body.addEventListener("click", (event) => {
+      const button = event.target.closest("button")
       const go = event.target.closest("[data-go]")
-      const act = event.target.closest("[data-act]")
-      const pay = event.target.closest("[data-pay]")
-      if (pay) {
-        state.pay = pay.dataset.pay
-        paintAccount()
-        return
-      }
-      if (go && tabs.has(go.dataset.go)) {
-        state.back = go.dataset.go
-        show(go.dataset.go)
-        return
-      }
+      if (event.target === $("filter-mask")) $("filter-mask").classList.remove("on")
+      if (!button || button.disabled) return
       if (go) {
-        state.back = state.view
+        if (go.dataset.go === "orders" && !state.auth) state.returnTo = "orders"
         show(go.dataset.go)
         return
       }
-      const opt = event.target.closest(".fopt")
-      if (opt) {
-        opt.parentElement.querySelectorAll(".fopt").forEach((node) => {
-          node.classList.remove("on", "hot")
-        })
-        opt.classList.add(opt.parentElement.previousElementSibling && opt.parentElement.previousElementSibling.textContent.includes("giá") ? "hot" : "on")
+      if (button.dataset.collectionLink) {
+        state.filters.collection = button.dataset.collectionLink
+        paintCatalog()
+        show("catalog")
         return
       }
-      if (!act) return
-      const name = act.dataset.act
-      if (name === "open-filter") {
-        const screen = document.querySelector(".screen")
-        const bar = document.getElementById("offline-bar")
-        const anchor = bar.classList.contains("on") ? bar : document.getElementById("search")
-        const mask = document.getElementById("filter-mask")
-        mask.style.top = (anchor.getBoundingClientRect().bottom - screen.getBoundingClientRect().top) + "px"
-        mask.classList.add("on")
+      if (button.dataset.product) return openProduct(button.dataset.product)
+      if (button.dataset.pay) {
+        state.pay = button.dataset.pay
+        return paint()
+      }
+      if (button.dataset.orderFilter) {
+        state.orderFilter = button.dataset.orderFilter
+        document.querySelectorAll("[data-order-filter]").forEach((node) => node.classList.toggle("on", node === button))
+        return paint()
+      }
+      if (button.dataset.sort) {
+        state.sort = button.dataset.sort
+        document.querySelectorAll("[data-sort]").forEach((node) => node.classList.toggle("on", node === button))
+        return paintCatalog()
+      }
+      if (button.dataset.qty) {
+        const key = button.dataset.qty
+        const delta = Number(button.dataset.delta)
+        const quantity = (cart.get(key) || 0) + delta
+        if (!delta || quantity <= 0) cart.delete(key)
+        else cart.set(key, quantity)
+        return paint()
+      }
+      if (button.classList.contains("fopt")) {
+        button.parentElement.querySelectorAll(".fopt").forEach((node) => node.classList.toggle("on", node === button))
         return
       }
-      if (name === "close-filter") {
-        document.getElementById("filter-mask").classList.remove("on")
+      if (button.classList.contains("var")) {
+        state.variant = button.textContent
+        document.querySelectorAll(".var").forEach((node) => node.classList.toggle("on", node === button))
+        return paint()
+      }
+      if (button.classList.contains("qopt")) {
+        button.classList.toggle("on")
+        document.querySelector("[data-act='results']").disabled = !document.querySelector(".qopt.on")
         return
       }
-      if (name === "clear-filter") {
-        document.querySelectorAll(".fgroup").forEach((group) => {
-          group.querySelectorAll(".fopt").forEach((node, index) => {
-            node.classList.remove("on", "hot")
-            if (index === 0) node.classList.add(group.previousElementSibling.textContent.includes("giá") ? "hot" : "on")
-          })
-        })
-        return
-      }
-      if (name === "login") {
-        if (!needNet()) return
-        state.auth = true
-        say("Đã đăng nhập")
-        show(state.back)
-        return
-      }
-      if (name === "logout") {
-        if (!needNet()) return
-        state.auth = false
-        show("account")
-        return
-      }
-      if (name === "add" || name === "add-bundle") {
-        if (!needNet()) return
-        if (!state.auth) {
-          openAuth(state.view)
-          say("Đăng nhập để thêm vào giỏ")
-          return
+
+      switch (button.dataset.act) {
+        case "activities": $("activities").scrollIntoView({ block: "start" }); break
+        case "back": show(state.history.pop() || "home", false); break
+        case "open-filter":
+          if ($("filter-mask").classList.contains("on")) {
+            $("filter-mask").classList.remove("on")
+            break
+          }
+          updateFilters(state.filters)
+          $("filter-mask").style.top = ($("search").getBoundingClientRect().bottom - document.querySelector(".screen").getBoundingClientRect().top) + "px"
+          $("filter-mask").classList.add("on")
+          break
+        case "close-filter": $("filter-mask").classList.remove("on"); break
+        case "clear-filter": updateFilters({ collection: "", brand: "", price: "", stock: false }); break
+        case "apply-filter":
+          document.querySelectorAll(".fgroup").forEach((group) => state.filters[group.dataset.filter] = group.querySelector(".on").value)
+          state.filters.stock = $("filter-stock").checked
+          $("filter-mask").classList.remove("on")
+          paintCatalog()
+          break
+        case "orders-login": openAuth("orders"); break
+        case "login":
+          state.auth = true
+          if (!state.seeded) {
+            cart.set("combo", 1)
+            cart.set("bundle", 1)
+            state.seeded = true
+          }
+          show(state.returnTo)
+          state.returnTo = "account"
+          break
+        case "logout": state.auth = false; show("account"); break
+        case "forgot": $("reset-link").hidden = false; say("Đã gửi yêu cầu"); break
+        case "reset-done": say("Đã đặt lại mật khẩu"); show("account"); break
+        case "save-profile": say("Đã lưu hồ sơ"); show("account"); break
+        case "password-done": say("Đã đổi mật khẩu"); show("account"); break
+        case "add":
+        case "add-bundle": {
+          if (state.offline) { say("Cần có mạng để thêm vào giỏ"); break }
+          if (!state.auth) { openAuth(state.view); break }
+          const key = button.dataset.act === "add-bundle" ? "bundle" : state.view === "combo" ? "combo" : state.view === "product" ? state.product : "pack"
+          if (key === "bundle" && cart.has(key)) { say("Bộ trang bị đã có trong giỏ"); break }
+          cart.set(key, (cart.get(key) || 0) + 1)
+          say("Đã thêm vào giỏ")
+          paint()
+          break
         }
-        state.count += 1
-        say(name === "add-bundle" ? "Đã thêm bộ vào giỏ" : "Đã thêm vào giỏ")
-        paintAccount()
-        return
-      }
-      if (name === "checkout") {
-        if (!needNet()) return
-        if (!state.auth) {
-          openAuth("cart")
-          say("Đăng nhập để đặt hàng")
-          return
-        }
-        state.back = "cart"
-        show("checkout")
-        return
-      }
-      if (name === "place") {
-        if (!needNet()) return
-        if (!document.getElementById("terms").checked) {
-          say("Cần đồng ý điều khoản")
-          return
-        }
-        state.back = "orders"
-        show("done")
-        return
-      }
-      if (name === "confirm-pay") {
-        if (!needNet()) return
-        state.paid = true
-        say("Đã thanh toán giả lập")
-        show("done")
-        return
-      }
-      if (name === "ask-cancel") {
-        if (!needNet()) return
-        document.getElementById("mask").classList.add("on")
-        return
-      }
-      if (name === "keep") {
-        document.getElementById("mask").classList.remove("on")
-        return
-      }
-      if (name === "confirm-cancel") {
-        state.canceled = true
-        document.getElementById("mask").classList.remove("on")
-        say("Đã hủy đơn")
-        paintAccount()
-        return
-      }
-      if (name === "save-profile" || name === "password-done") {
-        if (!needNet()) return
-        say(name === "save-profile" ? "Đã lưu hồ sơ" : "Đã đổi mật khẩu")
-        if (name === "password-done") show("account")
-        return
-      }
-      if (name === "reset-done") {
-        if (!needNet()) return
-        say("Đã đặt lại mật khẩu")
-        show("account")
-        return
-      }
-      if (name === "results") {
-        document.getElementById("quiz").hidden = true
-        document.getElementById("results").hidden = false
-        return
-      }
-      if (name === "quiz") {
-        document.getElementById("quiz").hidden = false
-        document.getElementById("results").hidden = true
-        return
-      }
-      if (name === "tab-products" || name === "tab-bundle") {
-        const bundle = name === "tab-bundle"
-        document.getElementById("bundle-pane").hidden = !bundle
-        document.getElementById("products-pane").hidden = bundle
-        document.getElementById("tab-bundle").classList.toggle("on", bundle)
-        document.getElementById("tab-products").classList.toggle("on", !bundle)
+        case "checkout": if (state.auth && cart.size) show("checkout"); break
+        case "address":
+          $("address-form").hidden = !$("address-form").hidden
+          button.setAttribute("aria-expanded", String(!$("address-form").hidden))
+          break
+        case "address-save":
+          $("recipient").textContent = $("recipient-input").value + " · " + $("phone-input").value
+          $("address-line").textContent = $("address-input").value
+          $("address-form").hidden = true
+          document.querySelector("[data-act='address']").setAttribute("aria-expanded", "false")
+          break
+        case "place": placeOrder(); break
+        case "open-payment": show("order"); break
+        case "ask-cancel": if (!state.offline && !state.canceled) $("mask").classList.add("on"); break
+        case "keep": $("mask").classList.remove("on"); break
+        case "confirm-cancel": if (state.offline) break; state.canceled = true; $("mask").classList.remove("on"); say("Đã hủy đơn"); paint(); break
+        case "confirm-pay":
+          if (!state.offline && state.orderPay !== "cod" && !state.canceled) {
+            state.paid = true
+            say("Đã thanh toán giả lập")
+            show(state.history.pop() || "orders", false)
+          }
+          break
+        case "results":
+          state.finderBundle = document.querySelectorAll(".qopt.on").length >= 3
+          $("quiz").hidden = true
+          $("results").hidden = false
+          paint()
+          break
+        case "quiz": $("quiz").hidden = false; $("results").hidden = true; break
+        case "tab-products":
+        case "tab-bundle":
+          $("products-pane").hidden = button.id !== "tab-products"
+          $("tab-products").classList.toggle("on", button.id === "tab-products")
+          $("tab-bundle").classList.toggle("on", button.id === "tab-bundle")
+          paint()
+          break
+        case "swap":
+          $("finder-alternatives").hidden = !$("finder-alternatives").hidden
+          break
+        case "choose":
+          $("finder-pick").textContent = button.textContent
+          $("finder-alternatives").hidden = true
+          break
       }
     })
 
-    document.getElementById("back").addEventListener("click", () => {
-      const backTo = tabs.has(state.back) ? state.back : "home"
-      show(backTo)
+    $("back").addEventListener("click", () => show(state.history.pop() || "home", false))
+    $("cart-btn").addEventListener("click", () => show("cart"))
+    $("net-on").addEventListener("click", () => { state.offline = false; paint() })
+    $("net-off").addEventListener("click", () => { state.offline = true; paint() })
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return
+      $("filter-mask").classList.remove("on")
+      $("mask").classList.remove("on")
     })
-
-    document.getElementById("product-back").addEventListener("click", () => {
-      const backTo = tabs.has(state.back) ? state.back : "home"
-      show(backTo)
-    })
-
-    document.getElementById("cart-btn").addEventListener("click", () => {
-      state.back = state.view
-      show("cart")
-    })
-
-    document.getElementById("net-on").addEventListener("click", () => setNet(false))
-    document.getElementById("net-off").addEventListener("click", () => setNet(true))
-
-    function setNet(offline) {
-      state.offline = offline
-      document.getElementById("net-on").classList.toggle("on", !offline)
-      document.getElementById("net-off").classList.toggle("on", offline)
-      document.getElementById("offline-bar").classList.toggle("on", offline)
-      document.getElementById("net-label").textContent = offline ? "Offline" : "5G"
-      paintAccount()
-    }
-
-    paintAccount()
+    paintCatalog()
+    show("home", false)
   </script>
 </body>
 </html>

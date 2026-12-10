@@ -102,7 +102,7 @@ export function mapCombo(product: RawComboProduct, byId: Map<string, RawComboPro
     const gearGroup = text(source?.metadata?.gear_group)
     const image = source?.thumbnail || product.thumbnail || ""
     components.push({
-      productId: component.catalog_id || component.product_id,
+      productId: component.product_id,
       name: source?.title || "Sản phẩm",
       image,
       price: componentPrice,

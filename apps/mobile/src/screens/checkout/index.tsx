@@ -1,9 +1,13 @@
+import { Image } from "expo-image"
 import { router } from "expo-router"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState, type ComponentRef } from "react"
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
 
 import { OfflineBanner } from "@/components/offline-banner"
+import { PurchaseBar } from "@/components/purchase-bar"
+import { SymbolIcon } from "@/components/symbol-icon"
 import { StackHeader } from "@/components/stack-header"
+import { defaultProvince, ProvinceField } from "@/components/province-field"
 import { bulkyShippingFee, freeshipThreshold, palette, standardShippingFee } from "@/constants/palette"
 import { useAuth } from "@/lib/auth-context"
 import { useCart } from "@/lib/cart-context"
@@ -20,16 +24,7 @@ import { formatVnd } from "@/lib/money"
 import { getOffline, isNetworkError, markOffline } from "@/lib/network"
 import { useNetwork } from "@/lib/network-context"
 
-import { AuthButton, AuthField, FormError } from "../account/form"
-
-const PROVINCES = [
-  "Thành phố Hồ Chí Minh",
-  "Thành phố Hà Nội",
-  "Thành phố Đà Nẵng",
-  "Tỉnh Lâm Đồng",
-  "Tỉnh Bình Dương",
-  "Tỉnh Khánh Hòa",
-]
+import { AuthField, FormError } from "../account/form"
 
 const PAYMENTS: { code: PaymentMethod; title: string; copy: string }[] = [
   {
@@ -39,23 +34,18 @@ const PAYMENTS: { code: PaymentMethod; title: string; copy: string }[] = [
   },
   {
     code: "bank_transfer",
-    title: "Chuyển khoản ngân hàng",
+    title: "Chuyển khoản ngân hàng / VietQR",
     copy: "Mã QR giả lập hiện sau khi có mã đơn.",
   },
   {
     code: "ewallet",
-    title: "VNPAY / Ví MoMo",
+    title: "Thanh toán trực tuyến qua VNPAY / Ví MoMo",
     copy: "Mã QR giả lập hiện sau khi có mã đơn.",
   },
 ]
 
 const TERMS_ERROR =
   "Quý khách bắt buộc đồng ý với Điều khoản dịch vụ, Chính sách đổi trả và xử lý dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP trước khi đặt hàng."
-
-function provinceOptions(current: string) {
-  if (!current || PROVINCES.includes(current)) return PROVINCES
-  return [current, ...PROVINCES]
-}
 
 function openPolicy(path: string) {
   void Linking.openURL(`${storefrontUrl}${path}`)
@@ -68,7 +58,7 @@ export function CheckoutScreen() {
   const saved = session?.defaultAddress
   const [fullName, setFullName] = useState(session?.fullName || "")
   const [phone, setPhone] = useState(session?.phone || "")
-  const [province, setProvince] = useState(saved?.province || PROVINCES[0])
+  const [province, setProvince] = useState(saved?.province || defaultProvince)
   const [district, setDistrict] = useState(saved?.district || "")
   const [ward, setWard] = useState(saved?.ward || "")
   const [address, setAddress] = useState(saved?.address || "")
@@ -80,12 +70,15 @@ export function CheckoutScreen() {
   const [submitting, setSubmitting] = useState(false)
   const [shipping, setShipping] = useState<ShippingChoice | null>(null)
   const [shippingReady, setShippingReady] = useState(false)
+  const [shippingAttempt, setShippingAttempt] = useState(0)
+  const [editingAddress, setEditingAddress] = useState(false)
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
+  const addressLabel = [address, ward, district, province].filter(Boolean).join(", ")
 
   const bulky = cart.lines.some((line) => line.bulky)
   const lineKey = cart.lines
     .map((line) => `${line.id}:${line.quantity}:${line.price}:${line.discountAmount || 0}:${line.bulky}`)
     .join("|")
-  const options = provinceOptions(province)
   const subtotal = cart.lines.reduce((sum, line) => sum + line.price * line.quantity, 0)
   const discount = cart.lines.reduce((sum, line) => sum + (line.discountAmount || 0), 0)
   const payable = Math.max(0, subtotal - discount)
@@ -122,7 +115,7 @@ export function CheckoutScreen() {
     return () => {
       active = false
     }
-  }, [session, bulky, lineKey, cart.ready, cart.lines.length])
+  }, [session, bulky, lineKey, cart.ready, cart.lines.length, shippingAttempt])
 
   async function submit() {
     if (!session || cart.lines.length === 0 || submitting) return
@@ -135,7 +128,13 @@ export function CheckoutScreen() {
     if (!shipping) nextErrors.shipping = "Chưa có phí giao từ cửa hàng."
     setErrors(nextErrors)
     setFormError(null)
-    if (Object.keys(nextErrors).length > 0) return
+    if (Object.keys(nextErrors).length > 0) {
+      if (nextErrors.fullName || nextErrors.phone || nextErrors.region || nextErrors.address) {
+        setEditingAddress(true)
+        scroll.current?.scrollTo({ y: 0, animated: true })
+      }
+      return
+    }
 
     setSubmitting(true)
     try {
@@ -165,79 +164,96 @@ export function CheckoutScreen() {
   return (
     <View style={styles.screen}>
       <StackHeader title="Đặt hàng" />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <OfflineBanner />
         {!cart.ready ? <Text style={styles.copy}>Đang tải giỏ hàng.</Text> : null}
         {cart.ready && cart.lines.length === 0 ? <Text style={styles.copy}>Giỏ đang trống.</Text> : null}
         {cart.ready && cart.lines.length > 0 ? (
           <>
             <FormError message={formError} />
-            <Text style={styles.section}>Người nhận</Text>
-            <View style={styles.fieldWrap}>
-              <Text style={styles.label}>Email</Text>
-              <Text style={styles.locked}>{session.email}</Text>
-            </View>
-            <AuthField
-              label="Họ và tên người nhận"
-              value={fullName}
-              onChangeText={setFullName}
-              placeholder="Nguyễn Văn A"
-              error={errors.fullName}
-              autoComplete="name"
-            />
-            <AuthField
-              label="Số điện thoại (VN)"
-              value={phone}
-              onChangeText={setPhone}
-              placeholder="0912 345 678"
-              error={errors.phone}
-              keyboardType="phone-pad"
-              autoComplete="tel"
-            />
-            <Text style={styles.section}>Địa chỉ giao hàng</Text>
-            <Text style={styles.label}>Tỉnh / Thành phố</Text>
-            <View style={styles.provinces}>
-              {options.map((item) => {
-                const selected = item === province
-                return (
-                  <Pressable
-                    key={item}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    onPress={() => setProvince(item)}
-                    style={[styles.province, selected ? styles.provinceOn : null]}
-                  >
-                    <Text style={[styles.provinceText, selected ? styles.provinceTextOn : null]}>{item}</Text>
-                  </Pressable>
-                )
-              })}
-            </View>
-            <AuthField
-              label="Quận / Huyện / TP"
-              value={district}
-              onChangeText={setDistrict}
-              placeholder="Thành phố Thủ Đức"
-              error={errors.region}
-            />
-            <AuthField
-              label="Phường / Xã"
-              value={ward}
-              onChangeText={setWard}
-              placeholder="Phường Linh Trung"
-            />
-            <AuthField
-              label="Địa chỉ cụ thể"
-              value={address}
-              onChangeText={setAddress}
-              placeholder="Số nhà, tên đường"
-              error={errors.address}
-            />
-            <AuthField
-              label="Ghi chú đơn"
-              value={note}
-              onChangeText={setNote}
-              placeholder="Không bắt buộc"
-            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Sửa địa chỉ giao hàng"
+              accessibilityState={{ expanded: editingAddress }}
+              onPress={() => setEditingAddress((open) => !open)}
+              style={styles.addressCard}
+            >
+              <SymbolIcon name="pin" color={palette.accentPressed} />
+              <View style={styles.addressBody}>
+                <Text style={styles.cardTitle}>{[fullName, phone].filter(Boolean).join(" · ") || "Thông tin người nhận"}</Text>
+                <Text style={styles.copy}>{address ? addressLabel : "Thêm địa chỉ giao hàng"}</Text>
+              </View>
+              <Text style={styles.editLabel}>{editingAddress ? "Đóng" : "Sửa"}</Text>
+            </Pressable>
+            {editingAddress ? (
+              <View style={styles.editForm}>
+                <Text style={styles.section}>Người nhận</Text>
+                <View style={styles.fieldWrap}>
+                  <Text style={styles.label}>Email</Text>
+                  <Text style={styles.locked}>{session.email}</Text>
+                </View>
+                <AuthField
+                  label="Họ và tên người nhận"
+                  value={fullName}
+                  onChangeText={setFullName}
+                  placeholder="Nguyễn Văn A"
+                  error={errors.fullName}
+                  autoComplete="name"
+                />
+                <AuthField
+                  label="Số điện thoại (VN)"
+                  value={phone}
+                  onChangeText={setPhone}
+                  placeholder="0912 345 678"
+                  error={errors.phone}
+                  keyboardType="phone-pad"
+                  autoComplete="tel"
+                />
+                <Text style={styles.section}>Địa chỉ giao hàng</Text>
+                <ProvinceField value={province} onChange={setProvince} disabled={offline} />
+                <AuthField
+                  label="Quận / Huyện / TP"
+                  value={district}
+                  onChangeText={setDistrict}
+                  placeholder="Thành phố Thủ Đức"
+                  error={errors.region}
+                />
+                <AuthField
+                  label="Phường / Xã"
+                  value={ward}
+                  onChangeText={setWard}
+                  placeholder="Phường Linh Trung"
+                />
+                <AuthField
+                  label="Địa chỉ cụ thể"
+                  value={address}
+                  onChangeText={setAddress}
+                  placeholder="Số nhà, tên đường"
+                  error={errors.address}
+                />
+                <AuthField
+                  label="Ghi chú đơn"
+                  value={note}
+                  onChangeText={setNote}
+                  placeholder="Không bắt buộc"
+                />
+              </View>
+            ) : null}
+            <Text style={styles.section}>Đơn hàng</Text>
+            {cart.lines.map((line) => (
+              <View key={line.id} style={styles.orderLine}>
+                {line.image ? <Image source={{ uri: line.image }} style={styles.thumb} contentFit="cover" recyclingKey={line.id} /> : <View style={styles.thumb} />}
+                <View style={styles.line}>
+                  <Text style={styles.cardTitle}>
+                    {line.name} × {line.quantity}
+                  </Text>
+                  <Text style={styles.copy}>{formatVnd(line.price * line.quantity)}</Text>
+                  {line.discountAmount ? (
+                    <Text style={styles.save}>Giảm bộ Gear-Finder -{formatVnd(line.discountAmount)}</Text>
+                  ) : null}
+                </View>
+              </View>
+            ))}
 
             <Text style={styles.section}>Vận chuyển</Text>
             {shipping ? (
@@ -251,9 +267,18 @@ export function CheckoutScreen() {
                 <Text style={styles.price}>{shipping.amount === 0 ? "Miễn phí" : formatVnd(shipping.amount)}</Text>
               </View>
             ) : (
-              <Text style={shippingReady ? styles.error : styles.copy}>
-                {shippingReady ? "Chưa có phí giao từ cửa hàng." : "Đang tải phí giao."}
-              </Text>
+              <View style={styles.card}>
+                <Text style={shippingReady && !offline ? styles.error : styles.copy}>
+                  {offline
+                    ? `Phí giao dự tính: ${previewShipping === 0 ? "Miễn phí" : formatVnd(previewShipping)}`
+                    : shippingReady ? "Chưa có phí giao từ cửa hàng." : "Đang tải phí giao."}
+                </Text>
+                {shippingReady && !offline ? (
+                  <Pressable accessibilityRole="button" style={styles.retry} onPress={() => setShippingAttempt((attempt) => attempt + 1)}>
+                    <Text style={styles.editLabel}>Thử lại</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             )}
 
             <Text style={styles.section}>Thanh toán</Text>
@@ -262,8 +287,8 @@ export function CheckoutScreen() {
               return (
                 <Pressable
                   key={item.code}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected }}
                   onPress={() => setPaymentMethod(item.code)}
                   style={[styles.card, selected ? styles.cardOn : null]}
                 >
@@ -273,18 +298,6 @@ export function CheckoutScreen() {
               )
             })}
 
-            <Text style={styles.section}>Đơn hàng</Text>
-            {cart.lines.map((line) => (
-              <View key={line.id} style={styles.line}>
-                <Text style={styles.cardTitle}>
-                  {line.name} × {line.quantity}
-                </Text>
-                <Text style={styles.copy}>{formatVnd(line.price * line.quantity)}</Text>
-                {line.discountAmount ? (
-                  <Text style={styles.save}>Giảm bộ Gear-Finder -{formatVnd(line.discountAmount)}</Text>
-                ) : null}
-              </View>
-            ))}
             <View style={styles.summary}>
               <Row label="Tạm tính" value={formatVnd(subtotal)} />
               {discount > 0 ? <Row label="Giảm bộ Gear-Finder" value={`-${formatVnd(discount)}`} /> : null}
@@ -313,6 +326,8 @@ export function CheckoutScreen() {
             <View style={styles.terms}>
               <Pressable
                 accessibilityRole="checkbox"
+                accessibilityLabel="Đồng ý với điều khoản dịch vụ và chính sách"
+                hitSlop={10}
                 accessibilityState={{ checked: agreeTerms }}
                 onPress={() => setAgreeTerms((current) => !current)}
                 style={[styles.box, agreeTerms ? styles.boxOn : null]}
@@ -336,14 +351,18 @@ export function CheckoutScreen() {
               </Text>
             </View>
             {errors.terms ? <Text style={styles.error}>{errors.terms}</Text> : null}
-            <AuthButton
-              label={submitting ? "Đang đặt hàng..." : "Đặt hàng"}
-              disabled={submitting || offline}
-              onPress={() => void submit()}
-            />
           </>
         ) : null}
       </ScrollView>
+      {cart.ready && cart.lines.length ? (
+        <PurchaseBar
+          total={shipping || offline ? formatVnd(total) : "—"}
+          label={submitting ? "Đang đặt hàng…" : "Đặt hàng"}
+          disabled={submitting || offline || cart.busy || !shippingReady || !shipping}
+          note={(!agreeTerms && errors.terms) || formError}
+          onPress={() => void submit()}
+        />
+      ) : null}
     </View>
   )
 }
@@ -358,6 +377,20 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 }
 
 const styles = StyleSheet.create({
+  scroll: { flex: 1 },
+  addressCard: {
+    flexDirection: "row", alignItems: "center", gap: 10, padding: 12,
+    borderRadius: 10, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card,
+  },
+  addressBody: { flex: 1, gap: 3 },
+  editLabel: { color: palette.accentPressed, fontSize: 14, fontWeight: "800" },
+  editForm: { padding: 12, borderRadius: 10, gap: 10, backgroundColor: palette.card },
+  orderLine: {
+    flexDirection: "row", gap: 8, alignItems: "center",
+    padding: 8, borderRadius: 10, backgroundColor: palette.card,
+  },
+  thumb: { width: 52, height: 52, borderRadius: 6, backgroundColor: palette.background },
+  retry: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
   screen: {
     flex: 1,
     backgroundColor: palette.background,
@@ -394,31 +427,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
-  provinces: {
-    gap: 8,
-  },
-  province: {
-    minHeight: 44,
-    borderRadius: 12,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    borderColor: palette.line,
-    backgroundColor: palette.card,
-    paddingHorizontal: 14,
-    justifyContent: "center",
-  },
-  provinceOn: {
-    borderColor: palette.accent,
-    backgroundColor: palette.soft,
-  },
-  provinceText: {
-    color: palette.text,
-    fontSize: 15,
-  },
-  provinceTextOn: {
-    color: palette.accent,
-    fontWeight: "700",
-  },
   card: {
     backgroundColor: palette.card,
     borderRadius: 16,
@@ -437,11 +445,12 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   price: {
-    color: palette.text,
+    color: palette.accentPressed,
     fontSize: 15,
     fontWeight: "800",
   },
   line: {
+    flex: 1,
     gap: 2,
   },
   save: {

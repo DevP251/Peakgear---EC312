@@ -24,6 +24,7 @@ export function PaymentPanel({
   const [linkPaid, setLinkPaid] = useState(false)
   const [error, setError] = useState("")
   const [openError, setOpenError] = useState("")
+  const [attempt, setAttempt] = useState(0)
   const online = method === "bank_transfer" || method === "ewallet"
   const settled = paid || linkPaid
 
@@ -63,7 +64,7 @@ export function PaymentPanel({
       return () => {
         active = false
       }
-    }, [offline, online, orderId, paid, savedUrl])
+    }, [attempt, offline, online, orderId, paid, savedUrl])
   )
 
   if (method === "cod") {
@@ -91,7 +92,15 @@ export function PaymentPanel({
       <Text style={styles.title}>Thanh toán giả lập</Text>
       <Text style={styles.copy}>Đây là thanh toán giả lập của đồ án, không phải cổng ngân hàng.</Text>
       {settled ? <Text style={styles.paid}>Đơn này đã được thanh toán.</Text> : null}
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
+      {error && !offline && !settled ? (
+        <Pressable accessibilityRole="button" style={styles.button} onPress={() => {
+          setError("")
+          setAttempt((current) => current + 1)
+        }}>
+          <Text style={styles.buttonText}>Thử lại</Text>
+        </Pressable>
+      ) : null}
       {openError ? <Text style={styles.error}>{openError}</Text> : null}
       {!settled && url ? (
         <View style={styles.qr}>

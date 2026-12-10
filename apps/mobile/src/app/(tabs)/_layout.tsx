@@ -8,7 +8,7 @@ import { palette } from "@/constants/palette"
 import { SearchProvider } from "@/lib/search-context"
 
 function showsCatalogHeader(pathname: string) {
-  return pathname !== "/account" && pathname !== "/(tabs)/account"
+  return !["/account", "/(tabs)/account", "/catalog", "/(tabs)/catalog"].includes(pathname)
 }
 
 export default function TabLayout() {

@@ -1,27 +1,9 @@
-import { router } from "expo-router"
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native"
-import { useSafeAreaInsets } from "react-native-safe-area-context"
 
+import { StackHeader } from "@/components/stack-header"
 import { palette } from "@/constants/palette"
 
-export function AuthStackHeader({ title }: { title: string }) {
-  const insets = useSafeAreaInsets()
-  const words = title.split(" ")
-  const last = words.pop() ?? title
-  const lead = words.join(" ")
-
-  return (
-    <View style={[styles.header, { paddingTop: insets.top }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={() => router.back()} style={styles.back}>
-        <Text style={styles.backMark}>‹</Text>
-      </Pressable>
-      <Text style={styles.headerTitle}>
-        {lead ? `${lead} ` : null}
-        <Text style={styles.headerStrong}>{last}</Text>
-      </Text>
-    </View>
-  )
-}
+export { StackHeader as AuthStackHeader }
 
 export function BrandLockup() {
   return (
@@ -59,6 +41,7 @@ export function AuthField({
     <View style={styles.fieldWrap}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
+        accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
@@ -71,14 +54,14 @@ export function AuthField({
         textContentType={secureTextEntry ? "password" : undefined}
         style={[styles.input, error ? styles.inputError : null]}
       />
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
     </View>
   )
 }
 
 export function FormError({ message }: { message: string | null }) {
   if (!message) return null
-  return <Text style={styles.banner}>{message}</Text>
+  return <Text accessibilityLiveRegion="polite" style={styles.banner}>{message}</Text>
 }
 
 export function AuthButton({
@@ -103,32 +86,6 @@ export function AuthButton({
 }
 
 const styles = StyleSheet.create({
-  header: {
-    backgroundColor: palette.card,
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    gap: 4,
-  },
-  back: {
-    alignSelf: "flex-start",
-    minHeight: 36,
-    minWidth: 36,
-    justifyContent: "center",
-  },
-  backMark: {
-    color: palette.text,
-    fontSize: 32,
-    lineHeight: 34,
-    fontWeight: "500",
-  },
-  headerTitle: {
-    color: palette.text,
-    fontSize: 22,
-    fontWeight: "700",
-  },
-  headerStrong: {
-    fontWeight: "800",
-  },
   brand: {
     flexDirection: "row",
     alignItems: "center",
@@ -169,7 +126,9 @@ const styles = StyleSheet.create({
     minHeight: 48,
     borderRadius: 12,
     borderCurve: "continuous",
-    backgroundColor: "#F5F5F5",
+    backgroundColor: palette.background,
+    borderWidth: 1,
+    borderColor: palette.line,
     paddingHorizontal: 14,
     color: palette.text,
     fontSize: 15,
@@ -197,7 +156,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     borderRadius: 12,
     borderCurve: "continuous",
-    backgroundColor: palette.accent,
+    backgroundColor: palette.accentPressed,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -3,6 +3,7 @@ import { router } from "expo-router"
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native"
 
 import { OfflineBanner } from "@/components/offline-banner"
+import { PurchaseBar } from "@/components/purchase-bar"
 import { StackHeader } from "@/components/stack-header"
 import { bulkyShippingFee, freeshipThreshold, palette, standardShippingFee } from "@/constants/palette"
 import { useAuth } from "@/lib/auth-context"
@@ -66,6 +67,7 @@ export function CartScreen() {
             {session ? null : <Text style={styles.copy}>Đăng nhập để thêm vào giỏ.</Text>}
           </View>
         ) : null}
+        {blocks.length ? <Text accessibilityRole="header" style={styles.shop}>PeakGear</Text> : null}
         {blocks.map((block) =>
           block.kind === "finder" ? (
             <FinderBlock
@@ -110,20 +112,12 @@ export function CartScreen() {
             <Row label="Phí vận chuyển dự tính" value={shipping === 0 ? "Miễn phí" : formatVnd(shipping)} />
             <Row label="Tổng thanh toán" value={formatVnd(total)} strong />
             <Text style={styles.vat}>Đã bao gồm thuế VAT (8%)</Text>
-            <Pressable
-              accessibilityRole="button"
-              disabled={offline}
-              onPress={() => {
-                if (offline) return
-                router.push("/checkout")
-              }}
-              style={({ pressed }) => [styles.checkout, offline ? styles.checkoutOff : null, pressed && !offline ? styles.checkoutPressed : null]}
-            >
-              <Text style={styles.checkoutText}>Tiến hành thanh toán</Text>
-            </Pressable>
           </View>
         ) : null}
       </ScrollView>
+      {blocks.length ? (
+        <PurchaseBar total={formatVnd(total)} label={`Mua hàng (${count})`} disabled={offline || cart.busy} onPress={() => router.push("/checkout")} />
+      ) : null}
     </View>
   )
 }
@@ -165,14 +159,14 @@ function LineBlock({
         {variant ? <Text style={styles.copy}>{variant}</Text> : null}
         <Text style={styles.price}>{formatVnd(line.price)}</Text>
         <View style={styles.qtyRow}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Giảm số lượng" disabled={frozen} onPress={() => onQuantity(line.quantity - 1)} style={styles.qty}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Giảm số lượng" disabled={frozen} onPress={() => onQuantity(line.quantity - 1)} style={[styles.qty, frozen && styles.frozen]}>
             <Text style={styles.qtyText}>−</Text>
           </Pressable>
           <Text style={styles.qtyValue}>{line.quantity}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Tăng số lượng" disabled={frozen} onPress={() => onQuantity(line.quantity + 1)} style={styles.qty}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Tăng số lượng" disabled={frozen} onPress={() => onQuantity(line.quantity + 1)} style={[styles.qty, frozen && styles.frozen]}>
             <Text style={styles.qtyText}>+</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" disabled={frozen} onPress={onRemove}>
+          <Pressable accessibilityRole="button" disabled={frozen} onPress={onRemove} style={frozen && styles.frozen}>
             <Text style={styles.remove}>Xóa</Text>
           </Pressable>
         </View>
@@ -198,15 +192,16 @@ function FinderBlock({
     <View style={styles.cardColumn}>
       <Text style={styles.kicker}>BỘ GEAR-FINDER</Text>
       {lines.map((line) => (
-        <View key={line.id} style={styles.finderLine}>
-          <Text style={styles.name}>{line.name}</Text>
-          <Text style={styles.copy}>
-            {line.quantity} × {formatVnd(line.price)}
-          </Text>
+        <View key={line.id} style={styles.bundleItem}>
+          {line.image ? <Image source={{ uri: line.image }} style={styles.bundleThumb} contentFit="cover" recyclingKey={line.id} /> : <View style={styles.bundleThumb} />}
+          <View style={styles.cardBody}>
+            <Text style={styles.name}>{line.name}</Text>
+            <Text style={styles.copy}>{line.quantity} × {formatVnd(line.price)}</Text>
+          </View>
         </View>
       ))}
       {discount > 0 ? <Text style={styles.save}>Đã giảm {formatVnd(discount)}</Text> : null}
-      <Pressable accessibilityRole="button" disabled={frozen} onPress={onRemove}>
+      <Pressable accessibilityRole="button" disabled={frozen} onPress={onRemove} style={frozen && styles.frozen}>
         <Text style={styles.remove}>Xóa bộ</Text>
       </Pressable>
     </View>
@@ -214,6 +209,10 @@ function FinderBlock({
 }
 
 const styles = StyleSheet.create({
+  frozen: { opacity: 0.5 },
+  bundleItem: { flexDirection: "row", alignItems: "center", gap: 8 },
+  bundleThumb: { width: 44, height: 44, borderRadius: 6, backgroundColor: palette.background },
+  shop: { color: palette.text, fontSize: 15, fontWeight: "800", padding: 12, backgroundColor: palette.card },
   screen: {
     flex: 1,
     backgroundColor: palette.background,
@@ -270,7 +269,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   price: {
-    color: palette.text,
+    color: palette.accentPressed,
     fontSize: 15,
     fontWeight: "800",
   },
@@ -316,9 +315,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "800",
   },
-  finderLine: {
-    gap: 2,
-  },
   save: {
     color: palette.success,
     fontSize: 13,
@@ -357,26 +353,5 @@ const styles = StyleSheet.create({
     color: palette.success,
     fontSize: 13,
     fontWeight: "600",
-  },
-  checkout: {
-    minHeight: 48,
-    borderRadius: 12,
-    borderCurve: "continuous",
-    backgroundColor: palette.accent,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16,
-    marginTop: 4,
-  },
-  checkoutPressed: {
-    backgroundColor: palette.accentPressed,
-  },
-  checkoutOff: {
-    opacity: 0.45,
-  },
-  checkoutText: {
-    color: palette.white,
-    fontSize: 15,
-    fontWeight: "800",
   },
 })

@@ -1,4 +1,5 @@
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native"
+import { BottomSheet, RNHostView } from "@expo/ui"
+import { Pressable, StyleSheet, Text, View } from "react-native"
 
 import { palette } from "@/constants/palette"
 
@@ -12,14 +13,21 @@ type CancelOrderDialogProps = {
 
 export function CancelOrderDialog({ visible, busy, error, onKeep, onConfirm }: CancelOrderDialogProps) {
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onKeep}>
-      <View style={styles.backdrop}>
+    <BottomSheet
+      isPresented={visible}
+      onDismiss={onKeep}
+      shouldDismissOnBackPress={!busy}
+      shouldDismissOnClickOutside={!busy}
+      containerColor={palette.card}
+      contentPadding={{ left: 16, right: 16, bottom: 20 }}
+    >
+      <RNHostView matchContents={{ vertical: true }}>
         <View style={styles.card}>
           <Text style={styles.title}>Hủy đơn này?</Text>
           <Text style={styles.copy}>
             Chỉ hủy được khi đơn còn Chờ xác nhận và chưa có vận đơn đang mở.
           </Text>
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
           <View style={styles.actions}>
             <Pressable
               accessibilityRole="button"
@@ -39,28 +47,15 @@ export function CancelOrderDialog({ visible, busy, error, onKeep, onConfirm }: C
             </Pressable>
           </View>
         </View>
-      </View>
-    </Modal>
+      </RNHostView>
+    </BottomSheet>
   )
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(17, 24, 39, 0.6)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 20,
-  },
   card: {
     width: "100%",
-    maxWidth: 420,
-    backgroundColor: palette.card,
-    borderRadius: 24,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    borderColor: palette.line,
-    padding: 20,
+    paddingVertical: 8,
     gap: 12,
   },
   title: {
@@ -80,12 +75,13 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: "row",
-    justifyContent: "flex-end",
+    justifyContent: "space-between",
     gap: 8,
     marginTop: 4,
   },
   keep: {
-    minHeight: 44,
+    flex: 1,
+    minHeight: 48,
     paddingHorizontal: 14,
     borderRadius: 12,
     borderCurve: "continuous",
@@ -101,7 +97,8 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   confirm: {
-    minHeight: 44,
+    flex: 1,
+    minHeight: 48,
     paddingHorizontal: 14,
     borderRadius: 12,
     borderCurve: "continuous",
