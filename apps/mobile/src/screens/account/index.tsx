@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams, useNavigation, type Href } from "expo-router"
-import { useEffect, useState } from "react"
+import { router, useFocusEffect, useLocalSearchParams, useNavigation, type Href } from "expo-router"
+import { useCallback, useEffect, useState } from "react"
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
@@ -9,6 +9,7 @@ import { palette } from "@/constants/palette"
 import { formatAddress, loginFieldErrors } from "@/lib/auth-api"
 import { useAuth } from "@/lib/auth-context"
 import { useNetwork } from "@/lib/network-context"
+import { listCustomerOrders, type OrderBadge, type OrderSummary } from "@/lib/order-api"
 
 import { AuthButton, AuthField, BrandLockup, FormError } from "./form"
 
@@ -20,7 +21,7 @@ function safeReturnTo(value: string | string[] | undefined): string | null {
 
 export function AccountScreen() {
   const { session } = useAuth()
-  if (session) return <SignedIn />
+  if (session) return <SignedIn key={session.id} />
   return <LoginForm />
 }
 
@@ -61,10 +62,10 @@ function LoginForm() {
     >
       <BrandLockup />
       <OfflineBanner />
-      <Text style={styles.title}>Đăng nhập</Text>
+      <Text accessibilityRole="header" style={styles.title}>Đăng nhập</Text>
       <FormError message={formError} />
       <AuthField
-        label="Email"
+        label="Địa chỉ email"
         value={email}
         onChangeText={setEmail}
         placeholder="khachhang@peakgear.vn"
@@ -82,11 +83,12 @@ function LoginForm() {
         autoComplete="current-password"
       />
       <View style={styles.links}>
-        <Pressable accessibilityRole="button" onPress={() => router.push("/forgot-password")}>
+        <Pressable accessibilityRole="button" style={styles.linkButton} onPress={() => router.push("/forgot-password")}>
           <Text style={styles.link}>Quên mật khẩu?</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
+          style={styles.linkButton}
           onPress={() =>
             router.push(returnTo ? { pathname: "/register", params: { returnTo } } : "/register")
           }
@@ -100,6 +102,13 @@ function LoginForm() {
   )
 }
 
+const ORDER_STATES = [
+  { badge: "pending", label: "Chờ xác nhận" },
+  { badge: "shipping", label: "Đang giao" },
+  { badge: "completed", label: "Hoàn tất" },
+  { badge: "cancelled", label: "Đã hủy" },
+] as const
+
 function SignedIn() {
   const { session, logout } = useAuth()
   const { offline } = useNetwork()
@@ -107,6 +116,7 @@ function SignedIn() {
   const insets = useSafeAreaInsets()
   const bottom = useTabClearance()
   const [busy, setBusy] = useState(false)
+  const [orders, setOrders] = useState<OrderSummary[] | null>(null)
   const name = session?.fullName || session?.email || ""
   const initial = (name.trim()[0] || "?").toUpperCase()
   const addressLine = formatAddress(session?.defaultAddress)
@@ -115,6 +125,19 @@ function SignedIn() {
     const setParams = navigation.setParams as unknown as (params: { returnTo: string }) => void
     setParams({ returnTo: "" })
   }, [navigation])
+
+  useFocusEffect(useCallback(() => {
+    let active = true
+    void listCustomerOrders()
+      .then((next) => { if (active) setOrders(next) })
+      .catch(() => { if (active) setOrders(null) })
+    return () => { active = false }
+  }, []))
+
+  const counts = orders?.reduce<Partial<Record<OrderBadge, number>>>((result, order) => {
+    result[order.badge] = (result[order.badge] ?? 0) + 1
+    return result
+  }, {})
 
   async function signOut() {
     setBusy(true)
@@ -126,7 +149,7 @@ function SignedIn() {
   }
 
   return (
-    <View style={[styles.screen, { paddingBottom: bottom }]}>
+    <ScrollView style={styles.signedIn} contentContainerStyle={{ paddingBottom: bottom }}>
       <View style={[styles.me, { paddingTop: insets.top + 20 }]}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{initial}</Text>
@@ -135,6 +158,19 @@ function SignedIn() {
           <Text style={styles.meName}>{name}</Text>
           {session?.email ? <Text style={styles.meEmail}>{session.email}</Text> : null}
         </View>
+      </View>
+      <View style={styles.stats}>
+        {ORDER_STATES.map(({ badge, label }) => (
+          <Pressable
+            accessibilityRole="button"
+            key={badge}
+            style={styles.stat}
+            onPress={() => router.navigate({ pathname: "/orders", params: { status: badge } })}
+          >
+            <Text style={styles.statCount}>{counts ? counts[badge] ?? 0 : "—"}</Text>
+            <Text style={styles.statLabel}>{label}</Text>
+          </Pressable>
+        ))}
       </View>
       {offline ? (
         <View style={styles.banner}>
@@ -152,6 +188,10 @@ function SignedIn() {
           <Text style={styles.menuText}>Đổi mật khẩu</Text>
           <Text style={styles.chevron}>›</Text>
         </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => router.navigate({ pathname: "/orders", params: { status: "all" } })} style={styles.menu}>
+          <Text style={styles.menuText}>Đơn hàng</Text>
+          <Text style={styles.chevron}>›</Text>
+        </Pressable>
       </View>
       <Pressable
         accessibilityRole="button"
@@ -161,7 +201,7 @@ function SignedIn() {
       >
         <Text style={styles.logoutText}>{busy ? "Đang đăng xuất..." : "Đăng xuất"}</Text>
       </Pressable>
-    </View>
+    </ScrollView>
   )
 }
 
@@ -170,6 +210,15 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: palette.card,
   },
+  signedIn: { flex: 1, backgroundColor: palette.background },
+  stats: {
+    marginHorizontal: 16, marginTop: -16, padding: 6, borderRadius: 12,
+    backgroundColor: palette.card, borderWidth: 1, borderColor: palette.line, flexDirection: "row",
+  },
+  stat: { flex: 1, minHeight: 52, alignItems: "center", justifyContent: "center", paddingHorizontal: 2 },
+  statCount: { color: palette.accentPressed, fontSize: 17, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  statLabel: { color: palette.muted, fontSize: 12, textAlign: "center" },
+  linkButton: { minHeight: 44, justifyContent: "center" },
   login: {
     paddingHorizontal: 20,
     gap: 14,
@@ -185,7 +234,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   link: {
-    color: palette.muted,
+    color: palette.accentPressed,
     fontSize: 14,
     fontWeight: "700",
   },
@@ -196,9 +245,9 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   me: {
-    backgroundColor: palette.accent,
+    backgroundColor: palette.accentPressed,
     paddingHorizontal: 20,
-    paddingBottom: 24,
+    paddingBottom: 36,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
@@ -275,7 +324,9 @@ const styles = StyleSheet.create({
     minHeight: 48,
     borderRadius: 12,
     borderCurve: "continuous",
-    backgroundColor: palette.danger,
+    backgroundColor: palette.card,
+    borderWidth: 1,
+    borderColor: palette.line,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -283,7 +334,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   logoutText: {
-    color: palette.white,
+    color: palette.danger,
     fontSize: 15,
     fontWeight: "800",
   },

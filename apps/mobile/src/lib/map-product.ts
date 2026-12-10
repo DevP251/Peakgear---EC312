@@ -117,7 +117,9 @@ export function mapMedusaProduct(product: MedusaCatalogProduct): CatalogProduct 
     null
 
   return {
-    id: catalogId,
+    id: product.id,
+    medusaId: product.id,
+    catalogId,
     handle,
     name: asString(product.title) || catalogId,
     brand: asString(metadata.brand) || "Peakgear",

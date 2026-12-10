@@ -61,6 +61,7 @@ export type OrderSummary = {
   createdAt: string | null
   badge: OrderBadge
   badgeLabel: string
+  paymentState: PaymentState | null
   paymentLabel: string | null
   total: number
   previewTitle: string
@@ -219,6 +220,7 @@ function mapSummary(order: StoreOrder): OrderSummary {
     createdAt,
     badge,
     badgeLabel: BADGE_LABEL[badge],
+    paymentState: paymentState(metadataText(order.metadata, "payment_method"), order.metadata),
     paymentLabel: paymentLabelOf(order),
     total: readAmount(order.total) ?? 0,
     previewTitle: trimmed(first?.product_title) || trimmed(first?.title) || "Sản phẩm",
@@ -281,6 +283,7 @@ function toSummary(order: StoredOrder): OrderSummary {
     createdAt: order.createdAt,
     badge: order.badge,
     badgeLabel: order.badgeLabel,
+    paymentState: order.paymentState,
     paymentLabel: order.paymentLabel,
     total: order.total,
     previewTitle: order.previewTitle,
@@ -356,25 +359,43 @@ async function hydrateItems(items: StoreLine[] | null | undefined) {
   }
 }
 
-async function fetchStoredOrders(): Promise<StoredOrder[]> {
-  const { orders } = await sdk.store.order.list({
-    fields: ORDER_FIELDS,
-    limit: 50,
-    order: "-created_at",
-  })
-  const rows = (orders || []).flatMap((order) => (order.id ? [order] : []))
+class OrderSessionChanged extends Error {}
+
+async function assertOrderSession(customerId: string | null) {
+  if (await readCustomerId() !== customerId) throw new OrderSessionChanged("Phiên đăng nhập đã thay đổi.")
+}
+
+async function fetchStoredOrders(customerId: string | null): Promise<StoredOrder[]> {
+  const pageSize = 50
+  const rows = new Map<string, StoreOrder>()
+  for (let offset = 0; ; offset += pageSize) {
+    await assertOrderSession(customerId)
+    const { orders, count } = await sdk.store.order.list({
+      fields: ORDER_FIELDS,
+      limit: pageSize,
+      offset,
+      order: "-created_at",
+    })
+    const page = orders ?? []
+    const before = rows.size
+    for (const order of page) if (order.id) rows.set(order.id, order)
+    if (page.length < pageSize || offset + page.length >= count || rows.size === before) break
+  }
+  await assertOrderSession(customerId)
+  const stored = [...rows.values()]
   try {
-    await hydrateItems(rows.flatMap((order) => order.items || []))
+    await hydrateItems(stored.flatMap((order) => order.items || []))
   } catch (error) {
     if (!isNetworkError(error)) throw error
   }
-  return rows.map((order) => mapStored(order))
+  return stored.map(mapStored)
 }
 
 export async function listCustomerOrders(): Promise<OrderSummary[]> {
+  const customerId = await readCustomerId()
   try {
-    const stored = await fetchStoredOrders()
-    const customerId = await readCustomerId()
+    const stored = await fetchStoredOrders(customerId)
+    await assertOrderSession(customerId)
     if (customerId) {
       try {
         await saveOrders(customerId, stored)
@@ -386,8 +407,8 @@ export async function listCustomerOrders(): Promise<OrderSummary[]> {
     return stored.map(toSummary)
   } catch (error) {
     if (!isNetworkError(error)) throw orderReadError(error)
+    await assertOrderSession(customerId)
     markOffline()
-    const customerId = await readCustomerId()
     const cached = customerId ? await readOrders<StoredOrder>(customerId) : null
     if (!cached) throw new Error("Chưa có đơn đã lưu trên máy.")
     return cached.map(toSummary)

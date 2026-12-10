@@ -2,7 +2,7 @@ let offline = false
 const listeners = new Set<(value: boolean) => void>()
 
 const NETWORK_MESSAGE =
-  /network request failed|failed to fetch|network error|internet connection|unable to resolve host|econnrefused|enotfound|etimedout|timeout|aborted|offline/i
+  /network request failed|failed to fetch|fetch failed|network error|unexpected end of stream|connection reset|internet connection|unable to resolve host|econnrefused|enotfound|etimedout|timeout|aborted|offline/i
 
 export function getOffline() {
   return offline

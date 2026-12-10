@@ -31,7 +31,7 @@ export function FinderQuiz({
 
   return (
     <View style={styles.screen}>
-      <ScrollView style={styles.fill} contentContainerStyle={styles.content}>
+      <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingBottom: bottom }]}>
         <Text style={styles.kicker}>
           Bước {index + 1} / {steps.length}
         </Text>
@@ -41,28 +41,28 @@ export function FinderQuiz({
         <Text style={styles.title}>{current.title}</Text>
         <Text style={styles.hint}>{current.hint}</Text>
         <StepOptions step={current} answers={answers} onChange={onChange} />
-      </ScrollView>
-      <View style={[styles.footer, { paddingBottom: bottom }]}>
-        {index > 0 ? (
-          <Pressable accessibilityRole="button" onPress={() => setStep(index - 1)} style={styles.back}>
-            <Text style={styles.backText}>Quay lại</Text>
+        <View style={styles.footer}>
+          {index > 0 ? (
+            <Pressable accessibilityRole="button" onPress={() => setStep(index - 1)} style={styles.back}>
+              <Text style={styles.backText}>Quay lại</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            disabled={!canContinue}
+            onPress={() => {
+              if (!canContinue) return
+              if (last) onFinish()
+              else setStep(index + 1)
+            }}
+            style={[styles.next, !canContinue ? styles.nextOff : null]}
+          >
+            <Text style={[styles.nextText, !canContinue ? styles.nextTextOff : null]}>
+              {last ? "Xem kết quả" : "Tiếp tục"}
+            </Text>
           </Pressable>
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          disabled={!canContinue}
-          onPress={() => {
-            if (!canContinue) return
-            if (last) onFinish()
-            else setStep(index + 1)
-          }}
-          style={[styles.next, !canContinue ? styles.nextOff : null]}
-        >
-          <Text style={[styles.nextText, !canContinue ? styles.nextTextOff : null]}>
-            {last ? "Xem kết quả" : "Tiếp tục"}
-          </Text>
-        </Pressable>
-      </View>
+        </View>
+      </ScrollView>
     </View>
   )
 }
@@ -100,7 +100,7 @@ function StepOptions({
   }
 
   return (
-    <View style={styles.options}>
+    <View style={[styles.options, step.mode === "multi" && styles.chips]}>
       {step.options.map((option) => {
         const selected =
           step.mode === "multi"
@@ -182,6 +182,7 @@ const styles = StyleSheet.create({
   options: {
     gap: 8,
   },
+  chips: { flexDirection: "row", flexWrap: "wrap" },
   sectionTitle: {
     color: palette.text,
     fontSize: 15,
@@ -208,13 +209,12 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   optionTextOn: {
+    color: palette.accentPressed,
     fontWeight: "800",
   },
   footer: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
     gap: 8,
-    backgroundColor: palette.background,
+    paddingTop: 4,
   },
   back: {
     minHeight: 40,

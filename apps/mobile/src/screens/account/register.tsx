@@ -83,7 +83,7 @@ export function RegisterScreen() {
           autoComplete="tel"
         />
         <AuthField
-          label="Email"
+          label="Địa chỉ email"
           value={form.email}
           onChangeText={(email) => patch({ email })}
           placeholder="khachhang@peakgear.vn"
@@ -132,7 +132,7 @@ export function RegisterScreen() {
         </View>
         {errors.agreeTerms ? <Text style={styles.error}>{errors.agreeTerms}</Text> : null}
         <AuthButton
-          label={submitting ? "Đang tạo tài khoản..." : "Tạo tài khoản"}
+          label={submitting ? "Đang khởi tạo tài khoản…" : "Hoàn tất đăng ký"}
           disabled={submitting}
           onPress={() => void submit()}
         />

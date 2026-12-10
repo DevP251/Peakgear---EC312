@@ -2,7 +2,16 @@
 
 Tiền vẫn là `vnd`, số nguyên.
 
+## Chưa xử lý
+
+Chưa có bug được ghi nhận còn mở.
+
 ## Đã xử lý
+
+Ghi ngày 10/12/2026.
+
+- [x] Mobile: tìm kiếm chuyển sang tab Sản phẩm
+- [x] Mobile Gear-Finder: trùng lựa chọn và React key khi bấm Đổi món
 
 Ghi ngày 9/12/2026.
 
@@ -63,3 +72,19 @@ Xem hàng và làm quiz không cần đăng nhập. Thêm món lẻ, combo và b
 Đăng nhập tài khoản nào thì hiện giỏ mở của tài khoản đó. `GET /store/customers/me/cart` trả `cart_id` của giỏ chưa hoàn tất mới nhất, hoặc `null`. Storefront xóa id đang nhớ khi đổi session, rồi tải giỏ của khách vừa đăng nhập. Tài khoản chưa có giỏ thì giỏ trống. Đăng nhập lại tài khoản cũ thì thấy món của tài khoản đó.
 
 Tạo giỏ mới thì `transferCart` gắn `customer_id` ngay. Checkout vẫn gọi `transferCart`. Xóa cả giỏ xóa các dòng trên server trước khi quên id. Giỏ cũ chưa gắn `customer_id` không được gán cho người đăng nhập sau.
+
+## Mobile Gear-Finder: trùng lựa chọn và React key khi bấm Đổi món
+
+Mobile dùng ID Medusa làm định danh sản phẩm, giữ `catalog_id` riêng. Catalog API loại bản ghi lặp cùng ID trước khi đưa vào state và ghi cache. Hai sản phẩm Medusa khác nhau có cùng `catalog_id` vẫn được phân biệt, nên không cùng bị đánh dấu đang chọn.
+
+Cache cũ được chuẩn hóa khi đọc bằng tập variant ID vì snapshot cũ không lưu ID Medusa. Thành phần combo dùng ID Medusa. Key và trạng thái chọn trong Gear-Finder dùng định danh sản phẩm đã chuẩn hóa.
+
+Kiểm thử hồi quy `node scripts/test-finder-identity.cjs` trong `apps/mobile` và TypeScript đã đạt. Lint không có lỗi, còn 19 cảnh báo ở code hiện có. Chưa kiểm chứng trực tiếp trên Android với catalog của phiên báo lỗi; chưa xác định nguồn dữ liệu trùng của phiên đó.
+
+## Mobile: tìm kiếm chuyển sang tab Sản phẩm
+
+Thanh tìm kiếm chung xử lý Enter/phím Search: bỏ khoảng trắng hai đầu từ khóa, đóng bàn phím và chuyển sang tab Sản phẩm. Nếu đang ở tab Sản phẩm thì cập nhật tại chỗ. Từ khóa dùng chung qua SearchContext; bộ lọc và cách sắp xếp hiện tại được giữ. Từ khóa rỗng hiển thị danh mục theo bộ lọc; không khớp thì hiện trạng thái không có kết quả.
+
+Trang chủ giữ danh sách sản phẩm tiêu biểu và combo, không lọc các khối này theo từ khóa tìm kiếm.
+
+Đã kiểm tra handler với router và bàn phím giả lập: giữ từ khóa, trim, điều hướng, từ khóa rỗng và không điều hướng lại trên tab Sản phẩm. TypeScript đạt; lint có 0 lỗi và 19 cảnh báo hiện có. Chưa kiểm chứng thao tác trực tiếp trên Android.

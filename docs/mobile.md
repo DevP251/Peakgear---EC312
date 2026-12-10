@@ -50,13 +50,13 @@ Luật tiền, nhóm trang bị, bộ giảm 10%, combo, phí giao và metadata 
 
 Trang chủ, danh mục, chi tiết sản phẩm và chi tiết combo đọc catalog trong bộ nhớ. Catalog được nạp từ SQLite trước, rồi `GET /store/products` và danh sách combo ghi đè khi có mạng. Kéo để tải lại trên trang chủ gọi lại server.
 
-Danh mục lọc, sắp xếp và tìm trên mảng đã tải. Combo là một sản phẩm `metadata.kind = "combo"`, một dòng giá cố định, không đổi thành phần và không vào quiz.
+Danh mục lọc, sắp xếp và tìm trên mảng đã tải. Panel bên phải cho chọn bộ sưu tập, khoảng giá, thương hiệu và chỉ còn hàng; thay đổi chỉ có hiệu lực khi bấm Áp dụng. Thẻ sản phẩm nhiều biến thể mở chi tiết để chọn phân loại trước khi thêm giỏ. Combo là một sản phẩm `metadata.kind = "combo"`, một dòng giá cố định, không đổi thành phần và không vào quiz.
 
 ### 3.2. Gear-Finder
 
 Quiz và bộ lọc nằm trong `src/lib/finder.ts`. Câu hỏi không gọi API riêng. Kết quả lọc trên catalog đang có trong máy.
 
-Tab bộ chỉ hiện từ 3 nhóm. Mỗi nhóm mặc định món còn hàng, rồi giá `vnd` cao nhất. Đổi món bằng dải ngang trong nhóm. Món hết hàng vẫn bấm được trên dải đó. Web thì khóa món hết hàng.
+Tab bộ chỉ hiện từ 3 nhóm. Mỗi nhóm mặc định món còn hàng, rồi giá `vnd` cao nhất. Bộ hiển thị thành danh sách dọc; nút Đổi món mở các lựa chọn trong cùng nhóm, mỗi lần mở một nhóm. Món hết hàng vẫn hiển thị nhưng không chọn được. Lựa chọn được giữ khi chuyển giữa hai tab kết quả.
 
 Tab bộ tính tạm giảm 10% trên máy để khách xem trước. Số này chưa phải giá giỏ. Thêm bộ vẫn gọi `POST /store/carts/:id/bundles`. Giỏ chỉ nhận adjustment `finder-bundle` do server ghi.
 
@@ -72,7 +72,7 @@ Màn đặt hàng điền sẵn địa chỉ Việt Nam và số điện thoại
 
 Đặt hàng gắn đúng option giao, mở payment session `pp_system_default` và hoàn tất giỏ. VAT 8% chỉ là dòng giải thích, không cộng vào tổng.
 
-Màn xác nhận hiện mã đơn, dòng hàng, phí giao và tổng. COD không có QR. Chuyển khoản và ví có QR và nút mở `STOREFRONT_URL/pay/mock` bằng trình duyệt. App không dựng lại trang giả lập.
+Màn xác nhận hiện mã đơn, dòng hàng, phí giao và tổng. COD không có QR. Chuyển khoản và ví có QR và nút mở `STOREFRONT_URL/pay/mock` bằng trình duyệt. Khi quay lại app, màn đơn tải lại trạng thái; nếu đã thanh toán thì cập nhật nhãn tiền và ẩn QR cùng nút mở trang. Badge giao hàng không đổi theo trạng thái thanh toán. App không dựng lại trang giả lập.
 
 ### 3.4. Tài khoản và đơn hàng
 
@@ -80,7 +80,7 @@ Màn xác nhận hiện mã đơn, dòng hàng, phí giao và tổng. COD không
 
 Tab Tài khoản khi đã đăng nhập hiện tên và mở hồ sơ. Hồ sơ sửa tên, số điện thoại Việt Nam và một địa chỉ giao mặc định, ghi lên khách Medusa. Đổi mật khẩu gọi `POST /store/customers/me/password`.
 
-Tab Đơn hàng liệt kê đơn của đúng khách. Mỗi đơn có badge giao hàng và một nhãn tiền: Chưa thanh toán, Đã thanh toán, hoặc Thanh toán khi nhận hàng. Màn chi tiết đọc một đơn. Hủy chỉ khi badge còn Chờ xác nhận, qua `POST /store/orders/:id/cancel`. Hộp thoại do app vẽ, có nút giữ đơn và nút xác nhận hủy.
+Tab Đơn hàng liệt kê đơn của đúng khách, có bộ lọc trạng thái. Mỗi đơn có badge giao hàng và một nhãn tiền: Chưa thanh toán, Đã thanh toán, hoặc Thanh toán khi nhận hàng. Màn chi tiết đọc một đơn. Hủy chỉ khi badge còn Chờ xác nhận, qua `POST /store/orders/:id/cancel`. Bảng xác nhận trượt từ dưới dùng `@expo/ui`, có nút giữ đơn và nút xác nhận hủy.
 
 ## 4. Khác với web
 
@@ -90,8 +90,18 @@ Tab Đơn hàng liệt kê đơn của đúng khách. Mỗi đơn có badge giao
 | JWT | SDK lưu trên trình duyệt | `expo-secure-store` |
 | Mã giỏ | `localStorage` | SQLite `cart_id` |
 | Xem trước giảm 10% | Lấy từ giỏ server | Tab bộ còn tính tạm trên máy |
-| Món hết hàng trong bộ | Không chọn được | Dải ngang vẫn bấm được |
+| Món hết hàng trong bộ | Không chọn được | Không chọn được |
 | Hóa đơn VAT | Có trên checkout | Không có form |
 | Thanh toán giả lập | Trang `/pay/mock` ngay trên web | Mở trang web bằng trình duyệt |
 | Đặt lại mật khẩu | Có trang `/account/reset-password` | Chỉ có màn quên mật khẩu |
 | Thông báo đẩy | Không có | Không có |
+
+## 5. Đối chiếu giao diện và kiểm tra ngày 10/12/2026
+
+Khung, bố cục và ngôn ngữ thiết kế theo [bảng màn hình](./previews/mobile-screen-previews.html) và [prototype tương tác](./previews/mobile-shell.html). Nội dung, dữ liệu và nghiệp vụ theo các trang storefront tương ứng. Nhãn trong preview phân biệt màn trong app, trạng thái của một màn và trang mở trên web; reset mật khẩu và thanh toán giả lập vẫn mở trên web.
+
+- Đã đồng bộ header, năm tab, thẻ sản phẩm, bộ lọc, chi tiết sản phẩm/combo, quiz và kết quả Gear-Finder, giỏ, checkout, xác nhận, đơn hàng và các màn tài khoản.
+- TypeScript và lint mobile đã chạy qua; lint còn 19 cảnh báo quy tắc Medusa về `Error`, không có lỗi.
+- Prototype đã qua 16 kiểm tra tương tác, gồm bộ lọc, đổi món, mất mạng, điều khoản, đặt hàng, thanh toán và hủy đơn.
+- Pixel 7 đã kiểm tra catalog thực; các thao tác tài khoản, giỏ, đặt COD, lỗi phí giao, snapshot mất mạng và hủy đơn dùng server fixture local, không ghi đơn lên cửa hàng thật.
+- Kiểm tra còn dở từ phiên trước đã hoàn tất: đơn chuyển khoản fixture 455.000 đ mở Chrome từ app, xác nhận thanh toán, quay lại app tự hiện Đã thanh toán, ẩn QR và nút mở trang, giữ badge Chờ xác nhận. Đây là kiểm tra vòng đời màn hình với API fixture; không thay thế kiểm thử backend thanh toán.

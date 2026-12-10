@@ -2,6 +2,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useState, type Rea
 
 import { fetchCatalogProducts, fetchCombos } from "@/lib/catalog-api"
 import { readJson, writeJson } from "@/lib/db"
+import { normalizeCatalog } from "@/lib/normalize-catalog"
 import { isNetworkError, markOffline, markOnline } from "@/lib/network"
 import type { CatalogProduct, Combo } from "@/lib/types"
 
@@ -52,7 +53,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         readJson<Combo[]>("combos"),
       ])
       if (cancelled) return
-      if (cachedProducts) setProducts(cachedProducts)
+      if (cachedProducts) setProducts(normalizeCatalog(cachedProducts))
       if (cachedCombos) setCombos(cachedCombos)
       setReady(true)
       try {

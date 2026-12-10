@@ -1,9 +1,10 @@
 import { Image } from "expo-image"
 import { useLocalSearchParams } from "expo-router"
 import { useState } from "react"
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native"
 
 import { OfflineBanner } from "@/components/offline-banner"
+import { PurchaseBar } from "@/components/purchase-bar"
 import { StackHeader } from "@/components/stack-header"
 import { palette } from "@/constants/palette"
 import { useCart } from "@/lib/cart-context"
@@ -29,7 +30,7 @@ export function ComboScreen() {
 
   return (
     <View style={styles.screen}>
-      <StackHeader title="Combo" />
+      <StackHeader title="Combo" overImage={Boolean(combo)} />
       {!combo ? (
         <View style={styles.empty}>
           {catalog.ready ? (
@@ -39,55 +40,54 @@ export function ComboScreen() {
           )}
         </View>
       ) : (
-        <ScrollView style={styles.fill} contentContainerStyle={styles.content}>
-          <OfflineBanner />
-          {combo.image ? (
-            <Image source={{ uri: combo.image }} style={styles.image} contentFit="cover" />
-          ) : (
-            <View style={styles.image} />
-          )}
-          <Text style={styles.kicker}>{ACTIVITY_LABEL[combo.activity] || combo.activity}</Text>
-          <Text style={styles.title}>{combo.title}</Text>
-          {combo.subtitle ? <Text style={styles.copy}>{combo.subtitle}</Text> : null}
-          <Text style={styles.price}>{formatVnd(combo.price)}</Text>
-          {combo.discountPercentage > 0 ? (
-            <Text style={styles.save}>
-              Tiết kiệm {combo.discountPercentage}% so với mua lẻ ({formatVnd(combo.originalPrice)})
-            </Text>
-          ) : null}
-          <Text style={styles.copy}>{combo.description}</Text>
-          <Text style={styles.section}>Thành phần</Text>
-          {combo.components.map((component) => (
-            <View key={`${component.productId}-${component.name}`} style={styles.component}>
-              {component.image ? (
-                <Image source={{ uri: component.image }} style={styles.thumb} contentFit="cover" />
-              ) : (
-                <View style={styles.thumb} />
-              )}
-              <View style={styles.componentBody}>
-                <Text style={styles.componentName}>{component.name}</Text>
-                <Text style={styles.copy}>
-                  Số lượng {component.quantity} · {formatVnd(component.price)}
+        <>
+          <ScrollView style={styles.fill}>
+            {combo.image ? (
+              <Image source={{ uri: combo.image }} style={styles.image} contentFit="cover" />
+            ) : (
+              <View style={styles.image} />
+            )}
+            <View style={styles.content}>
+              <OfflineBanner />
+              <Text style={styles.kicker}>Combo giá cố định · {ACTIVITY_LABEL[combo.activity] || combo.activity}</Text>
+              <Text style={styles.price}>{formatVnd(combo.price)}</Text>
+              <Text style={styles.title}>{combo.title}</Text>
+              {combo.subtitle ? <Text style={styles.copy}>{combo.subtitle}</Text> : null}
+              {combo.discountPercentage > 0 ? (
+                <Text style={styles.save}>
+                  Tiết kiệm {combo.discountPercentage}% so với mua lẻ ({formatVnd(combo.originalPrice)})
                 </Text>
-              </View>
+              ) : null}
+              <Text style={styles.copy}>{combo.description}</Text>
+              <Text style={styles.section}>Thành phần</Text>
+              {combo.components.map((component) => (
+                <View key={`${component.productId}-${component.name}`} style={styles.component}>
+                  {component.image ? (
+                    <Image source={{ uri: component.image }} style={styles.thumb} contentFit="cover" />
+                  ) : (
+                    <View style={styles.thumb} />
+                  )}
+                  <View style={styles.componentBody}>
+                    <Text style={styles.componentName}>{component.name}</Text>
+                    <Text style={styles.copy}>
+                      Số lượng {component.quantity} · {formatVnd(component.price)}
+                    </Text>
+                  </View>
+                </View>
+              ))}
             </View>
-          ))}
-          <Pressable
-            accessibilityRole="button"
+          </ScrollView>
+          <PurchaseBar
+            label={combo.isAvailable ? "Thêm vào giỏ" : "Hết bộ để bán"}
             disabled={!canAdd}
+            note={note}
             onPress={() => {
               void cart.addVariant(combo.variantId).then((result) => {
                 setNote(result.ok ? "Đã thêm combo vào giỏ" : result.message)
               })
             }}
-            style={[styles.button, !canAdd ? styles.buttonOff : null]}
-          >
-            <Text style={[styles.buttonText, !canAdd ? styles.buttonTextOff : null]}>
-              {combo.isAvailable ? "Thêm combo vào giỏ" : "Hết bộ để bán"}
-            </Text>
-          </Pressable>
-          {note ? <Text style={styles.copy}>{note}</Text> : null}
-        </ScrollView>
+          />
+        </>
       )}
     </View>
   )
@@ -102,6 +102,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
+    backgroundColor: palette.card,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    marginTop: -10,
     padding: 16,
     gap: 10,
   },
@@ -113,9 +117,7 @@ const styles = StyleSheet.create({
   },
   image: {
     width: "100%",
-    height: 240,
-    borderRadius: 18,
-    borderCurve: "continuous",
+    height: 280,
     backgroundColor: palette.card,
   },
   kicker: {
@@ -131,7 +133,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   price: {
-    color: palette.text,
+    color: palette.accentPressed,
     fontSize: 22,
     fontWeight: "800",
   },
@@ -177,25 +179,5 @@ const styles = StyleSheet.create({
     color: palette.text,
     fontSize: 14,
     fontWeight: "700",
-  },
-  button: {
-    minHeight: 48,
-    borderRadius: 12,
-    borderCurve: "continuous",
-    backgroundColor: palette.accent,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 8,
-  },
-  buttonOff: {
-    backgroundColor: palette.line,
-  },
-  buttonText: {
-    color: palette.white,
-    fontSize: 15,
-    fontWeight: "800",
-  },
-  buttonTextOff: {
-    color: palette.muted,
   },
 })

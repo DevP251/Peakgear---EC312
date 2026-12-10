@@ -2,6 +2,7 @@ import { medusaPublishableKey } from "@/lib/env"
 import { isComboIndex, mapCombo, type RawComboProduct } from "@/lib/map-combo"
 import { mapMedusaProduct, type MedusaCatalogProduct } from "@/lib/map-product"
 import { sdk } from "@/lib/medusa"
+import { normalizeCatalog } from "@/lib/normalize-catalog"
 import type { CatalogProduct, Combo } from "@/lib/types"
 
 const PAGE_SIZE = 50
@@ -91,7 +92,7 @@ export async function fetchCatalogProducts(): Promise<CatalogProduct[]> {
     offset += batch.length
   }
 
-  return products
+  return normalizeCatalog(products)
 }
 
 async function listRaw(query: {

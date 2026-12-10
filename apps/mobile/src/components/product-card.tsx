@@ -3,21 +3,13 @@ import { router } from "expo-router"
 import { useState } from "react"
 import { Pressable, StyleSheet, Text, View } from "react-native"
 
+import { SymbolIcon } from "@/components/symbol-icon"
 import { palette } from "@/constants/palette"
 import { useCart } from "@/lib/cart-context"
 import { formatVnd } from "@/lib/money"
 import { useNetwork } from "@/lib/network-context"
 
-export function ProductCard({
-  id,
-  name,
-  brand,
-  price,
-  thumbnail,
-  stock,
-  variantId,
-  width,
-}: {
+export function ProductCard({ id, name, brand, price, thumbnail, stock, variantId, requiresVariant, width }: {
   id: string
   name: string
   brand: string
@@ -25,113 +17,60 @@ export function ProductCard({
   thumbnail: string
   stock: number
   variantId: string | null
+  requiresVariant: boolean
   width: number
 }) {
-  const cart = useCart()
+  const { addVariant, busy } = useCart()
   const { offline } = useNetwork()
   const [note, setNote] = useState<string | null>(null)
-  const canAdd = Boolean(variantId) && stock > 0 && !cart.busy && !offline
+  const canAdd = stock > 0 && !busy && !offline && (requiresVariant || Boolean(variantId))
+  const openProduct = () => router.push({ pathname: "/product/[id]", params: { id } })
 
   return (
     <View style={[styles.card, { width }]}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={name}
-        onPress={() => router.push({ pathname: "/product/[id]", params: { id } })}
-      >
-        {thumbnail ? (
-          <Image source={{ uri: thumbnail }} style={styles.image} contentFit="cover" recyclingKey={id} />
-        ) : (
-          <View style={styles.image} />
-        )}
-        <Text style={styles.brand} numberOfLines={1}>
-          {brand}
-        </Text>
-        <Text style={styles.name} numberOfLines={2}>
-          {name}
-        </Text>
-        <Text style={styles.price}>{formatVnd(price)}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={name} onPress={openProduct}>
+        <View style={styles.frame}>
+          {thumbnail ? <Image source={{ uri: thumbnail }} style={styles.image} contentFit="contain" recyclingKey={id} /> : null}
+        </View>
+        <View style={styles.body}>
+          <Text style={styles.meta} numberOfLines={1}>{brand}</Text>
+          <Text style={styles.name} numberOfLines={2}>{name}</Text>
+          <Text style={styles.price}>{formatVnd(price)}</Text>
+          <Text style={styles.meta}>{stock > 0 ? "Còn hàng" : "Hết hàng"}</Text>
+        </View>
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Thêm ${name} vào giỏ`}
+        accessibilityLabel={requiresVariant ? `Chọn phân loại ${name}` : `Thêm ${name} vào giỏ`}
+        accessibilityState={{ disabled: !canAdd }}
         disabled={!canAdd}
         onPress={() => {
-          if (!variantId) return
-          void cart.addVariant(variantId).then((result) => {
-            setNote(result.ok ? "Đã thêm vào giỏ" : result.message)
-          })
+          if (requiresVariant) openProduct()
+          else if (variantId) void addVariant(variantId).then((result) => setNote(result.ok ? "Đã thêm vào giỏ" : result.message))
         }}
-        style={[styles.button, !canAdd ? styles.buttonOff : null]}
+        style={[styles.button, { top: width - 54 }, !canAdd && styles.disabled]}
       >
-        <Text style={[styles.buttonText, !canAdd ? styles.buttonTextOff : null]}>
-          {stock > 0 ? "Thêm vào giỏ" : "Hết hàng"}
-        </Text>
+        <SymbolIcon name="plus" color={canAdd ? palette.white : palette.muted} size={22} />
       </Pressable>
-      {note ? (
-        <Text style={styles.note} numberOfLines={2}>
-          {note}
-        </Text>
-      ) : null}
+      {note ? <Text accessibilityLiveRegion="polite" style={styles.note}>{note}</Text> : null}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: palette.card,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    borderColor: palette.line,
-    padding: 10,
-    gap: 8,
+    backgroundColor: palette.card, borderRadius: 12, borderWidth: 1, borderColor: palette.line, overflow: "hidden",
   },
-  image: {
-    width: "100%",
-    height: 132,
-    borderRadius: 12,
-    borderCurve: "continuous",
-    backgroundColor: palette.background,
-  },
-  brand: {
-    color: palette.muted,
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  name: {
-    color: palette.text,
-    fontSize: 14,
-    lineHeight: 18,
-    fontWeight: "700",
-    minHeight: 36,
-  },
-  price: {
-    color: palette.text,
-    fontSize: 15,
-    fontWeight: "800",
-  },
+  frame: { width: "100%", aspectRatio: 1, backgroundColor: palette.card },
+  image: { flex: 1 },
+  body: { padding: 10, gap: 4 },
+  meta: { color: palette.muted, fontSize: 12, fontWeight: "600" },
+  name: { color: palette.text, fontSize: 14, lineHeight: 18, fontWeight: "700", minHeight: 36 },
+  price: { color: palette.accentPressed, fontSize: 15, fontWeight: "800", fontVariant: ["tabular-nums"] },
   button: {
-    minHeight: 36,
-    borderRadius: 10,
-    borderCurve: "continuous",
-    backgroundColor: palette.accent,
-    alignItems: "center",
-    justifyContent: "center",
+    position: "absolute", right: 8, width: 44, height: 44, borderRadius: 22,
+    backgroundColor: palette.accentPressed, alignItems: "center", justifyContent: "center",
   },
-  buttonOff: {
-    backgroundColor: palette.line,
-  },
-  buttonText: {
-    color: palette.white,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  buttonTextOff: {
-    color: palette.muted,
-  },
-  note: {
-    color: palette.muted,
-    fontSize: 12,
-  },
+  disabled: { backgroundColor: palette.line },
+  note: { color: palette.muted, fontSize: 12, paddingHorizontal: 10, paddingBottom: 8 },
 })

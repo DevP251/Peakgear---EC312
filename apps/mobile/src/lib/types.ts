@@ -36,6 +36,8 @@ export type CatalogVariant = {
 
 export type CatalogProduct = {
   id: string
+  medusaId?: string
+  catalogId?: string
   handle: string
   name: string
   brand: string

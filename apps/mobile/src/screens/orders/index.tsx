@@ -1,8 +1,9 @@
 import { Image } from "expo-image"
-import { router, useFocusEffect } from "expo-router"
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router"
 import { memo, useCallback, useState } from "react"
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native"
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
 
+import { OrderStatusBadge } from "@/components/order-status-badge"
 import { OfflineBanner } from "@/components/offline-banner"
 import { useTabClearance } from "@/components/peak-tab-bar"
 import { palette } from "@/constants/palette"
@@ -25,6 +26,7 @@ const FILTERS = [
   { id: "pending", label: "Chờ xác nhận" },
   { id: "shipping", label: "Đang giao" },
   { id: "completed", label: "Hoàn tất" },
+  { id: "cancelled", label: "Đã hủy" },
 ] as const
 
 type FilterId = (typeof FILTERS)[number]["id"]
@@ -36,11 +38,29 @@ function matchesFilter(badge: OrderBadge, filter: FilterId) {
 
 export function OrdersScreen() {
   const { session } = useAuth()
+  const bottom = useTabClearance()
+  if (session) return <OrderHistory key={session.id} />
+  return (
+    <View style={[styles.guest, { paddingBottom: bottom }]}>
+      <Text style={styles.copy}>Đăng nhập để xem đơn của tài khoản này.</Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.navigate({ pathname: "/account", params: { returnTo: "/orders" } })}
+        style={styles.login}
+      >
+        <Text style={styles.loginText}>Đăng nhập</Text>
+      </Pressable>
+    </View>
+  )
+}
+
+function OrderHistory() {
   const { offline } = useNetwork()
   const bottom = useTabClearance()
   const [orders, setOrders] = useState<OrderSummary[]>([])
-  const [filter, setFilter] = useState<FilterId>("all")
-  const [loading, setLoading] = useState(false)
+  const { status } = useLocalSearchParams<{ status?: FilterId }>()
+  const filter = FILTERS.find((item) => item.id === status)?.id ?? "all"
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [cancelId, setCancelId] = useState<string | null>(null)
   const [canceling, setCanceling] = useState(false)
@@ -61,13 +81,12 @@ export function OrdersScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (!session) return
       void load()
-    }, [session, load])
+    }, [load])
   )
 
-  const openOrder = useCallback((id: string) => {
-    router.push({ pathname: "/order/[id]", params: { id } })
+  const openOrder = useCallback((id: string, payment = false) => {
+    router.push({ pathname: "/order/[id]", params: payment ? { id, payment: "1" } : { id } })
   }, [])
 
   const askCancel = useCallback((id: string) => {
@@ -92,6 +111,7 @@ export function OrdersScreen() {
     setCancelError(null)
     try {
       await cancelCustomerOrder(cancelId)
+      setOrders((current) => current.map((order) => order.id === cancelId ? { ...order, badge: "cancelled", badgeLabel: "Đã hủy" } : order))
       setCancelId(null)
       await load()
     } catch (err: unknown) {
@@ -100,18 +120,6 @@ export function OrdersScreen() {
       setCanceling(false)
     }
   }, [cancelId, canceling, load])
-
-  if (!session) {
-    return (
-      <View style={[styles.guest, { paddingBottom: bottom }]}>
-        <Text style={styles.title}>Đơn hàng</Text>
-        <Text style={styles.copy}>Đăng nhập để xem đơn của tài khoản này.</Text>
-        <Pressable accessibilityRole="button" onPress={() => router.navigate("/account")} style={styles.login}>
-          <Text style={styles.loginText}>Đăng nhập</Text>
-        </Pressable>
-      </View>
-    )
-  }
 
   const visible = orders.filter((order) => matchesFilter(order.badge, filter))
   const emptyLabel = loading
@@ -126,13 +134,14 @@ export function OrdersScreen() {
     <View style={styles.screen}>
       <FlatList
         data={visible}
+        refreshing={loading}
+        onRefresh={() => void load()}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ padding: 16, paddingBottom: bottom }}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={styles.title}>Đơn hàng</Text>
             <OfflineBanner />
-            <View style={styles.chips}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
               {FILTERS.map((item) => {
                 const selected = filter === item.id
                 return (
@@ -140,14 +149,14 @@ export function OrdersScreen() {
                     key={item.id}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
-                    onPress={() => setFilter(item.id)}
+                    onPress={() => router.setParams({ status: item.id })}
                     style={[styles.chip, selected ? styles.chipOn : null]}
                   >
                     <Text style={[styles.chipText, selected ? styles.chipTextOn : null]}>{item.label}</Text>
                   </Pressable>
                 )
               })}
-            </View>
+            </ScrollView>
             {error && orders.length > 0 ? <Text style={styles.error}>{error}</Text> : null}
           </View>
         }
@@ -180,18 +189,20 @@ const OrderCard = memo(function OrderCard({
 }: {
   order: OrderSummary
   canCancel: boolean
-  onOpen: (id: string) => void
+  onOpen: (id: string, payment?: boolean) => void
   onCancel: (id: string) => void
 }) {
   const dateLabel = formatOrderDate(order.createdAt)
+  const showCancel = order.badge === "pending"
+  const showPayment = order.badge !== "cancelled" && order.paymentState === "unpaid"
   return (
     <View style={styles.card}>
       <Pressable accessibilityRole="button" onPress={() => onOpen(order.id)} style={styles.cardBody}>
         <View style={styles.cardTop}>
-          <Text style={styles.code}>{order.code}</Text>
-          <Text style={styles.pill}>{order.badgeLabel}</Text>
+          <View><Text style={styles.code}>PeakGear</Text><Text style={styles.copy}>{order.code}</Text></View>
+          <OrderStatusBadge state={order.badge} label={order.badgeLabel} />
         </View>
-        {order.paymentLabel ? <Text style={styles.pill}>{order.paymentLabel}</Text> : null}
+        {order.paymentLabel ? <OrderStatusBadge state={order.paymentState} label={order.paymentLabel} /> : null}
         {dateLabel ? <Text style={styles.copy}>{dateLabel}</Text> : null}
         <View style={styles.preview}>
           {order.previewImage ? (
@@ -214,24 +225,32 @@ const OrderCard = memo(function OrderCard({
           <Text style={styles.total}>{formatVnd(order.total)}</Text>
         </View>
       </Pressable>
-      {order.badge === "pending" ? (
-        <Pressable
-          accessibilityRole="button"
-          disabled={!canCancel}
-          onPress={() => {
-            if (!canCancel) return
-            onCancel(order.id)
-          }}
-          style={[styles.cancel, canCancel ? null : styles.cancelOff]}
-        >
-          <Text style={styles.cancelText}>Hủy đơn</Text>
-        </Pressable>
+      {showCancel || showPayment ? (
+        <View style={styles.actions}>
+          {showCancel ? (
+            <Pressable accessibilityRole="button" disabled={!canCancel} onPress={() => onCancel(order.id)} style={[styles.cancel, !canCancel && styles.cancelOff]}>
+              <Text style={styles.cancelText}>Hủy đơn</Text>
+            </Pressable>
+          ) : null}
+          {showPayment ? (
+            <Pressable accessibilityRole="button" disabled={!canCancel} onPress={() => onOpen(order.id, true)} style={[styles.pay, !canCancel && styles.cancelOff]}>
+              <Text style={styles.payText}>Thanh toán</Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
     </View>
   )
 })
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "flex-end", paddingHorizontal: 12, paddingBottom: 10 },
+  pay: {
+    minHeight: 44, borderRadius: 8, paddingHorizontal: 12,
+    justifyContent: "center", alignItems: "center", backgroundColor: palette.accentPressed,
+  },
+  payText: { fontWeight: "800", color: palette.white },
+  filters: { flexDirection: "row", gap: 4, backgroundColor: palette.card, borderRadius: 8 },
   screen: {
     flex: 1,
     backgroundColor: palette.background,
@@ -241,35 +260,23 @@ const styles = StyleSheet.create({
     backgroundColor: palette.background,
     padding: 20,
     gap: 12,
-    justifyContent: "center",
+    justifyContent: "flex-start",
   },
   header: {
     gap: 12,
     marginBottom: 12,
   },
-  title: {
-    color: palette.text,
-    fontSize: 28,
-    fontWeight: "800",
-  },
-  chips: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
   chip: {
-    minHeight: 34,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: palette.line,
+    minHeight: 48,
+    paddingHorizontal: 10,
+    borderBottomWidth: 2,
+    borderColor: "transparent",
     backgroundColor: palette.card,
     alignItems: "center",
     justifyContent: "center",
   },
   chipOn: {
-    backgroundColor: palette.ink,
-    borderColor: palette.ink,
+    borderColor: palette.accent,
   },
   chipText: {
     color: palette.text,
@@ -277,7 +284,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   chipTextOn: {
-    color: palette.white,
+    color: palette.accentPressed,
   },
   card: {
     backgroundColor: palette.card,
@@ -301,17 +308,6 @@ const styles = StyleSheet.create({
     color: palette.text,
     fontSize: 16,
     fontWeight: "800",
-  },
-  pill: {
-    overflow: "hidden",
-    alignSelf: "flex-start",
-    color: palette.text,
-    backgroundColor: palette.yellow,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    fontSize: 13,
-    fontWeight: "700",
   },
   preview: {
     flexDirection: "row",

@@ -80,7 +80,7 @@ export function ChangePasswordScreen() {
           autoComplete="new-password"
         />
         <AuthField
-          label="Nhập lại"
+          label="Xác nhận mật khẩu mới"
           value={confirmPassword}
           onChangeText={setConfirmPassword}
           placeholder="Nhập lại mật khẩu mới"
