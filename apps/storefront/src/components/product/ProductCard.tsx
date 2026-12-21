@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Product } from "@/types/storefront";
 import { useCart } from "@/lib/cart-context";
+import { RatingStars } from "./RatingStars";
 
 interface ProductCardProps {
   product: Product;
@@ -108,6 +109,7 @@ export function ProductCard({ product }: ProductCardProps) {
               {productTitle}
             </h3>
           </Link>
+          <RatingStars rating={product.rating} count={product.reviewCount} />
         </div>
 
         {/* Price & Action Row */}

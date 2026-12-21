@@ -156,6 +156,8 @@ export function HomeScreen() {
                 variantId={sellableVariantId(product)}
                 requiresVariant={product.variants.length > 1}
                 width={cardWidth}
+                rating={product.rating}
+                reviewCount={product.reviewCount}
               />
             ))}
           </View>

@@ -137,7 +137,7 @@ CLOUDINARY_API_KEY=api_key
 CLOUDINARY_API_SECRET=api_secret
 ```
 
-`PROJECT_REF` và `PASSWORD` lấy từ Supabase (Connection string, pooler vùng `ap-southeast-1`). Ba biến `CLOUDINARY_*` lấy từ Cloudinary Dashboard. Không commit file `.env`.
+`PROJECT_REF` và `PASSWORD` lấy từ Supabase (Connection string, pooler vùng `ap-southeast-1`). Ba biến `CLOUDINARY_*` lấy từ Cloudinary Dashboard. Mail gửi bằng Gmail SMTP: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` là app password, `SMTP_FROM`. Đăng nhập Google trên web cần `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` (local: `http://localhost:3000/account/google/callback`). Không commit file `.env`.
 
 Storefront — tạo `apps/storefront/.env.local`:
 
@@ -174,7 +174,7 @@ Turborepo chạy song song backend và storefront.
 
 | Dịch vụ | Địa chỉ |
 | --- | --- |
-| Admin Dashboard | http://localhost:9000/app |
+| Admin Dashboard | http://localhost:9000/app. Mặc định mở Dashboard; có Combo, widget hoàn tiền và xóa đơn đã hủy |
 | Backend API | http://localhost:9000 |
 | Web Storefront | http://localhost:8000 |
 

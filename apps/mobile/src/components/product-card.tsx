@@ -3,13 +3,14 @@ import { router } from "expo-router"
 import { useState } from "react"
 import { Pressable, StyleSheet, Text, View } from "react-native"
 
+import { RatingStars } from "@/components/rating-stars"
 import { SymbolIcon } from "@/components/symbol-icon"
 import { palette } from "@/constants/palette"
 import { useCart } from "@/lib/cart-context"
 import { formatVnd } from "@/lib/money"
 import { useNetwork } from "@/lib/network-context"
 
-export function ProductCard({ id, name, brand, price, thumbnail, stock, variantId, requiresVariant, width }: {
+export function ProductCard({ id, name, brand, price, thumbnail, stock, variantId, requiresVariant, width, rating, reviewCount }: {
   id: string
   name: string
   brand: string
@@ -19,6 +20,8 @@ export function ProductCard({ id, name, brand, price, thumbnail, stock, variantI
   variantId: string | null
   requiresVariant: boolean
   width: number
+  rating?: number
+  reviewCount?: number
 }) {
   const { addVariant, busy } = useCart()
   const { offline } = useNetwork()
@@ -35,6 +38,7 @@ export function ProductCard({ id, name, brand, price, thumbnail, stock, variantI
         <View style={styles.body}>
           <Text style={styles.meta} numberOfLines={1}>{brand}</Text>
           <Text style={styles.name} numberOfLines={2}>{name}</Text>
+          <RatingStars rating={rating} count={reviewCount} />
           <Text style={styles.price}>{formatVnd(price)}</Text>
           <Text style={styles.meta}>{stock > 0 ? "Còn hàng" : "Hết hàng"}</Text>
         </View>

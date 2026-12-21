@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
 import { PasswordInput } from './PasswordInput'
+import { GoogleAuthButton } from './GoogleAuthButton'
 
 export function CustomerLoginView() {
   const router = useRouter()
@@ -184,6 +185,8 @@ export function CustomerLoginView() {
                   {submitting ? 'Đang xác thực...' : 'Đăng nhập'}
                 </button>
               </form>
+
+              <GoogleAuthButton returnTo={returnTo.startsWith('/') ? returnTo : '/account'} />
 
               <div className="mt-6 pt-5 border-t border-[#CBD5E1] flex items-center justify-between text-xs text-[#64748B]">
                 <Link href="/collections/all" className="hover:text-[#111827] font-medium">

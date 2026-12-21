@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { Product, Bundle, ProductVariant } from "@/types/storefront";
 import { useCart } from "@/lib/cart-context";
 import { BundleCard } from "@/components/bundle/BundleCard";
+import { ProductReviewsPanel } from "@/components/product/ProductReviewsPanel";
+import { RatingStars } from "@/components/product/RatingStars";
 
 interface ProductDetailViewProps {
   product: Product;
@@ -182,6 +184,9 @@ export function ProductDetailView({ product, relatedBundles }: ProductDetailView
                 <h1 className="text-2xl sm:text-3xl font-black text-[#111827] tracking-tight mb-4 leading-snug">
                   {productTitle}
                 </h1>
+                <div className="mb-4">
+                  <RatingStars rating={product.rating} count={product.reviewCount} />
+                </div>
 
                 {/* Price Box */}
                 <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] mb-6">
@@ -406,6 +411,10 @@ export function ProductDetailView({ product, relatedBundles }: ProductDetailView
               </div>
             </div>
           </div>
+        </div>
+
+        <div className="mb-12">
+          <ProductReviewsPanel productId={product.medusaId || product.id} />
         </div>
 
         {/* SECTION "COMPLETE YOUR KIT / HOÀN THIỆN BỘ TRANG BỊ CỦA BẠN" */}

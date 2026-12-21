@@ -85,6 +85,7 @@ function finderDiscount(line: StoreLine): number {
 export function mapStoreLines(items: StoreLine[] | null | undefined): CartLine[] {
   const lines: CartLine[] = []
   for (const line of items || []) {
+    if (!line.id) continue
     const price = readAmount(line.unit_price)
     if (price == null) continue
     const name = line.product_title || line.variant?.product?.title || line.title || "Sản phẩm"

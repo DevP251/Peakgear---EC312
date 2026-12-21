@@ -52,6 +52,8 @@ export type CatalogProduct = {
   images: string[]
   variants: CatalogVariant[]
   specFilters: SpecFilters | null
+  rating?: number
+  reviewCount?: number
 }
 
 export type ComboActivity = "hiking" | "trekking" | "camping"
@@ -80,6 +82,8 @@ export type Combo = {
   discountPercentage: number
   isAvailable: boolean
   components: ComboComponent[]
+  rating?: number
+  reviewCount?: number
 }
 
 export type CartLine = {

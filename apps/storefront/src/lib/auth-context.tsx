@@ -17,6 +17,8 @@ interface AuthContextValue {
   isCustomer: boolean
   loginCustomer: (email: string, password: string) => Promise<SafeUserSession>
   registerCustomer: (payload: RegisterCustomerPayload) => Promise<SafeUserSession>
+  startGoogleLogin: (returnTo?: string) => Promise<void>
+  completeGoogleLogin: (query: Record<string, string>) => Promise<{ session: SafeUserSession; returnTo: string }>
   updateProfile: (patch: UpdateProfilePayload) => Promise<SafeUserSession>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   logout: () => Promise<void>
@@ -56,6 +58,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return safeSession
   }, [])
 
+  const startGoogleLogin = useCallback(async (returnTo = '/account') => {
+    await storeApi.startGoogleLogin(returnTo)
+  }, [])
+
+  const completeGoogleLogin = useCallback(async (query: Record<string, string>) => {
+    const result = await storeApi.completeGoogleLogin(query)
+    setSession(result.session)
+    return result
+  }, [])
+
   const updateProfile = useCallback(
     async (patch: UpdateProfilePayload) => {
       if (!session) throw new Error('Vui lòng đăng nhập để cập nhật hồ sơ.')
@@ -88,6 +100,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isCustomer: session?.role === 'customer',
         loginCustomer,
         registerCustomer,
+        startGoogleLogin,
+        completeGoogleLogin,
         updateProfile,
         changePassword,
         logout,

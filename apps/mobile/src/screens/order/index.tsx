@@ -1,7 +1,7 @@
 import { Image } from "expo-image"
 import { router, useFocusEffect } from "expo-router"
 import { useCallback, useRef, useState, type ComponentRef } from "react"
-import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
+import { AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { OrderStatusBadge } from "@/components/order-status-badge"
@@ -12,11 +12,12 @@ import { palette } from "@/constants/palette"
 import { formatVnd } from "@/lib/money"
 import { getOffline } from "@/lib/network"
 import { useNetwork } from "@/lib/network-context"
-import { cancelCustomerOrder, getCustomerOrder, type CustomerOrder } from "@/lib/order-api"
+import { cancelCustomerOrder, formatOrderDate, getCustomerOrder, type CustomerOrder, type OrderTracking } from "@/lib/order-api"
 import type { CartLine } from "@/lib/types"
 
 import { CancelOrderDialog } from "./cancel-dialog"
 import { PaymentPanel } from "./payment-panel"
+import { ReturnPanel } from "./return-panel"
 
 type OrderBlock =
   | { kind: "line"; key: string; line: CartLine }
@@ -124,6 +125,7 @@ export function OrderScreen({ id, placed, focusPayment }: { id: string; placed: 
         ref={scroll}
         style={styles.fill}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+        keyboardShouldPersistTaps="handled"
       >
         <OfflineBanner />
         {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -159,6 +161,7 @@ export function OrderScreen({ id, placed, focusPayment }: { id: string; placed: 
                 <OrderLine key={block.key} line={block.line} />
               )
             )}
+            {order.tracking.length > 0 ? <TrackingBlock rows={order.tracking} /> : null}
             <View style={styles.summary}>
               <Row label="Tạm tính" value={formatVnd(order.subtotal)} />
               {order.finderDiscount > 0 ? (
@@ -168,7 +171,7 @@ export function OrderScreen({ id, placed, focusPayment }: { id: string; placed: 
               <Row label="Tổng thanh toán" value={formatVnd(order.total)} strong />
               <Text style={styles.vat}>Đã bao gồm thuế VAT (8%). VAT không cộng thêm.</Text>
             </View>
-            {order.badge !== "cancelled" ? (
+            {order.badge !== "cancelled" && order.paymentState !== "refunded" ? (
               <View
                 onLayout={({ nativeEvent }) => {
                   if (!focusPayment || didFocusPayment.current) return
@@ -183,6 +186,23 @@ export function OrderScreen({ id, placed, focusPayment }: { id: string; placed: 
                   savedUrl={order.paymentUrl || ""}
                 />
               </View>
+            ) : null}
+            {order.badge !== "cancelled" ? (
+              <ReturnPanel
+                orderId={order.id}
+                badge={order.badge}
+                lines={order.lines}
+                onRequested={() => {
+                  void getCustomerOrder(order.id)
+                    .then((next) => {
+                      setOrder(next)
+                      setError(null)
+                    })
+                    .catch((err: unknown) => {
+                      setError(err instanceof Error && err.message ? err.message : "Không tải được đơn hàng.")
+                    })
+                }}
+              />
             ) : null}
             {placed ? (
               <Pressable
@@ -269,6 +289,36 @@ function FinderLines({ lines }: { lines: CartLine[] }) {
         </View>
       ))}
       {discount > 0 ? <Text style={styles.save}>Đã giảm {formatVnd(discount)}</Text> : null}
+    </View>
+  )
+}
+
+function TrackingBlock({ rows }: { rows: OrderTracking[] }) {
+  return (
+    <View style={styles.summary}>
+      <Text style={styles.strong}>Vận đơn</Text>
+      {rows.map((row, index) => {
+        const shippedLabel = formatOrderDate(row.shippedAt)
+        const deliveredLabel = formatOrderDate(row.deliveredAt)
+        return (
+          <View key={`${row.trackingNumber}-${index}`} style={styles.trackingRow}>
+            {row.trackingNumber ? <Text style={styles.name}>{row.trackingNumber}</Text> : null}
+            {shippedLabel ? <Text style={styles.copy}>Gửi ngày {shippedLabel}</Text> : null}
+            {deliveredLabel ? <Text style={styles.copy}>Giao ngày {deliveredLabel}</Text> : null}
+            {row.trackingUrl ? (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => {
+                  if (!row.trackingUrl) return
+                  void Linking.openURL(row.trackingUrl)
+                }}
+              >
+                <Text style={styles.trackLink}>Theo dõi vận đơn</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        )
+      })}
     </View>
   )
 }
@@ -412,6 +462,14 @@ const styles = StyleSheet.create({
     color: palette.success,
     fontSize: 13,
     fontWeight: "600",
+  },
+  trackingRow: {
+    gap: 4,
+  },
+  trackLink: {
+    color: palette.accentPressed,
+    fontSize: 13,
+    fontWeight: "800",
   },
   error: {
     color: palette.danger,

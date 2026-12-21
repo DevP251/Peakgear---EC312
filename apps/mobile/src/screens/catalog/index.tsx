@@ -14,8 +14,9 @@ import { COLLECTIONS, EMPTY_FILTERS, FilterPanel, PRICE_RANGES, type CatalogFilt
 
 const SORTS = [
   { id: "newest", label: "Mới nhất" },
-  { id: "price_asc", label: "Giá: Thấp đến cao" },
-  { id: "price_desc", label: "Giá: Cao đến thấp" },
+  { id: "price_asc", label: "Giá thấp" },
+  { id: "price_desc", label: "Giá cao" },
+  { id: "rating", label: "Đánh giá" },
 ] as const
 
 type SortId = (typeof SORTS)[number]["id"]
@@ -62,7 +63,10 @@ export function CatalogScreen() {
       return matchesQuery(`${product.name} ${product.brand} ${product.categoryName} ${product.handle}`, query)
     })
     if (sort === "newest") return matches
-    return matches.sort((left, right) => sort === "price_asc" ? left.price - right.price : right.price - left.price)
+    if (sort === "rating") {
+      return matches.toSorted((left, right) => (right.rating ?? 0) - (left.rating ?? 0))
+    }
+    return matches.toSorted((left, right) => sort === "price_asc" ? left.price - right.price : right.price - left.price)
   }, [filters, priceRange, products, query, sort])
 
   const selectedLabels = [
@@ -123,6 +127,8 @@ export function CatalogScreen() {
               variantId={sellableVariantId(item)}
               requiresVariant={item.variants.length > 1}
               width={cardWidth}
+              rating={item.rating}
+              reviewCount={item.reviewCount}
             />
           )}
         />

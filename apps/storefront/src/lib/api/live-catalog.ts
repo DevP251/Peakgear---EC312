@@ -8,6 +8,7 @@ import {
   type CatalogQuery,
 } from "./mock-adapter"
 import { mapMedusaProduct, type MedusaCatalogProduct } from "./map-medusa-product"
+import { applyReviewSummaries, listReviewSummaries } from "@/lib/medusa-reviews"
 import { sdk } from "./sdk"
 
 const PRODUCT_FIELDS = [
@@ -112,25 +113,33 @@ export function loadLiveCatalog(): Promise<Product[]> {
   return catalogPromise
 }
 
+async function catalogWithRatings() {
+  const [products, summaries] = await Promise.all([
+    loadLiveCatalog(),
+    listReviewSummaries().catch(() => []),
+  ])
+  return applyReviewSummaries(products, summaries, (product) => product.medusaId || product.id)
+}
+
 export const liveCatalog = {
   async getProducts(params?: CatalogQuery) {
-    return queryProductList(await loadLiveCatalog(), params)
+    return queryProductList(await catalogWithRatings(), params)
   },
 
   async getProductByHandle(handle: string): Promise<Product | null> {
-    return findCatalogProduct(await loadLiveCatalog(), handle)
+    return findCatalogProduct(await catalogWithRatings(), handle)
   },
 
   async getCollectionBrands(collection?: string) {
-    return queryCollectionBrands(await loadLiveCatalog(), collection)
+    return queryCollectionBrands(await catalogWithRatings(), collection)
   },
 
   async previewFinderMatch(answers: Record<string, unknown>) {
-    return previewFinderOnCatalog(await loadLiveCatalog(), answers)
+    return previewFinderOnCatalog(await catalogWithRatings(), answers)
   },
 
   async submitFinderAnswers(answers: Record<string, unknown>): Promise<FinderRecommendations> {
-    const rec = recommendFinderOnCatalog(await loadLiveCatalog(), answers)
+    const rec = recommendFinderOnCatalog(await catalogWithRatings(), answers)
     if (rec.id) recentRecommendations.set(rec.id, rec)
     return rec
   },
@@ -138,7 +147,7 @@ export const liveCatalog = {
   async getFinderRecommendationsById(id: string): Promise<FinderRecommendations> {
     const found = recentRecommendations.get(id)
     if (found) return found
-    const fallback = recommendFinderOnCatalog(await loadLiveCatalog(), {})
+    const fallback = recommendFinderOnCatalog(await catalogWithRatings(), {})
     fallback.id = id
     fallback.isFallback = true
     recentRecommendations.set(id, fallback)

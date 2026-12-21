@@ -2,6 +2,7 @@ import { Image } from "expo-image"
 import { router } from "expo-router"
 import { Pressable, StyleSheet, Text, View } from "react-native"
 
+import { RatingStars } from "@/components/rating-stars"
 import { palette } from "@/constants/palette"
 import { formatVnd } from "@/lib/money"
 import type { Combo } from "@/lib/types"
@@ -23,6 +24,7 @@ export function ComboCard({ combo, width }: { combo: Combo; width: number }) {
       <Text style={styles.title} numberOfLines={2}>
         {combo.title}
       </Text>
+      <RatingStars rating={combo.rating} count={combo.reviewCount} />
       <Text style={styles.price}>{formatVnd(combo.price)}</Text>
       {combo.discountPercentage > 0 ? (
         <Text style={styles.save}>Tiết kiệm {combo.discountPercentage}%</Text>

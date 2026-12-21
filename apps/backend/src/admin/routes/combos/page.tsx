@@ -92,6 +92,7 @@ const CombosPage = () => {
 export const config = defineRouteConfig({
   label: "Combo",
   icon: Tag,
+  rank: 1,
 })
 
 export default CombosPage

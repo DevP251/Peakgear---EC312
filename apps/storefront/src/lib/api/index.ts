@@ -8,13 +8,22 @@ import {
 import {
   cancelMedusaCustomerOrder,
   changeMedusaPassword,
+  getMedusaOrderReturnState,
   getMedusaSession,
   listMedusaCustomerOrders,
+  requestMedusaOrderReturn,
   loginMedusaCustomer,
   logoutMedusaCustomer,
   registerMedusaCustomer,
+  startGoogleLogin,
+  completeGoogleLogin,
   updateMedusaProfile,
 } from '@/lib/medusa-customer'
+import {
+  createProductReview,
+  getProductReviewEligibility,
+  getProductReviews,
+} from '@/lib/medusa-reviews'
 
 export const storeApi = {
   getProducts: liveCatalog.getProducts,
@@ -31,10 +40,17 @@ export const storeApi = {
   calculateCartTotals,
   loginCustomer: loginMedusaCustomer,
   registerCustomer: registerMedusaCustomer,
+  startGoogleLogin,
+  completeGoogleLogin,
   getSession: getMedusaSession,
   logout: logoutMedusaCustomer,
   updateProfile: updateMedusaProfile,
   changePassword: changeMedusaPassword,
   getCustomerOrders: listMedusaCustomerOrders,
   cancelCustomerOrder: cancelMedusaCustomerOrder,
+  getOrderReturnState: getMedusaOrderReturnState,
+  requestOrderReturn: requestMedusaOrderReturn,
+  getProductReviews,
+  getProductReviewEligibility,
+  createProductReview,
 }

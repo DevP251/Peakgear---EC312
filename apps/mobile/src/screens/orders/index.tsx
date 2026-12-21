@@ -194,7 +194,10 @@ const OrderCard = memo(function OrderCard({
 }) {
   const dateLabel = formatOrderDate(order.createdAt)
   const showCancel = order.badge === "pending"
-  const showPayment = order.badge !== "cancelled" && order.paymentState === "unpaid"
+  const onlineUnpaid =
+    (order.paymentMethod === "bank_transfer" || order.paymentMethod === "ewallet") &&
+    order.paymentState === "unpaid"
+  const showPayment = order.badge !== "cancelled" && onlineUnpaid
   return (
     <View style={styles.card}>
       <Pressable accessibilityRole="button" onPress={() => onOpen(order.id)} style={styles.cardBody}>

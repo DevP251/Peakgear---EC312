@@ -4,9 +4,17 @@ Tiền vẫn là `vnd`, số nguyên.
 
 ## Chưa xử lý
 
-Chưa có bug được ghi nhận còn mở.
+Không còn mục đang mở.
 
 ## Đã xử lý
+
+Ghi ngày 19/12/2026. Năm mục dưới đã xong. Phần mô tả là hành vi hiện tại, không phải việc còn phải sửa.
+
+- [x] App: đơn COD không còn nút thanh toán
+- [x] Web: đơn online chưa trả mở lại được QR
+- [x] Hủy vận đơn giữ badge Chờ xác nhận
+- [x] `returned` và `partially_returned` có badge riêng
+- [x] Chi tiết đơn hiện mã vận đơn
 
 Ghi ngày 10/12/2026.
 
@@ -24,6 +32,36 @@ Ghi ngày 8/12/2026. Năm mục dưới đã xong. Phần mô tả là hành vi 
 - [x] Hủy đơn dùng popup của trang
 - [x] Link thanh toán giả lập mở đúng cổng
 - [x] Thêm vào giỏ bắt buộc đăng nhập
+
+## App: đơn COD không còn nút thanh toán
+
+Khách chọn COD rồi đặt hàng. Spec ghi COD không có QR, nhãn tiền là **Thanh toán khi nhận hàng**.
+
+Tab Đơn hàng chỉ hiện nút **Thanh toán** khi `payment_method` là `bank_transfer` hoặc `ewallet`, `paymentState` là `unpaid`, và đơn chưa hủy. Đơn COD giữ nhãn **Thanh toán khi nhận hàng**. Màn chi tiết COD chỉ còn dòng thanh toán khi nhận hàng, không có mã QR.
+
+Snapshot SQLite map lại `paymentState` từ `paymentMethod` khi đọc, không tin nhãn đã lưu nếu còn đọc được phương thức.
+
+## Web: đơn online chưa trả mở lại được QR
+
+Đơn được tạo khi bấm đặt hàng, trước bước QR. Chuyển khoản và VNPAY/MoMo hiện QR trên `/checkout/success` và `/order/confirmed`. Khách thoát trang đó thì đơn vẫn còn, nhãn tiền **Chưa thanh toán**.
+
+Lịch sử đơn web làm giống app. Đơn `bank_transfer` hoặc `ewallet` chưa `paid` và chưa hủy hiện nút **Thanh toán**. Bấm nút hoặc mở **Chi tiết** thì gắn panel QR, gọi lại `POST /store/orders/:id/mock-payment-link`. Mỗi lần mở lại phát token mới, QR cũ hết hiệu lực. COD và đơn đã trả không xin link.
+
+## Hủy vận đơn giữ badge Chờ xác nhận
+
+Admin hủy fulfillment trên Medusa Admin thì `fulfillment_status` thành `canceled`. Đơn vẫn `pending` và admin tạo vận đơn mới được.
+
+Mapper web và app chỉ coi đơn `canceled` / `cancelled` là **Đã hủy**. `fulfillment_status === "canceled"` khi đơn còn `pending` hiện **Chờ xác nhận**. Nút hủy của khách hiện lại. `POST /store/orders/:id/cancel` vẫn cho hủy vì `order.status` còn `pending` và không còn vận đơn mở.
+
+## `returned` và `partially_returned` có badge riêng
+
+Mapper badge nhận hủy, trả hàng, hoàn tất, đang giao, đã xác nhận, còn lại là chờ xác nhận. `returned` hiện **Đã trả hàng**. `partially_returned` hiện **Trả một phần**. Tab lọc trên app giữ như cũ. Đơn trả hàng vẫn thấy ở **Tất cả**.
+
+## Chi tiết đơn hiện mã vận đơn
+
+Admin Mark as shipped nhập được tracking number. Web và app lấy fulfillment cùng `labels.tracking_number` và `labels.tracking_url`. Store API chỉ trả field nằm trong `allowed`, nên `/store/orders` và `/store/orders/:id` cho phép các field fulfillment và label đó.
+
+Chi tiết đơn web và app hiện khối **Vận đơn** khi vận đơn chưa hủy, đã ship, và đã có mã hoặc link. Có `tracking_url` thì bấm mở được. Có `delivered_at` thì hiện ngày giao. Chưa ship thì không hiện khối này. App ghi các field đó vào snapshot đơn để đọc khi mất mạng.
 
 ## Bỏ tài khoản mẫu
 

@@ -35,7 +35,7 @@ Layout gốc bọc toàn bộ trang bằng `AuthProvider` và `CartProvider`, r�
 
 ## 2. Trạng thái trên trình duyệt
 
-Server Next giữ một promise catalog trong tiến trình. Lần tải đầu gọi `GET /store/products`, mỗi trang 50 sản phẩm, các trang sau chạy cùng lúc và mỗi đợt tối đa 4 request. Các lần render sau trong cùng tiến trình dùng lại mảng đó. Refresh trang quiz vẫn đúng vì server gửi lại mảng cùng query trên URL.
+Server Next giữ một promise catalog trong tiến trình. Lần tải đầu gọi `GET /store/products`, mỗi trang 50 sản phẩm, các trang sau chạy cùng lúc và mỗi đợt tối đa 4 request. Các lần render sau trong cùng tiến trình dùng lại mảng đó. Điểm nhận xét được gắn sau cache này, bằng `GET /store/reviews/summaries`, để nhận xét mới hiện mà không phải xóa catalog. Refresh trang quiz vẫn đúng vì server gửi lại mảng cùng query trên URL.
 
 Trình duyệt giữ bốn thứ:
 
@@ -44,6 +44,7 @@ Trình duyệt giữ bốn thứ:
 | `localStorage` | `peakgear-medusa-cart-id` | Mã giỏ của phiên hiện tại |
 | Bộ nhớ SDK | JWT | Phiên khách sau đăng nhập |
 | `sessionStorage` | `pg_finder_answers` | Câu trả lời quiz của tab hiện tại |
+| `sessionStorage` | `pg_google_return_to` | Trang quay lại sau đăng nhập Google |
 | `sessionStorage` | `pg_order_<id>` và `pg_last_order` | Snapshot đơn vừa đặt, để trang xác nhận đọc lại |
 
 Đổi tài khoản thì xóa mã giỏ đang nhớ, rồi gọi `GET /store/customers/me/cart`. Không gọi `transferCart` trên mã còn sót lúc đăng nhập. Tạo giỏ mới thì `transferCart` gắn `customer_id` ngay. Checkout gọi lại `transferCart`.
@@ -65,7 +66,9 @@ Xem hàng không cần đăng nhập.
 
 Sản phẩm thường vào danh mục khi `metadata.gear_group` thuộc một trong mười nhóm: `backpack`, `footwear`, `clothing`, `wearable_accessory`, `tent`, `sleeping_bag`, `pole`, `lighting`, `hydration`, `accessory`. Combo có `metadata.kind = "combo"` và thành phần trong `metadata.components`. Combo không vào danh mục lẻ và không vào Gear-Finder. Bốn combo seed: Day-Hike, Trekking, Chinh Phục, Cắm Trại.
 
-Năm trang chính sách tĩnh nằm ở `/policies/[slug]`: `dieu-kien-giao-dich-chung`, `van-chuyen-giao-nhan-kiem-hang`, `doi-tra-hoan-tien`, `bao-hanh`, `bao-ve-thong-tin-ca-nhan`.
+Điểm sao lấy từ `GET /store/reviews/summaries` sau khi catalog đã cache trong tiến trình. Thẻ, trang chi tiết và sort **Được đánh giá cao** chỉ hiện điểm khi có nhận xét thật. Trang sản phẩm và trang combo gọi `GET /store/products/:id/reviews`. Khách đã đăng nhập gọi thêm `GET /store/products/:id/reviews/me` và gửi `POST /store/products/:id/reviews` sau khi đơn đã giao. JSON-LD `AggregateRating` chỉ gắn khi `reviewCount` lớn hơn 0.
+
+Năm trang chính sách tĩnh nằm ở `/policies/[slug]`: `dieu-kien-giao-dich-chung`, `van-chuyen-giao-nhan-kiem-hang`, `doi-tra-hoan-tien`, `bao-hanh`, `bao-ve-thong-tin-ca-nhan`. Nội dung khớp luật đang chạy: COD và SePay, giữ đơn 10 phút, trả hàng 30 ngày, không đổi size, không bảo hành 12–24 tháng, phí giao 35.000 / 55.000 / freeship tiêu chuẩn từ 500.000 đ. Footer và cuối trang chính sách ghi đồ án UIT, lớp EC312.R12, nhóm Peakgear, giảng viên ThS. Trình Trọng Tín. Không có email hay điện thoại nhóm.
 
 ### 3.2. Gear-Finder
 
@@ -90,35 +93,43 @@ Thêm cả bộ gọi `POST /store/carts/:id/bundles` với `source: "finder"`. 
 
 Xóa cả bộ bằng từng lần xóa dòng. `POST /store/carts`, `POST /store/carts/:id/line-items` và `POST /store/carts/:id/bundles` đều yêu cầu JWT khách.
 
-`/checkout` có năm bước trên một trang: giao nhận, vận chuyển, thanh toán và hóa đơn VAT, xác nhận pháp lý, rồi chuyển sang trang thành công. Checkbox điều khoản mặc định chưa tích.
+`/checkout` có năm bước trên một trang: giao nhận, vận chuyển, thanh toán, xác nhận pháp lý, rồi chuyển sang trang thành công. Checkbox điều khoản mặc định chưa tích. Checkout không có form hóa đơn VAT.
 
 Hệ thống tự chọn cách giao, khách không chọn:
 
 - Giỏ có lều (`tent`), gậy (`pole`), hoặc combo có thành phần `category_group = "shelter"` thì gắn giao cồng kềnh, luôn 55.000 đ.
 - Giỏ còn lại gắn giao tiêu chuẩn: 35.000 đ, hoặc 0 khi `item_total` sau giảm finder từ 500.000 đ.
 
-`metadata.payment_method` nhận `cod`, `bank_transfer` hoặc `ewallet`. Ghi chú vào `metadata.note`. Nếu khách xin hóa đơn, metadata còn `vat_company`, `vat_tax_id` và `vat_email`. Dòng VAT 8% là `Math.round((hàng sau giảm * 8) / 108)` và không cộng vào tổng.
+`metadata.payment_method` nhận `cod` hoặc `bank_transfer`. Ghi chú vào `metadata.note`. Checkout không gửi thông tin hóa đơn VAT. Dòng VAT 8% là `Math.round((hàng sau giảm * 8) / 108)` và không cộng vào tổng.
 
 Đặt hàng dùng `pp_system_default` để `cart.complete` tạo đơn. Thành công thì xóa giỏ cục bộ, ghi snapshot vào `sessionStorage` và mở `/checkout/success`. `/order/confirmed` đọc cùng snapshot. Thất bại thì giỏ còn nguyên.
 
 Địa chỉ Việt Nam: `first_name` là họ tên, `address_1` là đường, `address_2` là phường, `city` là tỉnh hoặc thành phố, `province` là quận hoặc huyện, `country_code` là `vn`.
 
-Badge giao hàng không lấy nguyên `order.status`. Tạo vận đơn không biến đơn thành hoàn tất. Khách hủy được khi badge còn Chờ xác nhận, qua `POST /store/orders/:id/cancel`. Popup do trang vẽ. Xóa cả giỏ vẫn dùng hộp thoại của trình duyệt.
+Badge giao hàng không lấy nguyên `order.status`. Tạo vận đơn không biến đơn thành hoàn tất. Hủy vận đơn khi đơn còn `pending` thì badge về Chờ xác nhận. `returned` hiện Đã trả hàng, `partially_returned` hiện Trả một phần. Khách hủy được khi badge còn Chờ xác nhận, qua `POST /store/orders/:id/cancel`. Popup do trang vẽ. Xóa cả giỏ vẫn dùng hộp thoại của trình duyệt. Chi tiết đơn hiện mã vận đơn và link theo dõi sau khi ship.
 
-### 3.4. Tài khoản và thanh toán giả lập
+### 3.4. Tài khoản và thanh toán SePay
 
 | Route | Việc |
 | --- | --- |
-| `/account/login`, `/account/register` | Auth `emailpass`. Email đưa về chữ thường |
+| `/account/login`, `/account/register` | Auth `emailpass`. Email đưa về chữ thường. Có nút **Đăng nhập bằng Google** |
+| `/account/google/callback` | Nhận `code` từ Google, lấy JWT khách. Lần đầu tạo customer. Nếu email đã có tài khoản mật khẩu thì `POST /auth/link` gắn identity Google vào customer đó |
 | `/account` | Tên, số điện thoại Việt Nam và một địa chỉ mặc định |
-| `/account/orders` | Lịch sử đơn của đúng khách và nút hủy |
-| `/account/forgot-password`, `/account/reset-password` | Quên mật khẩu. Subscriber in link ra log backend, không gửi email |
-| `/pay/mock` | Xác nhận thanh toán giả lập bằng token |
+| `/account/orders` | Lịch sử đơn của đúng khách, nút hủy, QR chuyển khoản, và form yêu cầu trả hàng |
+| `/account/forgot-password`, `/account/reset-password` | Quên mật khẩu. Subscriber gửi mail link đặt lại qua Gmail SMTP |
 
 Đổi mật khẩu khi đang đăng nhập gọi `POST /store/customers/me/password`. Mật khẩu mới dài từ 8 ký tự, có chữ và số, khác mật khẩu hiện tại.
 
-COD không có QR. Nhãn tiền là "Thanh toán khi nhận hàng". Chuyển khoản và ví, sau khi có đơn, gọi `POST /store/orders/:id/mock-payment-link`. Trang xác nhận hiện QR và liên kết `/pay/mock`. Nút xác nhận gọi `POST /store/orders/:id/mock-payment` với token. Số tiền trên URL không được tin. Cờ `mock_payment_status` không đổi badge giao hàng.
+Đăng nhập Google chỉ dành cho khách. Admin vẫn dùng `emailpass`. Storefront gọi `sdk.auth.login("customer", "google")`, chuyển sang Google, rồi `/account/google/callback` gọi `sdk.auth.callback`. JWT sau đó dùng cho giỏ và checkout như đăng nhập email.
 
-## 4. Việc storefront không làm
+Backend gửi mail xác nhận khi đặt hàng, mail đã thanh toán khi SePay ghi nhận tiền, mail đã hủy, mail đang giao, mail yêu cầu trả, mail kho nhận hàng trả, và mail đã hoàn tiền. COD không có QR. Nhãn tiền là "Thanh toán khi nhận hàng". Chuyển khoản, sau khi có đơn, gọi `GET /store/orders/:id/payment` để hiện QR VietQR và đếm ngược 10 phút. Lịch sử đơn và chi tiết đơn cũng mở lại QR khi đơn chưa trả và còn hạn. Chỉ webhook SePay mới ghi `payment_status=paid`. Hết hạn thì đơn bị hủy. Cờ tiền không đổi badge giao hàng. Admin không tạo vận đơn khi đơn online chưa `paid`. Hủy đơn chuyển khoản đã trả bắt buộc form STK; web hiện **Chờ hoàn tiền** rồi **Đã hoàn tiền**. Form trả hàng cũng bắt buộc STK. Khi kho nhận hàng hoàn, cờ thành `pending_refund` và web hiện **Chờ hoàn tiền**. Admin bấm đã hoàn tiền thì web hiện **Đã hoàn tiền**. Nhãn này thắng nhãn COD.
+
+Chi tiết đơn đã giao hiện form **Yêu cầu trả hàng** khi `GET /store/orders/:id/returns` báo đủ điều kiện. Khách chọn dòng, tick còn tem và chưa dùng, nhập ngân hàng, số tài khoản và tên chủ tài khoản, rồi gửi `POST /store/orders/:id/returns`. Thiếu STK thì không gửi được. Chỉ hoàn tiền hàng, phí giao không hoàn.
+
+## 4. Admin
+
+Admin dùng Medusa Admin tại `http://localhost:9000/app`. Mở `/app` vào trang **Dashboard** trước. Sidebar đặt Dashboard trên cùng. Trang này hiện KPI 14 ngày, biểu đồ doanh thu và số đơn, cơ cấu thanh toán, tiến độ giao hàng, sản phẩm bán chạy và đơn gần đây. Trang **Combo** giữ nguyên. Widget **Hoàn tiền** trên đơn hiện STK và nút **Đã hoàn tiền**. Đơn đã hủy có nút **Xóa đơn** khi chưa giao và không còn chờ hoàn tiền. `POST /admin/orders/:id/delete` từ chối đơn chưa hủy.
+
+## 5. Việc storefront không làm
 
 Không có module `gear-finder`, không có `POST /store/gear-finder`, không lưu kết quả quiz trên server, không có checklist, và không có thông báo đẩy. Mã giảm 10% của bộ lọc không phải mã khách gõ và không áp cho món lẻ hay combo. Mã giảm công khai của Medusa vẫn áp lên combo như sản phẩm thường khi combo đủ điều kiện của mã.

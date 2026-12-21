@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
 import { storeApi } from '@/lib/api'
+import { SepayPaymentPanel } from '@/components/checkout/SepayPaymentPanel'
+import { OrderReturnPanel } from './OrderReturnPanel'
 import type { Order } from '@/types/storefront'
 import { PasswordInput, evaluatePasswordStrength } from './PasswordInput'
 import {
@@ -32,6 +34,10 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
   const [cancelingOrderId, setCancelingOrderId] = useState<string | null>(null)
   const [cancelTargetId, setCancelTargetId] = useState<string | null>(null)
   const [cancelError, setCancelError] = useState<{ id: string; text: string } | null>(null)
+  const [refundBankName, setRefundBankName] = useState('')
+  const [refundAccountNumber, setRefundAccountNumber] = useState('')
+  const [refundAccountName, setRefundAccountName] = useState('')
+  const [payNonce, setPayNonce] = useState(0)
 
   // Profile form state
   const [fullName, setFullName] = useState('')
@@ -92,12 +98,40 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
     }
   }, [session, loadOrders])
 
+  const cancelTarget = orders.find((order) => order.id === cancelTargetId) || null
+  const cancelNeedsRefund =
+    cancelTarget?.payment_method === 'bank_transfer' && cancelTarget.payment_status === 'paid'
+
   const handleCancelOrder = async (orderId: string) => {
+    const needsRefund = cancelNeedsRefund
+    if (
+      needsRefund &&
+      (!refundBankName.trim() || !refundAccountNumber.trim() || !refundAccountName.trim())
+    ) {
+      setCancelError({
+        id: orderId,
+        text: 'Nhập ngân hàng, số tài khoản và tên chủ tài khoản để hoàn tiền.',
+      })
+      return
+    }
+
     setCancelTargetId(null)
     setCancelingOrderId(orderId)
     setCancelError(null)
     try {
-      await storeApi.cancelCustomerOrder(orderId)
+      await storeApi.cancelCustomerOrder(
+        orderId,
+        needsRefund
+          ? {
+              refund_bank_name: refundBankName.trim(),
+              refund_account_number: refundAccountNumber.trim(),
+              refund_account_name: refundAccountName.trim(),
+            }
+          : undefined
+      )
+      setRefundBankName('')
+      setRefundAccountNumber('')
+      setRefundAccountName('')
       await loadOrders()
     } catch (err) {
       setCancelError({
@@ -471,9 +505,29 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
                               </button>
                             ) : null}
 
+                            {canReopenPayment(order) ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setExpandedOrderId(order.id)
+                                  setPayNonce((current) => current + 1)
+                                }}
+                                className="px-3.5 py-2 rounded-xl bg-[#F97316] text-white text-xs font-bold hover:bg-[#ea580c]"
+                              >
+                                Thanh toán
+                              </button>
+                            ) : null}
+
                             <button
                               type="button"
-                              onClick={() => setExpandedOrderId(isExpanded ? null : order.id)}
+                              onClick={() => {
+                                if (isExpanded) {
+                                  setExpandedOrderId(null)
+                                  return
+                                }
+                                setExpandedOrderId(order.id)
+                                setPayNonce((current) => current + 1)
+                              }}
                               className="px-3.5 py-2 rounded-xl border border-[#CBD5E1] bg-white text-xs font-bold text-[#111827] hover:bg-slate-50"
                             >
                               {isExpanded ? 'Thu gọn' : 'Chi tiết'}
@@ -490,7 +544,61 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
                         {/* Expanded Order Detail */}
                         {isExpanded && (
                           <div className="p-5 sm:p-6 space-y-5">
+                            {canReopenPayment(order) ? (
+                              <SepayPaymentPanel
+                                key={`${order.id}-${payNonce}`}
+                                orderId={order.id}
+                                method={order.payment_method}
+                                onPaid={() => {
+                                  void loadOrders()
+                                }}
+                                onExpired={() => {
+                                  void loadOrders()
+                                }}
+                              />
+                            ) : null}
+
+                            {(order.tracking || []).length > 0 ? (
+                              <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#CBD5E1] space-y-3 text-xs">
+                                <p className="font-bold text-[#111827]">Vận đơn</p>
+                                {(order.tracking || []).map((row, index) => (
+                                  <div key={`${row.trackingNumber}-${index}`} className="space-y-1">
+                                    {row.trackingNumber ? (
+                                      <p className="font-semibold text-[#111827] font-mono">{row.trackingNumber}</p>
+                                    ) : null}
+                                    {row.shippedAt ? (
+                                      <p className="text-[#64748B]">
+                                        Gửi ngày {new Date(row.shippedAt).toLocaleString('vi-VN')}
+                                      </p>
+                                    ) : null}
+                                    {row.deliveredAt ? (
+                                      <p className="text-[#64748B]">
+                                        Giao ngày {new Date(row.deliveredAt).toLocaleString('vi-VN')}
+                                      </p>
+                                    ) : null}
+                                    {row.trackingUrl ? (
+                                      <a
+                                        href={row.trackingUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex font-bold text-[#F97316] hover:text-[#ea580c]"
+                                      >
+                                        Theo dõi vận đơn
+                                      </a>
+                                    ) : null}
+                                  </div>
+                                ))}
+                              </div>
+                            ) : null}
+
                             <OrderItemsBreakdown order={order} />
+
+                            <OrderReturnPanel
+                              order={order}
+                              onRequested={() => {
+                                void loadOrders()
+                              }}
+                            />
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-[#CBD5E1] text-xs">
                               <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#CBD5E1] space-y-1">
@@ -625,6 +733,40 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
             <p className="mt-2 text-xs leading-relaxed text-[#64748B]">
               Chỉ hủy được khi đơn còn <strong className="text-[#111827]">Chờ xác nhận</strong>. Đơn đã có vận đơn hoặc đã sang bước sau sẽ không hủy được.
             </p>
+            {cancelNeedsRefund ? (
+              <div className="mt-4 space-y-3">
+                <p className="text-xs leading-relaxed text-[#64748B]">
+                  Đơn đã thanh toán. Nhập tài khoản nhận hoàn cả tổng đơn, gồm phí giao.
+                </p>
+                <label className="block text-xs font-bold text-[#111827]">
+                  Ngân hàng
+                  <input
+                    value={refundBankName}
+                    onChange={(event) => setRefundBankName(event.target.value)}
+                    className="mt-1 w-full rounded-xl border border-[#CBD5E1] px-3 py-2 text-xs font-medium"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-[#111827]">
+                  Số tài khoản
+                  <input
+                    value={refundAccountNumber}
+                    onChange={(event) => setRefundAccountNumber(event.target.value)}
+                    className="mt-1 w-full rounded-xl border border-[#CBD5E1] px-3 py-2 text-xs font-medium"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-[#111827]">
+                  Tên chủ tài khoản
+                  <input
+                    value={refundAccountName}
+                    onChange={(event) => setRefundAccountName(event.target.value)}
+                    className="mt-1 w-full rounded-xl border border-[#CBD5E1] px-3 py-2 text-xs font-medium"
+                  />
+                </label>
+                {cancelError?.id === cancelTargetId ? (
+                  <p className="text-xs font-semibold text-[#DC2626]">{cancelError.text}</p>
+                ) : null}
+              </div>
+            ) : null}
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
@@ -645,5 +787,13 @@ export function AccountCenterView({ initialTab = 'profile' }: AccountCenterViewP
         </div>
       ) : null}
     </div>
+  )
+}
+
+function canReopenPayment(order: Order) {
+  return (
+    order.status !== 'cancelled' &&
+    order.payment_method === 'bank_transfer' &&
+    order.payment_status === 'unpaid'
   )
 }

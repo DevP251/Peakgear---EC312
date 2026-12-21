@@ -77,7 +77,7 @@ export function MobileNav({ categories, onClose }: MobileNavProps) {
               onClick={onClose}
               className="block px-3 py-2 text-xs text-[#64748B] hover:text-[#111827]"
             >
-              Đổi trả trong 30 ngày
+              Trả hàng trong 30 ngày
             </Link>
             <Link
               href="/policies/bao-ve-thong-tin-ca-nhan"
@@ -91,7 +91,7 @@ export function MobileNav({ categories, onClose }: MobileNavProps) {
               onClick={onClose}
               className="block px-3 py-2 text-xs text-[#64748B] hover:text-[#111827]"
             >
-              Chính sách bảo hành kỹ thuật
+              Bảo hành
             </Link>
           </div>
         </nav>

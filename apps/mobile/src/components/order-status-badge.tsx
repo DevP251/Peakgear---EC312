@@ -9,6 +9,7 @@ export function OrderStatusBadge({ label, state }: { label: string; state: Order
       styles.badge,
       (state === "pending" || state === "unpaid") && styles.waiting,
       (state === "paid" || state === "completed") && styles.success,
+      (state === "returned" || state === "partially_returned" || state === "refunded") && styles.returned,
       state === "cancelled" && styles.cancelled,
     ]}>{label}</Text>
   )
@@ -29,4 +30,5 @@ const styles = StyleSheet.create({
   waiting: { color: palette.accentPressed, backgroundColor: palette.soft },
   success: { color: palette.success, backgroundColor: palette.successSoft },
   cancelled: { color: palette.danger, backgroundColor: "#FEF2F2" },
+  returned: { color: palette.text, backgroundColor: palette.soft },
 })
