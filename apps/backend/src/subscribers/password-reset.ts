@@ -1,5 +1,7 @@
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { sendMail } from "../lib/mail"
+import { passwordResetMail } from "../lib/mail-templates"
 
 type PasswordResetData = {
   entity_id: string
@@ -21,6 +23,15 @@ export default async function passwordResetHandler({
   link.searchParams.set("token", data.token)
   link.searchParams.set("email", data.entity_id)
   logger.info(`Password reset link for ${data.entity_id}: ${link.toString()}`)
+
+  const content = passwordResetMail(link.toString())
+  await sendMail(
+    {
+      to: data.entity_id,
+      ...content,
+    },
+    logger
+  )
 }
 
 export const config: SubscriberConfig = {

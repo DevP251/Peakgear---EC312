@@ -12,7 +12,7 @@ import type { CartItem } from "@/types/storefront";
 const CHECKOUT_STEP_LABELS = [
   { step: 1, title: "Thông tin Giao nhận" },
   { step: 2, title: "Phương thức Vận chuyển" },
-  { step: 3, title: "Thanh toán & Hóa đơn VAT" },
+  { step: 3, title: "Thanh toán" },
   { step: 4, title: "Xác nhận & Pháp lý" },
   { step: 5, title: "Đặt hàng thành công" },
 ];
@@ -37,12 +37,8 @@ export default function CheckoutPage() {
   const [shippingMethod, setShippingMethod] = useState("");
   const [shippingOptions, setShippingOptions] = useState<MedusaShippingOption[]>([]);
 
-  // Step 3: Payment Method & Optional VAT Invoice
-  const [paymentMethod, setPaymentMethod] = useState<"cod" | "bank_transfer" | "ewallet">("cod");
-  const [requestVatInvoice, setRequestVatInvoice] = useState(false);
-  const [vatCompanyName, setVatCompanyName] = useState("");
-  const [vatTaxId, setVatTaxId] = useState("");
-  const [vatEmail, setVatEmail] = useState("");
+  // Step 3: Payment Method
+  const [paymentMethod, setPaymentMethod] = useState<"cod" | "bank_transfer">("cod");
 
   // Step 4: Mandatory Legal Agreement Checkbox (STRICTLY UNCHECKED BY DEFAULT per Decree 85/2021 & 13/2023)
   const [agreeTerms, setAgreeTerms] = useState(false);
@@ -64,7 +60,6 @@ export default function CheckoutPage() {
         setWard(session.defaultAddress.ward || "");
         setAddress((prev) => prev || session.defaultAddress?.address || "");
       }
-      setVatEmail((prev) => prev || session.email || "");
       setPrefilledFromSession(true);
     }
   }, [session, prefilledFromSession]);
@@ -137,8 +132,6 @@ export default function CheckoutPage() {
   }, [cart.items]);
 
   const vnPhoneRegex = /^(0|\+84)(3|5|7|8|9)[0-9]{8}$/;
-  const vnTaxIdRegex = /^\d{10}(-\d{3})?$|^\d{13}$/;
-
   const validate = () => {
     const errs: Record<string, string> = {};
     const normalizedPhone = phone.replace(/[\s.-]/g, "");
@@ -157,19 +150,6 @@ export default function CheckoutPage() {
     }
     if (!address.trim() || address.trim().length < 5) {
       errs.address = "Vui lòng nhập địa chỉ cụ thể (số nhà, tên đường, tòa nhà).";
-    }
-
-    if (requestVatInvoice) {
-      if (!vatCompanyName.trim() || vatCompanyName.trim().length < 3) {
-        errs.vatCompanyName = "Vui lòng nhập tên công ty / đơn vị xuất hóa đơn.";
-      }
-      const cleanTax = vatTaxId.trim().replace(/\s+/g, "");
-      if (!vnTaxIdRegex.test(cleanTax)) {
-        errs.vatTaxId = "Mã số thuế doanh nghiệp phải gồm 10 hoặc 13 chữ số (vd: 0316891234).";
-      }
-      if (!vatEmail.trim() || !/\S+@\S+\.\S+/.test(vatEmail.trim())) {
-        errs.vatEmail = "Vui lòng nhập email hợp lệ để nhận hóa đơn điện tử VAT.";
-      }
     }
 
     if (!shippingMethod || !shippingOptions.some((option) => option.id === shippingMethod)) {
@@ -213,13 +193,6 @@ export default function CheckoutPage() {
         note: note.trim() || undefined,
         shippingOptionId: shippingMethod,
         paymentMethod,
-        vatInvoice: requestVatInvoice
-          ? {
-              companyName: vatCompanyName.trim(),
-              taxId: vatTaxId.trim().replace(/\s+/g, ""),
-              email: vatEmail.trim(),
-            }
-          : undefined,
       });
 
       if (typeof window !== "undefined") {
@@ -548,7 +521,7 @@ export default function CheckoutPage() {
                     3
                   </span>
                   <h2 className="text-base sm:text-lg font-extrabold text-[#111827] uppercase tracking-wide">
-                    Bước 3 — Phương Thức Thanh Toán &amp; Hóa Đơn VAT
+                    Bước 3 — Phương Thức Thanh Toán
                   </h2>
                 </div>
 
@@ -595,106 +568,14 @@ export default function CheckoutPage() {
                         className="mt-0.5 text-[#F97316] focus:ring-[#F97316]"
                       />
                       <div className="flex-1">
-                        <div className="font-bold text-[#111827]">2. Chuyển khoản ngân hàng / VietQR</div>
+                        <div className="font-bold text-[#111827]">2. Chuyển khoản SePay / VietQR</div>
                         <div className="text-[#64748B] mt-0.5">
-                          Sau khi đặt hàng, trang xác nhận hiện mã QR giả lập. Quét mã hoặc mở liên kết để xác nhận đã thanh toán.
+                          Sau khi đặt hàng, trang xác nhận hiện mã QR. Quét bằng app ngân hàng. Đơn được giữ 10 phút.
                         </div>
                       </div>
                     </label>
                   </div>
 
-                  {/* 3. VNPAY / MoMo Online Gateway */}
-                  <div
-                    className={`rounded-2xl border transition-all ${
-                      paymentMethod === "ewallet"
-                        ? "border-[#111827] bg-[#F8FAFC] ring-1 ring-[#111827]"
-                        : "border-[#CBD5E1] hover:border-slate-400"
-                    }`}
-                  >
-                    <label className="flex items-start gap-3 p-4 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="ewallet"
-                        checked={paymentMethod === "ewallet"}
-                        onChange={() => setPaymentMethod("ewallet")}
-                        className="mt-0.5 text-[#F97316] focus:ring-[#F97316]"
-                      />
-                      <div>
-                        <div className="font-bold text-[#111827]">
-                          3. Thanh toán trực tuyến qua VNPAY / Ví MoMo
-                        </div>
-                        <div className="text-[#64748B] mt-0.5">
-                          Sau khi đặt hàng, trang xác nhận hiện mã QR giả lập. Quét mã hoặc mở liên kết để xác nhận đã thanh toán.
-                        </div>
-                      </div>
-                    </label>
-                  </div>
-
-                  {/* Expandable Electronic VAT Invoice Option */}
-                  <div className="pt-3 mt-3 border-t border-[#CBD5E1]">
-                    <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={requestVatInvoice}
-                        onChange={(e) => setRequestVatInvoice(e.target.checked)}
-                        className="size-4 rounded border-[#CBD5E1] text-[#F97316] focus:ring-[#F97316]"
-                      />
-                      <span className="font-bold text-[#111827]">
-                        Yêu cầu xuất hóa đơn điện tử (VAT) cho công ty / tổ chức
-                      </span>
-                    </label>
-
-                    {requestVatInvoice && (
-                      <div className="mt-4 p-4 rounded-2xl bg-[#F8FAFC] border border-[#CBD5E1] space-y-3">
-                        <div>
-                          <label className="block font-semibold text-[#111827] mb-1">
-                            Tên công ty / Đơn vị <span className="text-[#DC2626]">*</span>
-                          </label>
-                          <input
-                            type="text"
-                            value={vatCompanyName}
-                            onChange={(e) => setVatCompanyName(e.target.value)}
-                            placeholder="Công ty TNHH ..."
-                            className="w-full px-3.5 py-2 rounded-xl border border-[#CBD5E1] bg-white text-[#111827]"
-                          />
-                          {errors.vatCompanyName && (
-                            <p className="text-[11px] text-[#DC2626] mt-1">{errors.vatCompanyName}</p>
-                          )}
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <label className="block font-semibold text-[#111827] mb-1">
-                              Mã số thuế (10 hoặc 13 số) <span className="text-[#DC2626]">*</span>
-                            </label>
-                            <input
-                              type="text"
-                              value={vatTaxId}
-                              onChange={(e) => setVatTaxId(e.target.value)}
-                              placeholder="0316891234"
-                              className="w-full px-3.5 py-2 rounded-xl border border-[#CBD5E1] bg-white font-mono tabular-nums text-[#111827]"
-                            />
-                            {errors.vatTaxId && <p className="text-[11px] text-[#DC2626] mt-1">{errors.vatTaxId}</p>}
-                          </div>
-
-                          <div>
-                            <label className="block font-semibold text-[#111827] mb-1">
-                              Email nhận hóa đơn điện tử <span className="text-[#DC2626]">*</span>
-                            </label>
-                            <input
-                              type="email"
-                              value={vatEmail}
-                              onChange={(e) => setVatEmail(e.target.value)}
-                              placeholder="ketoan@congty.vn"
-                              className="w-full px-3.5 py-2 rounded-xl border border-[#CBD5E1] bg-white text-[#111827]"
-                            />
-                            {errors.vatEmail && <p className="text-[11px] text-[#DC2626] mt-1">{errors.vatEmail}</p>}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
                 </div>
               </section>
 

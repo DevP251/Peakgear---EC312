@@ -4,7 +4,9 @@ import { useState } from "react"
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native"
 
 import { OfflineBanner } from "@/components/offline-banner"
+import { ProductReviews } from "@/components/product-reviews"
 import { PurchaseBar } from "@/components/purchase-bar"
+import { RatingStars } from "@/components/rating-stars"
 import { StackHeader } from "@/components/stack-header"
 import { palette } from "@/constants/palette"
 import { useCart } from "@/lib/cart-context"
@@ -52,6 +54,7 @@ export function ComboScreen() {
               <Text style={styles.kicker}>Combo giá cố định · {ACTIVITY_LABEL[combo.activity] || combo.activity}</Text>
               <Text style={styles.price}>{formatVnd(combo.price)}</Text>
               <Text style={styles.title}>{combo.title}</Text>
+              <RatingStars rating={combo.rating} count={combo.reviewCount} />
               {combo.subtitle ? <Text style={styles.copy}>{combo.subtitle}</Text> : null}
               {combo.discountPercentage > 0 ? (
                 <Text style={styles.save}>
@@ -75,6 +78,7 @@ export function ComboScreen() {
                   </View>
                 </View>
               ))}
+              <ProductReviews productId={combo.id} returnTo={`/combo/${combo.handle}`} />
             </View>
           </ScrollView>
           <PurchaseBar

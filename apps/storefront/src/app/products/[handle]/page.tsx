@@ -72,7 +72,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
     .filter((img) => typeof img === "string" && !img.includes("NO_URL"))
     .map((img) => (img.startsWith("http") ? img : `${siteUrl}${img}`));
 
-  // Product & BreadcrumbList JSON-LD (100% factual data, zero fake AggregateRating)
+  // Product & BreadcrumbList JSON-LD. AggregateRating only when real reviews exist.
   const productJsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -92,6 +92,15 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
       availability: product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       itemCondition: "https://schema.org/NewCondition",
     },
+    ...(product.reviewCount && product.rating
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: product.rating,
+            reviewCount: product.reviewCount,
+          },
+        }
+      : {}),
   };
 
   const breadcrumbJsonLd = {

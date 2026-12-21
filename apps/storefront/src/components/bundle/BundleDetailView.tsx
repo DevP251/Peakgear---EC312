@@ -5,6 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { Bundle, BundleComponent, Product } from "@/types/storefront";
 import { useCart } from "@/lib/cart-context";
+import { ProductReviewsPanel } from "@/components/product/ProductReviewsPanel";
+import { RatingStars } from "@/components/product/RatingStars";
 
 interface BundleDetailViewProps {
   bundle: Bundle;
@@ -200,6 +202,9 @@ export function BundleDetailView({ bundle }: BundleDetailViewProps) {
                 <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#111827] tracking-tight mb-3 leading-snug">
                   {bundle.title}
                 </h1>
+                <div className="mb-3">
+                  <RatingStars rating={bundle.rating} count={bundle.reviewCount} />
+                </div>
                 <p className="text-sm sm:text-base text-[#64748B] leading-relaxed mb-6 max-w-2xl">
                   {bundle.description}
                 </p>
@@ -522,6 +527,10 @@ export function BundleDetailView({ bundle }: BundleDetailViewProps) {
             </div>
           </div>
         )}
+      </div>
+
+      <div className="mt-10">
+        <ProductReviewsPanel productId={bundle.id} />
       </div>
 
       {/* MOBILE STICKY BOTTOM SUMMARY BAR */}

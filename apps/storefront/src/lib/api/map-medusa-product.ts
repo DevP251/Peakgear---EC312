@@ -127,6 +127,7 @@ export function mapMedusaProduct(product: MedusaCatalogProduct): Product | null 
 
   return {
     id: catalogId,
+    medusaId: product.id,
     sku: variants[0].sku,
     handle,
     slug: handle,

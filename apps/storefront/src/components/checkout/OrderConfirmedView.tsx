@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Order } from "@/types/storefront";
-import { MockPaymentPanel } from "@/components/checkout/MockPaymentPanel";
+import { SepayPaymentPanel } from "@/components/checkout/SepayPaymentPanel";
 import {
   OrderStatusBadge,
   PaymentStateBadge,
@@ -123,12 +123,17 @@ export function OrderConfirmedView({ initialOrder, orderIdParam }: OrderConfirme
             </div>
 
             {order ? (
-              <MockPaymentPanel
+              <SepayPaymentPanel
                 orderId={order.id}
                 method={order.payment_method}
                 onPaid={() =>
                   setOrder((current) =>
                     current ? { ...current, payment_status: "paid" } : current
+                  )
+                }
+                onExpired={() =>
+                  setOrder((current) =>
+                    current ? { ...current, status: "cancelled" } : current
                   )
                 }
               />

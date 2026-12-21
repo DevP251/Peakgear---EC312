@@ -437,7 +437,7 @@ export type PlaceMedusaOrderInput = {
   province: string
   note?: string
   shippingOptionId: string
-  paymentMethod: "cod" | "bank_transfer" | "ewallet"
+  paymentMethod: "cod" | "bank_transfer"
   vatInvoice?: {
     companyName: string
     taxId: string
@@ -474,10 +474,13 @@ function metadataText(metadata: Record<string, unknown> | null | undefined, key:
 export function mapMockPaymentStatus(
   method: string,
   metadata?: Record<string, unknown> | null
-): "cod" | "unpaid" | "paid" | undefined {
+): "cod" | "unpaid" | "paid" | "pending_refund" | "refunded" | undefined {
+  const status = metadataText(metadata, "payment_status") || metadataText(metadata, "mock_payment_status")
+  if (status === "refunded") return "refunded"
+  if (status === "pending_refund") return "pending_refund"
   if (method === "cod") return "cod"
   if (method !== "bank_transfer" && method !== "ewallet") return undefined
-  return metadataText(metadata, "mock_payment_status") === "paid" ? "paid" : "unpaid"
+  return status === "paid" ? "paid" : "unpaid"
 }
 
 function mapPlacedOrder(order: CompletedOrder, input: PlaceMedusaOrderInput): Order {
@@ -512,6 +515,7 @@ function mapPlacedOrder(order: CompletedOrder, input: PlaceMedusaOrderInput): Or
       phone: address?.phone || input.phone,
     },
     items: lines.map((line) => ({
+      lineId: line.medusaLineId || line.id,
       productId: line.productId,
       sku: line.sku,
       title: line.title || line.name || "Sản phẩm",
@@ -521,6 +525,7 @@ function mapPlacedOrder(order: CompletedOrder, input: PlaceMedusaOrderInput): Or
       bundleId: line.bundleId,
       bundleTitle: line.bundleTitle,
       bundleDiscountRate: line.bundleDiscountRate,
+      isCombo: line.bundleSource === "preset",
     })),
     shipping_method: {
       name: order.shipping_methods?.[0]?.name || "Giao hàng",

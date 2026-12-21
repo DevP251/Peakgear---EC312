@@ -4,7 +4,9 @@ import { useState } from "react"
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native"
 
 import { OfflineBanner } from "@/components/offline-banner"
+import { ProductReviews } from "@/components/product-reviews"
 import { PurchaseBar } from "@/components/purchase-bar"
+import { RatingStars } from "@/components/rating-stars"
 import { StackHeader } from "@/components/stack-header"
 import { palette } from "@/constants/palette"
 import { useCart } from "@/lib/cart-context"
@@ -78,6 +80,7 @@ export function ProductScreen() {
           <OfflineBanner />
           <Text style={styles.price}>{formatVnd(selected?.price ?? product.price)}</Text>
           <Text accessibilityRole="header" style={styles.title}>{product.name}</Text>
+          <RatingStars rating={product.rating} count={product.reviewCount} />
           <Text style={styles.copy}>{product.brand} · {product.stock > 0 ? "Còn hàng" : "Hết hàng"}</Text>
           {hasOptions ? (
             <>
@@ -115,6 +118,7 @@ export function ProductScreen() {
               {specs.map((value) => <Text key={value} style={styles.copy}>{value}</Text>)}
             </>
           ) : null}
+          <ProductReviews productId={product.medusaId || product.id} returnTo={`/product/${product.id}`} />
         </View>
       </ScrollView>
       <PurchaseBar

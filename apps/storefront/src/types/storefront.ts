@@ -73,6 +73,7 @@ export interface VariantOptions {
 
 export interface Product {
   id: string
+  medusaId?: string
   sku: string
   rawSku?: string
   handle: string
@@ -152,6 +153,8 @@ export interface BundleComponent {
 
 export interface Bundle {
   id: string
+  rating?: number
+  reviewCount?: number
   variantId?: string
   handle: string
   title: string
@@ -338,6 +341,7 @@ export interface FinderRecommendations {
 }
 
 export interface OrderItem {
+  lineId?: string
   productId?: string
   sku?: string
   title: string
@@ -347,6 +351,7 @@ export interface OrderItem {
   bundleId?: string
   bundleTitle?: string
   bundleDiscountRate?: number
+  isCombo?: boolean
 }
 
 export interface ShippingOption {
@@ -388,7 +393,14 @@ export interface OrderVatInvoice {
   email: string
 }
 
-export type OrderStatus = 'pending' | 'confirmed' | 'shipping' | 'completed' | 'cancelled'
+export type OrderStatus = 'pending' | 'confirmed' | 'shipping' | 'completed' | 'cancelled' | 'returned' | 'partially_returned'
+
+export interface OrderTracking {
+  trackingNumber: string
+  trackingUrl: string | null
+  shippedAt: string | null
+  deliveredAt: string | null
+}
 
 export interface Order {
   id: string
@@ -410,6 +422,7 @@ export interface Order {
   total: number
   note?: string
   vatInvoice?: OrderVatInvoice
+  tracking?: OrderTracking[]
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

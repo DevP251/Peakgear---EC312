@@ -5,8 +5,9 @@
 
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import Image from 'next/image'
 import Link from 'next/link'
-import { POLICIES } from '@/config/site-legal'
+import { COURSE_INFO, POLICIES } from '@/config/site-legal'
 
 interface PolicyPageProps {
   params: Promise<{ slug: string }>
@@ -70,7 +71,7 @@ export default async function PolicyPage({ params }: PolicyPageProps) {
         {/* Header */}
         <header className="pb-6 border-b border-[#CBD5E1]">
           <span className="text-xs font-bold uppercase tracking-wider text-[#F97316]">
-            Văn bản chính sách pháp lý chính thức
+            Chính sách đồ án môn học
           </span>
           <h1 className="text-2xl sm:text-4xl font-extrabold text-[#111827] mt-2 tracking-tight">
             {policy.title}
@@ -105,8 +106,29 @@ export default async function PolicyPage({ params }: PolicyPageProps) {
         </div>
 
         {/* Contact Hotline & Support */}
-        <div className="mt-12 pt-6 border-t border-[#CBD5E1] bg-[#F8FAFC] p-5 rounded-lg text-xs text-[#64748B]">
+        <div className="mt-12 pt-6 border-t border-[#CBD5E1] bg-[#F8FAFC] p-5 rounded-lg text-xs text-[#64748B] space-y-3">
+          <div className="flex items-center gap-3">
+            <Image
+              src={COURSE_INFO.logoSrc}
+              alt="Logo Trường Đại học Công nghệ Thông tin"
+              width={40}
+              height={40}
+              className="size-10 object-contain"
+            />
+            <div>
+              <p className="font-bold text-[#111827]">{COURSE_INFO.school}</p>
+              <p>
+                {COURSE_INFO.faculty} · {COURSE_INFO.course} · {COURSE_INFO.className}
+              </p>
+            </div>
+          </div>
           <p>Website này là đồ án môn học, không phải cửa hàng thương mại.</p>
+          <p>{COURSE_INFO.address}</p>
+          <p>Giảng viên: {COURSE_INFO.instructor}</p>
+          <p>
+            Nhóm {COURSE_INFO.groupName}:{" "}
+            {COURSE_INFO.members.map((member) => `${member.name} (${member.studentId})`).join(", ")}
+          </p>
         </div>
         </div>
       </div>

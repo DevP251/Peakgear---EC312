@@ -4,7 +4,8 @@
  *   npx medusa exec ./src/scripts/configure-peakgear-store.ts
  *
  * Sets the store name, vnd, the Vietnam region, the Ho Chi Minh City
- * warehouse, and two flat shipping options. Does not create products.
+ * warehouse, two outbound shipping options, and one return option.
+ * Does not create products.
  */
 import type { ExecArgs } from "@medusajs/framework/types"
 import {
@@ -513,7 +514,9 @@ async function ensureShippingOptions(
     entity: "shipping_option",
     fields: ["id", "name", "service_zone_id", "shipping_profile_id", "provider_id", "type.id", "type.code", "type.label", "type.description"],
   })
-  const options = data as ShippingOptionRecord[]
+  const options = (data as ShippingOptionRecord[]).filter(
+    (option) => option.type?.code !== "return" && option.name !== "Trả hàng"
+  )
   const standard =
     options.find((option) => option.type?.code === "standard" || option.name === "Giao tiêu chuẩn") ||
     options[0]
@@ -585,6 +588,52 @@ async function ensureShippingOptions(
     label: "Cồng kềnh",
     description: "Dùng cho lều, gậy và kiện lớn. Phí cố định 55.000 đ.",
   })
+
+  await ensureReturnShippingOption(container, query, logger, ids)
+}
+
+async function ensureReturnShippingOption(
+  container: ExecArgs["container"],
+  query: any,
+  logger: { info: (message: string) => void },
+  ids: { regionId: string; serviceZoneId: string; shippingProfileId: string }
+) {
+  const { data } = await query.graph({
+    entity: "shipping_option",
+    fields: ["id", "name", "type.code"],
+  })
+  const existing = (data as ShippingOptionRecord[]).find(
+    (option) => option.type?.code === "return" || option.name === "Trả hàng"
+  )
+
+  if (existing) {
+    await updateShippingOptionsWorkflow(container).run({
+      input: [
+        {
+          id: existing.id,
+          name: "Trả hàng",
+          prices: shippingPrices(ids.regionId, 0),
+        },
+      ],
+    })
+    logger.info("Updated shipping option Trả hàng to 0 vnd")
+    return
+  }
+
+  await createShippingOptionsWorkflow(container).run({
+    input: [
+      shippingOptionInput(
+        "Trả hàng",
+        "return",
+        "Trả hàng",
+        "Khách gửi hàng hoàn về kho. Phí 0 đ.",
+        shippingPrices(ids.regionId, 0),
+        ids,
+        true
+      ),
+    ],
+  })
+  logger.info("Created shipping option Trả hàng")
 }
 
 async function ensureShippingType(
@@ -647,7 +696,8 @@ function shippingOptionInput(
   label: string,
   description: string,
   prices: ShippingPrice[],
-  ids: { regionId: string; serviceZoneId: string; shippingProfileId: string }
+  ids: { regionId: string; serviceZoneId: string; shippingProfileId: string },
+  isReturn = false
 ) {
   return {
     name,
@@ -659,7 +709,7 @@ function shippingOptionInput(
     prices,
     rules: [
       { attribute: "enabled_in_store", value: "true", operator: "eq" as const },
-      { attribute: "is_return", value: "false", operator: "eq" as const },
+      { attribute: "is_return", value: isReturn ? "true" : "false", operator: "eq" as const },
     ],
   }
 }

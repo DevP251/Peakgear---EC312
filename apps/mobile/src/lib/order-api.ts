@@ -18,6 +18,7 @@ const ORDER_FIELDS = [
   "shipping_total",
   "total",
   "*items",
+  "items.id",
   "items.title",
   "items.product_title",
   "items.quantity",
@@ -30,6 +31,13 @@ const ORDER_FIELDS = [
   "items.variant.product.metadata",
   "*shipping_methods",
   "*shipping_address",
+  "fulfillments",
+  "fulfillments.id",
+  "fulfillments.canceled_at",
+  "fulfillments.shipped_at",
+  "fulfillments.delivered_at",
+  "fulfillments.labels.tracking_number",
+  "fulfillments.labels.tracking_url",
 ].join(",")
 
 const BADGE_LABEL = {
@@ -38,12 +46,15 @@ const BADGE_LABEL = {
   shipping: "Đang giao hàng",
   completed: "Hoàn tất",
   cancelled: "Đã hủy",
+  returned: "Đã trả hàng",
+  partially_returned: "Trả một phần",
 } as const
 
 const PAYMENT_LABEL = {
   cod: "Thanh toán khi nhận hàng",
   paid: "Đã thanh toán",
   unpaid: "Chưa thanh toán",
+  refunded: "Đã hoàn tiền",
 } as const
 
 export type OrderBadge = keyof typeof BADGE_LABEL
@@ -61,6 +72,7 @@ export type OrderSummary = {
   createdAt: string | null
   badge: OrderBadge
   badgeLabel: string
+  paymentMethod: string
   paymentState: PaymentState | null
   paymentLabel: string | null
   total: number
@@ -85,6 +97,14 @@ export type CustomerOrder = {
   paymentState: PaymentState | null
   paymentLabel: string | null
   paymentUrl?: string
+  tracking: OrderTracking[]
+}
+
+export type OrderTracking = {
+  trackingNumber: string
+  trackingUrl: string | null
+  shippedAt: string | null
+  deliveredAt: string | null
 }
 
 export type StoredOrder = CustomerOrder & {
@@ -117,6 +137,15 @@ type StoreOrder = {
   items?: StoreLine[] | null
   shipping_methods?: { name?: string | null }[] | null
   shipping_address?: StoreAddress | null
+  fulfillments?: StoreFulfillment[] | null
+}
+
+type StoreFulfillment = {
+  id?: string | null
+  canceled_at?: string | Date | null
+  shipped_at?: string | Date | null
+  delivered_at?: string | Date | null
+  labels?: { tracking_number?: string | null; tracking_url?: string | null }[] | null
 }
 
 const orderDateFormatter = new Intl.DateTimeFormat("vi-VN", {
@@ -159,7 +188,9 @@ function orderReadError(error: unknown): Error {
 }
 
 function mapBadge(status: string | null | undefined, fulfillment: string | null | undefined): OrderBadge {
-  if (status === "canceled" || status === "cancelled" || fulfillment === "canceled") return "cancelled"
+  if (status === "canceled" || status === "cancelled") return "cancelled"
+  if (fulfillment === "returned") return "returned"
+  if (fulfillment === "partially_returned") return "partially_returned"
   if (status === "completed" || fulfillment === "delivered") return "completed"
   if (
     fulfillment === "shipped" ||
@@ -172,7 +203,43 @@ function mapBadge(status: string | null | undefined, fulfillment: string | null 
   return "pending"
 }
 
+function mapTracking(fulfillments: StoreFulfillment[] | null | undefined): OrderTracking[] {
+  const rows: OrderTracking[] = []
+  for (const fulfillment of fulfillments || []) {
+    if (fulfillment.canceled_at) continue
+    const shippedAt = createdAtOf(fulfillment.shipped_at)
+    if (!shippedAt) continue
+    const deliveredAt = createdAtOf(fulfillment.delivered_at)
+    for (const label of fulfillment.labels || []) {
+      const trackingNumber = trimmed(label.tracking_number)
+      const trackingUrl = trimmed(label.tracking_url) || null
+      if (!trackingNumber && !trackingUrl) continue
+      rows.push({ trackingNumber, trackingUrl, shippedAt, deliveredAt })
+    }
+  }
+  return rows
+}
+
+function remapStoredPayment(order: StoredOrder): StoredOrder {
+  const method = order.paymentMethod || ""
+  const metadata =
+    order.paymentState === "refunded"
+      ? { mock_payment_status: "refunded" }
+      : order.paymentState === "paid"
+        ? { mock_payment_status: "paid" }
+        : {}
+  const state =
+    method || order.paymentState === "refunded" ? paymentState(method, metadata) : order.paymentState
+  return {
+    ...order,
+    paymentState: state,
+    paymentLabel: state ? PAYMENT_LABEL[state] : null,
+    tracking: order.tracking || [],
+  }
+}
+
 export function paymentState(method: string, metadata?: Record<string, unknown> | null): PaymentState | null {
+  if (metadataText(metadata, "mock_payment_status") === "refunded") return "refunded"
   if (method === "cod") return "cod"
   if (method !== "bank_transfer" && method !== "ewallet") return null
   return metadataText(metadata, "mock_payment_status") === "paid" ? "paid" : "unpaid"
@@ -220,6 +287,7 @@ function mapSummary(order: StoreOrder): OrderSummary {
     createdAt,
     badge,
     badgeLabel: BADGE_LABEL[badge],
+    paymentMethod: metadataText(order.metadata, "payment_method"),
     paymentState: paymentState(metadataText(order.metadata, "payment_method"), order.metadata),
     paymentLabel: paymentLabelOf(order),
     total: readAmount(order.total) ?? 0,
@@ -261,6 +329,7 @@ function mapOrder(order: StoreOrder): CustomerOrder {
     paymentMethod: method,
     paymentState: state,
     paymentLabel: state ? PAYMENT_LABEL[state] : null,
+    tracking: mapTracking(order.fulfillments),
   }
 }
 
@@ -277,18 +346,20 @@ function mapStored(order: StoreOrder): StoredOrder {
 }
 
 function toSummary(order: StoredOrder): OrderSummary {
+  const stored = remapStoredPayment(order)
   return {
-    id: order.id,
-    code: order.code,
-    createdAt: order.createdAt,
-    badge: order.badge,
-    badgeLabel: order.badgeLabel,
-    paymentState: order.paymentState,
-    paymentLabel: order.paymentLabel,
-    total: order.total,
-    previewTitle: order.previewTitle,
-    previewQuantity: order.previewQuantity,
-    previewImage: order.previewImage,
+    id: stored.id,
+    code: stored.code,
+    createdAt: stored.createdAt,
+    badge: stored.badge,
+    badgeLabel: stored.badgeLabel,
+    paymentMethod: stored.paymentMethod,
+    paymentState: stored.paymentState,
+    paymentLabel: stored.paymentLabel,
+    total: stored.total,
+    previewTitle: stored.previewTitle,
+    previewQuantity: stored.previewQuantity,
+    previewImage: stored.previewImage,
   }
 }
 
@@ -419,9 +490,57 @@ export async function cancelCustomerOrder(id: string): Promise<void> {
   const orderId = id.trim()
   if (!orderId) throw new Error("Không tìm thấy đơn hàng.")
   try {
-    await sdk.client.fetch(`/store/orders/${orderId}/cancel`, { method: "POST" })
+    await sdk.client.fetch(`/store/orders/${orderId}/cancel`, { method: "POST", body: {} })
   } catch (error) {
     throw apiError(error, "Không hủy được đơn hàng.")
+  }
+}
+
+export type OrderReturnItemState = {
+  id: string
+  remaining_quantity: number
+  combo: boolean
+}
+
+export type OrderReturnState = {
+  order_id: string
+  eligible: boolean
+  reason: string | null
+  delivered_at: string | null
+  items: OrderReturnItemState[]
+}
+
+export type OrderReturnRequest = {
+  items: { id: string; quantity: number }[]
+  unused_with_tags: true
+  note?: string
+}
+
+export async function getOrderReturnState(id: string): Promise<OrderReturnState> {
+  const orderId = id.trim()
+  if (!orderId) throw new Error("Không tìm thấy đơn hàng.")
+  try {
+    return await sdk.client.fetch<OrderReturnState>(`/store/orders/${orderId}/returns`, { method: "GET" })
+  } catch (error) {
+    if (isNetworkError(error)) throw error
+    throw apiError(error, "Không tải được điều kiện trả hàng.")
+  }
+}
+
+export async function requestOrderReturn(
+  id: string,
+  input: OrderReturnRequest
+): Promise<{ id: string; order_id: string; status: string }> {
+  const orderId = id.trim()
+  if (!orderId) throw new Error("Không tìm thấy đơn hàng.")
+  try {
+    return await sdk.client.fetch(`/store/orders/${orderId}/returns`, {
+      method: "POST",
+      body: input,
+    })
+  } catch (error) {
+    if (isNetworkError(error)) throw error
+    throw apiError(error, "Không gửi được yêu cầu trả hàng.")
   }
 }
 
@@ -454,7 +573,7 @@ export async function getCustomerOrder(id: string): Promise<CustomerOrder> {
     const cached = customerId ? await readOrders<StoredOrder>(customerId) : null
     const found = cached?.find((item) => item.id === orderId)
     if (!found) throw new Error("Không có đơn này trong dữ liệu đã lưu.")
-    return found
+    return remapStoredPayment(found)
   }
 }
 

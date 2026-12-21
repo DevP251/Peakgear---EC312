@@ -4,6 +4,12 @@ import { fetchCatalogProducts, fetchCombos } from "@/lib/catalog-api"
 import { readJson, writeJson } from "@/lib/db"
 import { normalizeCatalog } from "@/lib/normalize-catalog"
 import { isNetworkError, markOffline, markOnline } from "@/lib/network"
+import {
+  applyReviewSummaries,
+  listReviewSummaries,
+  readCachedSummaries,
+  saveCachedSummaries,
+} from "@/lib/reviews-api"
 import type { CatalogProduct, Combo } from "@/lib/types"
 
 type CatalogState = {
@@ -25,12 +31,22 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
 
   const pull = useCallback(async () => {
-    const [nextProducts, nextCombos] = await Promise.all([fetchCatalogProducts(), fetchCombos()])
-    setProducts(nextProducts)
-    setCombos(nextCombos)
+    const [nextProducts, nextCombos, summaries] = await Promise.all([
+      fetchCatalogProducts(),
+      fetchCombos(),
+      listReviewSummaries().catch(async () => readCachedSummaries()),
+    ])
+    const ratedProducts = applyReviewSummaries(nextProducts, summaries)
+    const ratedCombos = applyReviewSummaries(nextCombos, summaries)
+    setProducts(ratedProducts)
+    setCombos(ratedCombos)
     setError(null)
     markOnline()
-    await Promise.all([writeJson("catalog", nextProducts), writeJson("combos", nextCombos)])
+    await Promise.all([
+      writeJson("catalog", ratedProducts),
+      writeJson("combos", ratedCombos),
+      saveCachedSummaries(summaries),
+    ])
   }, [])
 
   const refresh = useCallback(async () => {
@@ -48,13 +64,16 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false
     async function start() {
-      const [cachedProducts, cachedCombos] = await Promise.all([
+      const [cachedProducts, cachedCombos, cachedSummaries] = await Promise.all([
         readJson<CatalogProduct[]>("catalog"),
         readJson<Combo[]>("combos"),
+        readCachedSummaries(),
       ])
       if (cancelled) return
-      if (cachedProducts) setProducts(normalizeCatalog(cachedProducts))
-      if (cachedCombos) setCombos(cachedCombos)
+      if (cachedProducts) {
+        setProducts(applyReviewSummaries(normalizeCatalog(cachedProducts), cachedSummaries))
+      }
+      if (cachedCombos) setCombos(applyReviewSummaries(cachedCombos, cachedSummaries))
       setReady(true)
       try {
         await pull()

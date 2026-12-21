@@ -5,7 +5,9 @@ Kiến trúc và đặc tả từng client nằm ở [docs/web.md](./web.md) và
 - [Xem hàng và combo cố định](./feature/xem-hang-va-combo.md)
 - [Gear-Finder và bộ giảm 10%](./feature/gear-finder.md)
 - [Giỏ hàng và đặt hàng](./feature/gio-va-dat-hang.md)
-- [Tài khoản khách và thanh toán giả lập](./feature/tai-khoan-va-thanh-toan.md)
+- [Tài khoản khách và thanh toán SePay](./feature/tai-khoan-va-thanh-toan.md)
+- [Trả hàng](./feature/tra-hang.md)
+- [Nhận xét](./feature/nhan-xet.md)
 
 ## 1. Tổng quan dự án
 - **Tên dự án:** Peakgear — Hệ thống thương mại điện tử chuyên dụng cho thiết bị trekking, leo núi và cắm trại.
@@ -15,13 +17,14 @@ Kiến trúc và đặc tả từng client nằm ở [docs/web.md](./web.md) và
 - **Danh mục:** Thiết bị outdoor (balo, lều, giày trekking, trang phục, bếp và dụng cụ sinh tồn). Đặc tả không ràng buộc số lượng SKU.
 - **Thị trường & Tiền tệ:** Việt Nam. Đơn vị tiền tệ `vnd`, số nguyên, không nhân 100.
 - **Storefront** ghi website này là đồ án môn học, không phải cửa hàng thương mại. Không có cổng admin trên storefront. Admin dùng Medusa Admin.
+- **Đồ án:** Trường Đại học Công nghệ Thông tin - ĐHQG TPHCM, Khoa Hệ thống Thông tin, môn EC312, lớp EC312.R12, nhóm Peakgear, giảng viên ThS. Trình Trọng Tín.
 
 ---
 
 ## 2. Kiến trúc hệ thống (Headless Monorepo)
 Hệ thống dùng chung một lõi Backend và Cơ sở dữ liệu duy nhất để đồng bộ tồn kho, đơn hàng và dữ liệu người dùng giữa Web và Mobile:
 
-- **`apps/backend` (MedusaJS v2):** Danh mục, biến thể, giỏ, đơn, vận đơn và Store API. Không có custom module và không có bảng Postgres riêng cho Gear-Finder, combo hay thanh toán giả lập. Các nghiệp vụ đó dùng metadata của sản phẩm, dòng giỏ và đơn, cùng inventory kit của Medusa.
+- **`apps/backend` (MedusaJS v2):** Danh mục, biến thể, giỏ, đơn, vận đơn và Store API. Gear-Finder, combo và thanh toán giả lập không có custom module và không có bảng Postgres riêng; chúng dùng metadata của sản phẩm, dòng giỏ và đơn, cùng inventory kit của Medusa. Nhận xét dùng module `productReview` và bảng `product_review`.
 - **`Database` (Supabase - PostgreSQL):** Database của Medusa.
 - **`Storage` (Cloudinary):** Ảnh sản phẩm. Storefront và admin dùng URL ảnh đó.
 - **`apps/storefront` (Next.js App Router):** Giao diện mua sắm trên web.
@@ -37,8 +40,10 @@ Hệ thống dùng chung một lõi Backend và Cơ sở dữ liệu duy nhất 
 2. Xem hàng và quiz Gear-Finder không cần đăng nhập. Thêm vào giỏ (món lẻ, combo, bộ Gear-Finder) và đặt hàng bắt buộc JWT khách. Chưa đăng nhập thì nút thêm giỏ mở trang đăng nhập. `transferCart` lúc tạo giỏ gắn giỏ vào tài khoản đang đăng nhập. Checkout gọi lại `transferCart`. Giỏ đang mở được lấy theo khách đó qua `GET /store/customers/me/cart`. Đơn cũ không tự gắn vào tài khoản mới.
 3. Địa chỉ Việt Nam: `first_name` là họ tên, `address_1` là đường, `address_2` là phường, `city` là tỉnh hoặc thành phố, `province` là quận hoặc huyện, `country_code` là `vn`.
 4. Hệ thống tự chọn cách giao, khách không chọn. Giỏ có lều (`tent`), gậy (`pole`) hoặc combo có thành phần `shelter` thì gắn giao cồng kềnh (`bulky`), luôn 55.000 đ. Giỏ còn lại gắn giao tiêu chuẩn (`standard`): 35.000 đ, hoặc 0 khi `item_total` từ 500.000 đ. Miễn phí không phải mã giảm.
-5. `metadata.payment_method` nhận `cod`, `bank_transfer` hoặc `ewallet`. VAT 8% trên giao diện là phần giải thích `Math.round((hàng sau giảm * 8) / 108)` và không cộng vào tổng. Hóa đơn, nếu có, lưu `vat_company`, `vat_tax_id`, `vat_email`.
-6. Admin tạo vận đơn trên Medusa Admin. Tạo vận đơn không đổi `order.status` thành `completed`. Storefront map badge từ trạng thái đơn và trạng thái vận đơn: hủy, hoàn tất, đang giao, đã xác nhận, chờ xác nhận. Khách hủy được khi đơn còn `pending` và chưa có vận đơn đang mở, qua `POST /store/orders/:id/cancel`.
+5. `metadata.payment_method` nhận `cod` hoặc `bank_transfer`. VAT 8% trên giao diện là phần giải thích `Math.round((hàng sau giảm * 8) / 108)` và không cộng vào tổng. Checkout không có form hóa đơn VAT.
+6. Admin tạo vận đơn trên Medusa Admin. Đơn `bank_transfer` chỉ tạo vận đơn được khi `metadata.payment_status` là `paid`. Đơn COD tạo vận đơn được khi chưa thu tiền. Tạo vận đơn không đổi `order.status` thành `completed`. Storefront và app map badge từ trạng thái đơn và trạng thái vận đơn: hủy đơn, đã trả hàng, trả một phần, hoàn tất, đang giao, đã xác nhận, chờ xác nhận. Hủy vận đơn khi đơn còn `pending` thì badge về Chờ xác nhận. Khách hủy được khi đơn còn `pending` và chưa có vận đơn đang mở, qua `POST /store/orders/:id/cancel`. Đơn chuyển khoản đã `paid` phải gửi ngân hàng, số tài khoản và tên chủ tài khoản; sau hủy đơn sang `pending_refund` để hoàn cả tổng đơn. Chi tiết đơn hiện mã vận đơn và link theo dõi sau khi ship.
+7. Khách gửi yêu cầu trả trên web hoặc app qua `POST /store/orders/:id/returns` khi đơn đã giao, trong 30 ngày từ `delivered_at`, hàng còn tem và chưa dùng. Combo trả cả dòng. Bộ Gear-Finder trả từng món. Chỉ hoàn tiền hàng. Form web bắt buộc ngân hàng, số tài khoản và tên chủ tài khoản; server lưu STK vào metadata đơn. Admin nhận hàng trên Medusa Admin thì cộng tồn và ghi `payment_status = pending_refund` cùng `refund_amount` tiền hàng đã nhận. Admin chuyển khoản tay rồi bấm đã hoàn tiền để ghi `refunded`. App chưa gửi STK và chưa map `pending_refund`. App mất mạng thì không gửi được yêu cầu trả.
+8. Khách viết nhận xét sau khi đơn đã giao, một lần cho mỗi sản phẩm. Sao từ 1 đến 5, nội dung không bắt buộc, tối đa 1000 ký tự, hiện ngay. Combo nhận xét trên mã combo. Trang chi tiết, thẻ danh mục và sort **Được đánh giá cao** dùng điểm thật. App đọc và gửi cùng API; mất mạng chỉ xem bản đã tải.
 
 ### B. Smart Gear-Finder (lọc trang bị trên client)
 - **Bài toán:** Người mới đi trekking không biết cần mua gì. Quiz giúp thu hẹp danh sách sản phẩm theo thông số họ vừa chọn.
@@ -68,16 +73,18 @@ Hệ thống dùng chung một lõi Backend và Cơ sở dữ liệu duy nhất 
 
 ### E. Tài khoản khách
 - Đăng ký và đăng nhập bằng Medusa Auth `emailpass`. Email lưu dạng chữ thường.
+- Khách cũng đăng nhập Google trên web. Lần đầu tạo customer từ email Google. Nếu email đã có tài khoản mật khẩu thì gắn identity Google vào customer đó qua `POST /auth/link`. Admin không dùng Google. App chưa có nút Google.
 - Hồ sơ có tên, số điện thoại Việt Nam và một địa chỉ giao mặc định. Địa chỉ map cùng quy tắc với checkout.
 - Đổi mật khẩu khi đang đăng nhập đi qua `POST /store/customers/me/password`: xác thực mật khẩu hiện tại, rồi cập nhật provider với `entity_id` là email. Mật khẩu mới dài từ 8 ký tự, có chữ và số.
-- Quên mật khẩu dùng sự kiện `auth.password_reset`. Subscriber in link `/account/reset-password` ra log backend, không gửi email.
+- Quên mật khẩu dùng sự kiện `auth.password_reset`. Subscriber gửi mail link `/account/reset-password` qua Gmail SMTP. Link vẫn in ra log backend nếu gửi mail lỗi.
 - Lịch sử đơn là `sdk.store.order.list` của đúng khách đó.
 
-### F. Thanh toán giả lập
-- COD không có QR. Nhãn tiền là "Thanh toán khi nhận hàng".
-- Chuyển khoản và VNPAY/MoMo không có số tài khoản giả. Sau khi có đơn, khách đã đăng nhập gọi `POST /store/orders/:id/mock-payment-link`. Server lưu SHA-256 của token trong `metadata.mock_pay_token` và đặt `metadata.mock_payment_status` là `pending` hoặc `paid`.
-- Trang công khai `/pay/mock` xác nhận bằng `POST /store/orders/:id/mock-payment`. Body chỉ có `token`. Số tiền trên URL không được tin. Token khớp thì cờ thành `paid` và hash bị xóa. Token cũ hoặc link đã phát lại bị từ chối. Đơn đã trả thì không phát token mới.
-- Cờ tiền không đổi badge giao hàng. Đơn online chưa có cờ hiện "Chưa thanh toán".
+### F. Thanh toán SePay
+- COD không có QR. Nhãn tiền là "Thanh toán khi nhận hàng". Nút Thanh toán không hiện với đơn COD.
+- Chuyển khoản tạo đơn ngay, giữ QR VietQR 10 phút. Trang xác nhận và chi tiết đơn gọi `GET /store/orders/:id/payment`. Trong hạn, lịch sử đơn mở lại được QR.
+- SePay gửi `POST /hooks/sepay` khi tiền vào. Server khớp mã `PG` + `display_id`, đúng số tiền, rồi ghi `metadata.payment_status = paid`. Khách không tự xác nhận đã trả.
+- Hết 10 phút chưa trả thì hủy đơn và trả tồn.
+- Cờ tiền không đổi badge giao hàng. Đơn online chưa có cờ hiện "Chưa thanh toán". Admin không tạo vận đơn cho đơn `bank_transfer` khi cờ chưa `paid`.
 
 ---
 
@@ -87,13 +94,13 @@ App dùng cùng Store API và cùng luật tiền, giao hàng, combo, bộ Gear-
 
 Đã có:
 
-- Trang chủ, danh mục, chi tiết sản phẩm, chi tiết combo.
+- Trang chủ, danh mục, chi tiết sản phẩm, chi tiết combo. Thẻ và màn chi tiết hiện điểm nhận xét thật. Danh mục có sort đánh giá.
 - Quiz Gear-Finder lọc trên máy. Tab bộ chỉ hiện từ 3 nhóm. Mỗi nhóm mặc định món còn hàng, rồi giá `vnd` cao nhất. Bộ hiển thị thành danh sách dọc; nút Đổi món mở các lựa chọn trong cùng nhóm, mỗi lần mở một nhóm. Món hết hàng vẫn hiển thị nhưng không chọn được. Lựa chọn được giữ khi chuyển giữa hai tab kết quả. Tab bộ tính tạm giảm 10% trên máy để khách xem trước. Giỏ thật chỉ nhận adjustment `finder-bundle` do server ghi.
 - Giỏ: món lẻ, bộ finder, combo một dòng. Phí giao theo luật web.
-- Đăng nhập, đăng ký, đăng xuất và quên mật khẩu. Link đặt lại in ra log backend. App không có màn đặt lại mật khẩu.
+- Đăng nhập, đăng ký, đăng xuất và quên mật khẩu. Link đặt lại gửi qua mail. App không có màn đặt lại mật khẩu.
 - Tab Tài khoản sửa tên, số điện thoại Việt Nam và một địa chỉ mặc định. Đổi mật khẩu gọi `POST /store/customers/me/password`.
 - Màn đặt hàng: địa chỉ Việt Nam điền sẵn từ hồ sơ, hệ thống chọn cách giao, `payment_method` là `cod`, `bank_transfer` hoặc `ewallet`, checkbox điều khoản chưa tích sẵn. Không có form hóa đơn VAT.
 - Màn xác nhận hiện mã đơn, dòng hàng, phí giao và tổng. Chuyển khoản và ví mở `STOREFRONT_URL/pay/mock` bằng trình duyệt. COD không có QR.
-- Tab Đơn hàng liệt kê đơn của khách, mở chi tiết và hủy khi badge còn Chờ xác nhận.
+- Tab Đơn hàng liệt kê đơn của khách, mở chi tiết và hủy khi badge còn Chờ xác nhận. Nút Thanh toán chỉ hiện với đơn online chưa trả. Chi tiết đơn hiện mã vận đơn sau khi ship. Chi tiết đơn đã giao có form yêu cầu trả hàng cùng luật web. App chưa gửi STK khi trả hàng. Nhãn Đã hoàn tiền hiện khi `payment_status` hoặc `mock_payment_status` là `refunded`. App chưa map `pending_refund`.
 
-`expo-sqlite` giữ danh mục, combo, mã giỏ của phiên, và snapshot theo khách: dòng giỏ, đơn, hồ sơ và một địa chỉ mặc định. Giỏ mở lấy bằng `GET /store/customers/me/cart`. Mất mạng, nghĩa là lời gọi không có status HTTP, thì chỉ đọc snapshot. Thêm giỏ, sửa giỏ, đặt hàng, hủy đơn, mở thanh toán giả lập và sửa hồ sơ không chạy. Có mạng thì các việc đó đi qua Store API, rồi ghi đè snapshot. 401 hoặc 403 lúc tải phiên khách thì xóa JWT và không đọc snapshot hồ sơ. Lỗi HTTP khi tải giỏ thì giỏ trống, không đọc snapshot và không xóa JWT. Không có checklist Gear-Finder, không lưu kết quả quiz thành bảng riêng, và không có thông báo đẩy.
+`expo-sqlite` giữ danh mục, combo, điểm nhận xét, danh sách nhận xét theo sản phẩm, mã giỏ của phiên, và snapshot theo khách: dòng giỏ, đơn, hồ sơ và một địa chỉ mặc định. Giỏ mở lấy bằng `GET /store/customers/me/cart`. Mất mạng, nghĩa là lời gọi không có status HTTP, thì chỉ đọc snapshot. Thêm giỏ, sửa giỏ, đặt hàng, hủy đơn, mở thanh toán giả lập, sửa hồ sơ, gửi nhận xét và gửi yêu cầu trả hàng không chạy. Có mạng thì các việc đó đi qua Store API, rồi ghi đè snapshot. 401 hoặc 403 lúc tải phiên khách thì xóa JWT và không đọc snapshot hồ sơ. Lỗi HTTP khi tải giỏ thì giỏ trống, không đọc snapshot và không xóa JWT. Không có checklist Gear-Finder, không lưu kết quả quiz thành bảng riêng, và không có thông báo đẩy.

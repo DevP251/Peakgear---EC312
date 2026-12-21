@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Bundle } from "@/types/storefront";
 import { useCart } from "@/lib/cart-context";
+import { RatingStars } from "@/components/product/RatingStars";
 
 interface BundleCardProps {
   bundle: Bundle;
@@ -83,6 +84,7 @@ export function BundleCard({ bundle }: BundleCardProps) {
           <h3 className="text-lg font-bold text-[#111827] mb-1.5 leading-snug">
             {bundle.title}
           </h3>
+          <RatingStars rating={bundle.rating} count={bundle.reviewCount} />
 
           {subsystemSummary && (
             <p className="text-xs font-semibold text-[#111827] mb-2">

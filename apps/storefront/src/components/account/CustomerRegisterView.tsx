@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
 import { PasswordInput, evaluatePasswordStrength } from './PasswordInput'
+import { GoogleAuthButton } from './GoogleAuthButton'
 
 const VN_PHONE_REGEX = /^(0|\+84)(3|5|7|8|9)[0-9]{8}$/
 
@@ -257,6 +258,8 @@ export function CustomerRegisterView() {
                   {submitting ? 'Đang khởi tạo tài khoản...' : 'Hoàn tất đăng ký'}
                 </button>
               </form>
+
+              <GoogleAuthButton returnTo={returnTo.startsWith('/') ? returnTo : '/account'} />
             </div>
           </div>
         </div>

@@ -33,6 +33,16 @@ export const ORDER_STATUS_META: Record<
     badgeClass: 'bg-red-50 text-[#DC2626] border-red-200',
     dotClass: 'bg-[#DC2626]',
   },
+  returned: {
+    label: 'Đã trả hàng',
+    badgeClass: 'bg-slate-100 text-[#111827] border-[#CBD5E1]',
+    dotClass: 'bg-[#64748B]',
+  },
+  partially_returned: {
+    label: 'Trả một phần',
+    badgeClass: 'bg-[#FACC15]/20 text-[#111827] border-[#FACC15]',
+    dotClass: 'bg-[#F97316]',
+  },
 }
 
 export function formatPaymentMethodLabel(method: string): string {
@@ -40,17 +50,19 @@ export function formatPaymentMethodLabel(method: string): string {
     case 'cod':
       return 'Thanh toán khi nhận hàng (COD)'
     case 'bank_transfer':
-      return 'Chuyển khoản ngân hàng / VietQR'
+      return 'Chuyển khoản SePay / VietQR'
     case 'ewallet':
     case 'vnpay':
     case 'card':
-      return 'Thanh toán trực tuyến VNPAY / MoMo'
+      return 'Chuyển khoản SePay / VietQR'
     default:
       return method.toUpperCase()
   }
 }
 
 export function formatPaymentStateLabel(method: string, paymentStatus?: string): string | null {
+  if (paymentStatus === 'refunded') return 'Đã hoàn tiền'
+  if (paymentStatus === 'pending_refund') return 'Chờ hoàn tiền'
   if (method === 'cod' || paymentStatus === 'cod') return 'Thanh toán khi nhận hàng'
   if (paymentStatus === 'paid') return 'Đã thanh toán'
   if (method === 'bank_transfer' || method === 'ewallet' || paymentStatus === 'unpaid') {
@@ -69,10 +81,12 @@ export function PaymentStateBadge({
   const label = formatPaymentStateLabel(method, paymentStatus)
   if (!label) return null
   const paid = label === 'Đã thanh toán'
+  const refunded = label === 'Đã hoàn tiền'
+  const pendingRefund = label === 'Chờ hoàn tiền'
   const cod = label === 'Thanh toán khi nhận hàng'
   const badgeClass = paid
     ? 'bg-[#16A34A]/10 text-[#16A34A] border-[#16A34A]/30'
-    : cod
+    : refunded || pendingRefund || cod
       ? 'bg-slate-100 text-[#111827] border-[#CBD5E1]'
       : 'bg-[#FACC15]/20 text-[#111827] border-[#FACC15]'
   return (

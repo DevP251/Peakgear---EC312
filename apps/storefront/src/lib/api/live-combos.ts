@@ -1,5 +1,6 @@
 import type { Bundle, BundleCategoryGroup, BundleComponent } from "@/types/storefront"
 import { getVietnamRegionId } from "./live-catalog"
+import { applyReviewSummaries, listReviewSummaries } from "@/lib/medusa-reviews"
 import { sdk } from "./sdk"
 
 const PLACEHOLDER = "/images/placeholder.svg"
@@ -243,20 +244,28 @@ function loadCombos(): Promise<Bundle[]> {
   return comboPromise
 }
 
+async function combosWithRatings() {
+  const [bundles, summaries] = await Promise.all([
+    loadCombos(),
+    listReviewSummaries().catch(() => []),
+  ])
+  return applyReviewSummaries(bundles, summaries, (bundle) => bundle.id)
+}
+
 export const liveCombos = {
   async getBundles(activity?: string): Promise<Bundle[]> {
-    const bundles = await loadCombos()
+    const bundles = await combosWithRatings()
     if (!activity || activity === "all") return bundles
     return bundles.filter((bundle) => bundle.activity === activity)
   },
 
   async getBundleByHandle(handle: string): Promise<Bundle | null> {
-    const bundles = await loadCombos()
+    const bundles = await combosWithRatings()
     return bundles.find((bundle) => bundle.handle === handle) || null
   },
 
   async getBundlesForProduct(productId: string): Promise<Bundle[]> {
-    const bundles = await loadCombos()
+    const bundles = await combosWithRatings()
     return bundles.filter((bundle) => bundle.components.some((component) => component.productId === productId))
   },
 }

@@ -30,7 +30,9 @@ JWT và mã khách không vào SQLite.
 | --- | --- | --- |
 | `expo-secure-store` | `peakgear.customer.jwt` | JWT khách, SDK đọc qua storage tùy biến |
 | `expo-secure-store` | `peakgear.customer.id` | Mã khách, để chọn đúng snapshot |
-| SQLite `product_cache` | `catalog`, `combos` | Danh mục và combo đã tải |
+| SQLite `product_cache` | `catalog`, `combos` | Danh mục và combo đã tải, kèm điểm nhận xét |
+| SQLite `product_cache` | `review_summaries` | Điểm trung bình và số nhận xét theo sản phẩm |
+| SQLite `product_cache` | `reviews:<productId>` | Danh sách nhận xét đã mở |
 | SQLite `product_cache` | `cart_id` | Mã giỏ của phiên hiện tại |
 | SQLite `product_cache` | `profile:<customerId>` | Hồ sơ và một địa chỉ mặc định |
 | SQLite `product_cache` | `cart_lines:<customerId>` | Dòng giỏ của khách đó |
@@ -40,7 +42,7 @@ Bảng cũ `gear_checklist` bị xóa lúc mở database. Không có checklist G
 
 Cờ mất mạng dùng chung. Cờ bật khi lời gọi không có status HTTP. Khi đó app chỉ đọc snapshot. Có mạng thì gọi server như web, rồi ghi đè snapshot của đúng khách. 401 hoặc 403 lúc tải phiên khách thì xóa JWT và không đọc snapshot hồ sơ. Lỗi HTTP khi tải giỏ thì giỏ trống, không đọc snapshot và không xóa JWT.
 
-Việc cần server, và bị tắt khi mất mạng: thêm giỏ, sửa số lượng, xóa dòng, đặt hàng, hủy đơn, mở thanh toán giả lập, sửa hồ sơ và đổi mật khẩu.
+Việc cần server, và bị tắt khi mất mạng: thêm giỏ, sửa số lượng, xóa dòng, đặt hàng, hủy đơn, mở thanh toán giả lập, sửa hồ sơ, đổi mật khẩu, gửi nhận xét và gửi yêu cầu trả hàng.
 
 ## 3. Tính năng
 
@@ -50,7 +52,9 @@ Luật tiền, nhóm trang bị, bộ giảm 10%, combo, phí giao và metadata 
 
 Trang chủ, danh mục, chi tiết sản phẩm và chi tiết combo đọc catalog trong bộ nhớ. Catalog được nạp từ SQLite trước, rồi `GET /store/products` và danh sách combo ghi đè khi có mạng. Kéo để tải lại trên trang chủ gọi lại server.
 
-Danh mục lọc, sắp xếp và tìm trên mảng đã tải. Panel bên phải cho chọn bộ sưu tập, khoảng giá, thương hiệu và chỉ còn hàng; thay đổi chỉ có hiệu lực khi bấm Áp dụng. Thẻ sản phẩm nhiều biến thể mở chi tiết để chọn phân loại trước khi thêm giỏ. Combo là một sản phẩm `metadata.kind = "combo"`, một dòng giá cố định, không đổi thành phần và không vào quiz.
+Danh mục lọc, sắp xếp và tìm trên mảng đã tải. Có sort đánh giá theo điểm thật từ `GET /store/reviews/summaries`. Panel bên phải cho chọn bộ sưu tập, khoảng giá, thương hiệu và chỉ còn hàng; thay đổi chỉ có hiệu lực khi bấm Áp dụng. Thẻ sản phẩm nhiều biến thể mở chi tiết để chọn phân loại trước khi thêm giỏ. Combo là một sản phẩm `metadata.kind = "combo"`, một dòng giá cố định, không đổi thành phần và không vào quiz.
+
+Màn chi tiết sản phẩm và combo hiện danh sách nhận xét. Khách đã đăng nhập gửi nhận xét sau khi đơn đã giao. Mất mạng thì đọc `reviews:<productId>` đã lưu và không gửi được.
 
 ### 3.2. Gear-Finder
 
@@ -72,15 +76,17 @@ Màn đặt hàng điền sẵn địa chỉ Việt Nam và số điện thoại
 
 Đặt hàng gắn đúng option giao, mở payment session `pp_system_default` và hoàn tất giỏ. VAT 8% chỉ là dòng giải thích, không cộng vào tổng.
 
-Màn xác nhận hiện mã đơn, dòng hàng, phí giao và tổng. COD không có QR. Chuyển khoản và ví có QR và nút mở `STOREFRONT_URL/pay/mock` bằng trình duyệt. Khi quay lại app, màn đơn tải lại trạng thái; nếu đã thanh toán thì cập nhật nhãn tiền và ẩn QR cùng nút mở trang. Badge giao hàng không đổi theo trạng thái thanh toán. App không dựng lại trang giả lập.
+Màn xác nhận hiện mã đơn, dòng hàng, phí giao và tổng. COD không có QR. Chuyển khoản và ví có QR và nút mở `STOREFRONT_URL/pay/mock` bằng trình duyệt. Khi quay lại app, màn đơn tải lại trạng thái; nếu đã thanh toán thì cập nhật nhãn tiền và ẩn QR cùng nút mở trang. Badge giao hàng không đổi theo trạng thái thanh toán. Admin không tạo vận đơn khi đơn online chưa `paid`. App không dựng lại trang giả lập.
 
 ### 3.4. Tài khoản và đơn hàng
 
-Đăng nhập và đăng ký dùng Medusa Auth `emailpass`, email chữ thường, cùng luật mật khẩu với web. Đăng xuất xóa JWT. Quên mật khẩu gọi luồng reset của Medusa. Link in ra log backend và mở trang web. App không có màn đặt lại mật khẩu.
+Đăng nhập và đăng ký dùng Medusa Auth `emailpass`, email chữ thường, cùng luật mật khẩu với web. Đăng xuất xóa JWT. Quên mật khẩu gọi luồng reset của Medusa. Link đặt lại gửi qua mail và mở trang web. App không có màn đặt lại mật khẩu.
 
 Tab Tài khoản khi đã đăng nhập hiện tên và mở hồ sơ. Hồ sơ sửa tên, số điện thoại Việt Nam và một địa chỉ giao mặc định, ghi lên khách Medusa. Đổi mật khẩu gọi `POST /store/customers/me/password`.
 
-Tab Đơn hàng liệt kê đơn của đúng khách, có bộ lọc trạng thái. Mỗi đơn có badge giao hàng và một nhãn tiền: Chưa thanh toán, Đã thanh toán, hoặc Thanh toán khi nhận hàng. Màn chi tiết đọc một đơn. Hủy chỉ khi badge còn Chờ xác nhận, qua `POST /store/orders/:id/cancel`. Bảng xác nhận trượt từ dưới dùng `@expo/ui`, có nút giữ đơn và nút xác nhận hủy.
+Tab Đơn hàng liệt kê đơn của đúng khách, có bộ lọc trạng thái. Mỗi đơn có badge giao hàng và một nhãn tiền: Chưa thanh toán, Đã thanh toán, Đã hoàn tiền, hoặc Thanh toán khi nhận hàng. Nút **Thanh toán** chỉ hiện với đơn `bank_transfer` hoặc `ewallet` chưa trả. Đơn COD không có nút đó. Màn chi tiết đọc một đơn. Hủy chỉ khi badge còn Chờ xác nhận, qua `POST /store/orders/:id/cancel`. Hủy vận đơn khi đơn còn `pending` thì badge về Chờ xác nhận. `returned` hiện Đã trả hàng, `partially_returned` hiện Trả một phần. Khi `payment_status` hoặc `mock_payment_status` là `refunded`, nhãn tiền là Đã hoàn tiền. App chưa map `pending_refund`. Chi tiết đơn hiện mã vận đơn và link theo dõi sau khi ship, và ghi badge trả, nhãn tiền và các field đó vào snapshot để đọc khi mất mạng.
+
+Chi tiết đơn đã giao gọi `GET /store/orders/:id/returns` khi có mạng. Đủ điều kiện thì hiện form **Yêu cầu trả hàng**: combo trả cả dòng, món finder chọn số lượng từ 0 đến phần còn lại, bắt buộc tick còn tem và chưa dùng, ghi chú tối đa 500 ký tự. Gửi bằng `POST /store/orders/:id/returns`. Backend hiện bắt buộc ngân hàng, số tài khoản và tên chủ tài khoản; form app chưa có ba ô này nên gửi trả từ app sẽ bị từ chối cho đến khi làm form STK. Sau khi gửi, app tải lại đơn từ server và ghi đè snapshot. Đơn chờ xác nhận, đã xác nhận hoặc đang giao thì ẩn form khi chưa đủ điều kiện. Các trường hợp đã giao hoặc đã trả mà không đủ điều kiện thì hiện câu `reason` tiếng Việt. Mất mạng thì không gọi GET điều kiện trả và không gửi POST; vẫn hiện badge và nhãn đã lưu. Bảng xác nhận trượt từ dưới dùng `@expo/ui`, có nút giữ đơn và nút xác nhận hủy.
 
 ## 4. Khác với web
 
@@ -91,7 +97,7 @@ Tab Đơn hàng liệt kê đơn của đúng khách, có bộ lọc trạng th�
 | Mã giỏ | `localStorage` | SQLite `cart_id` |
 | Xem trước giảm 10% | Lấy từ giỏ server | Tab bộ còn tính tạm trên máy |
 | Món hết hàng trong bộ | Không chọn được | Không chọn được |
-| Hóa đơn VAT | Có trên checkout | Không có form |
+| Hóa đơn VAT | Không có form | Không có form |
 | Thanh toán giả lập | Trang `/pay/mock` ngay trên web | Mở trang web bằng trình duyệt |
 | Đặt lại mật khẩu | Có trang `/account/reset-password` | Chỉ có màn quên mật khẩu |
 | Thông báo đẩy | Không có | Không có |
