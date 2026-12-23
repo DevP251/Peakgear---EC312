@@ -1,0 +1,16 @@
+.git
+.agents
+.cursor
+**/node_modules
+**/.medusa
+**/.next
+**/.turbo
+**/.idea
+**/.env*
+**/coverage
+**/dist
+**/build
+**/*.pem
+**/*.log
+apps/mobile/**
+!apps/mobile/package.json

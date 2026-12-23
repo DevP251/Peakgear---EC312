@@ -14,7 +14,7 @@ import type { ExecArgs } from "@medusajs/framework/types"
 
 const BATCH_SIZE = 5
 const LEVEL_BATCH = 100
-const CATALOG_PATH = path.resolve(process.cwd(), "../storefront/src/mocks/catalog.json")
+const CATALOG_PATH = process.env.PEAKGEAR_CATALOG_PATH || path.resolve(process.cwd(), "../storefront/src/mocks/catalog.json")
 
 type CatalogVariant = {
   id?: string
@@ -109,7 +109,7 @@ function buildVariants(product: CatalogProduct, usedSkus: Set<string>): BuiltVar
     seen.set(combo, count)
     if (count > 1) size = `${size} (${count})`
 
-    const options = hasColor
+    const options: Record<string, string> = hasColor
       ? { "Kích thước": size, "Màu": color }
       : { "Kích thước": size }
     const price = Number.isInteger(variant.price) ? variant.price as number : product.price || 0

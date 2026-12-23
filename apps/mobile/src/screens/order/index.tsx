@@ -12,11 +12,12 @@ import { palette } from "@/constants/palette"
 import { formatVnd } from "@/lib/money"
 import { getOffline } from "@/lib/network"
 import { useNetwork } from "@/lib/network-context"
-import { cancelCustomerOrder, formatOrderDate, getCustomerOrder, type CustomerOrder, type OrderTracking } from "@/lib/order-api"
+import { cancelCustomerOrder, formatOrderDate, getCustomerOrder, type CustomerOrder, type OrderTracking, type RefundAccount } from "@/lib/order-api"
 import type { CartLine } from "@/lib/types"
 
 import { CancelOrderDialog } from "./cancel-dialog"
 import { PaymentPanel } from "./payment-panel"
+import { OrderItemReviewAction, OrderReviewProvider } from "./order-item-review-action"
 import { ReturnPanel } from "./return-panel"
 
 type OrderBlock =
@@ -87,11 +88,18 @@ export function OrderScreen({ id, placed, focusPayment }: { id: string; placed: 
     }, [id])
   )
 
+  const showReview = !!order && ["completed", "return_requested", "returned", "partially_returned"].includes(order.badge)
   const blocks = order ? orderBlocks(order.lines) : []
   const shippingLabel = order ? (order.shippingTotal === 0 ? "Miễn phí" : formatVnd(order.shippingTotal)) : ""
   const addressLine = [order?.address?.name, order?.address?.phone].filter(Boolean).join(" · ")
 
-  async function confirmCancel() {
+  const refreshOrder = useCallback(() => {
+    void getCustomerOrder(id).then(setOrder).catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : "Không tải được đơn hàng.")
+    })
+  }, [id])
+
+  async function confirmCancel(refund?: RefundAccount) {
     if (!order || canceling) return
     if (offline || getOffline()) {
       setCancelError("Cần có mạng để hủy đơn.")
@@ -100,7 +108,7 @@ export function OrderScreen({ id, placed, focusPayment }: { id: string; placed: 
     setCanceling(true)
     setCancelError(null)
     try {
-      await cancelCustomerOrder(order.id)
+      await cancelCustomerOrder(order.id, refund)
     } catch (err: unknown) {
       setCancelError(err instanceof Error && err.message ? err.message : "Không hủy được đơn hàng.")
       setCanceling(false)
@@ -154,13 +162,15 @@ export function OrderScreen({ id, placed, focusPayment }: { id: string; placed: 
                 </View>
               </View>
             ) : null}
+            <OrderReviewProvider key={order.id}>
             {blocks.map((block) =>
               block.kind === "finder" ? (
-                <FinderLines key={block.key} lines={block.lines} />
+                <FinderLines key={block.key} lines={block.lines} showReview={showReview} />
               ) : (
-                <OrderLine key={block.key} line={block.line} />
+                <OrderLine key={block.key} line={block.line} showReview={showReview} />
               )
             )}
+            </OrderReviewProvider>
             {order.tracking.length > 0 ? <TrackingBlock rows={order.tracking} /> : null}
             <View style={styles.summary}>
               <Row label="Tạm tính" value={formatVnd(order.subtotal)} />
@@ -171,7 +181,7 @@ export function OrderScreen({ id, placed, focusPayment }: { id: string; placed: 
               <Row label="Tổng thanh toán" value={formatVnd(order.total)} strong />
               <Text style={styles.vat}>Đã bao gồm thuế VAT (8%). VAT không cộng thêm.</Text>
             </View>
-            {order.badge !== "cancelled" && order.paymentState !== "refunded" ? (
+            {order.badge !== "cancelled" && order.paymentState !== "refunded" && order.paymentState !== "pending_refund" ? (
               <View
                 onLayout={({ nativeEvent }) => {
                   if (!focusPayment || didFocusPayment.current) return
@@ -183,7 +193,7 @@ export function OrderScreen({ id, placed, focusPayment }: { id: string; placed: 
                   orderId={order.id}
                   method={order.paymentMethod}
                   paid={order.paymentState === "paid"}
-                  savedUrl={order.paymentUrl || ""}
+                  onChanged={refreshOrder}
                 />
               </View>
             ) : null}
@@ -239,13 +249,14 @@ export function OrderScreen({ id, placed, focusPayment }: { id: string; placed: 
           setCancelOpen(false)
           setCancelError(null)
         }}
-        onConfirm={() => void confirmCancel()}
+        requiresRefund={order?.paymentMethod === "bank_transfer" && order.paymentState === "paid"}
+        onConfirm={(refund) => void confirmCancel(refund)}
       />
     </View>
   )
 }
 
-function OrderLine({ line }: { line: CartLine }) {
+function OrderLine({ line, showReview }: { line: CartLine; showReview: boolean }) {
   const variant = [line.variantSize, line.variantColor].filter(Boolean).join(" / ")
   return (
     <View style={styles.card}>
@@ -263,11 +274,12 @@ function OrderLine({ line }: { line: CartLine }) {
         </Text>
       </View>
       <Text style={styles.price}>{formatVnd(line.price * line.quantity)}</Text>
+      {showReview ? <View style={styles.reviewRow}><OrderItemReviewAction productId={line.productId} /></View> : null}
     </View>
   )
 }
 
-function FinderLines({ lines }: { lines: CartLine[] }) {
+function FinderLines({ lines, showReview }: { lines: CartLine[]; showReview: boolean }) {
   const discount = lines.reduce((sum, line) => sum + (line.discountAmount || 0), 0)
   return (
     <View style={styles.finder}>
@@ -286,6 +298,7 @@ function FinderLines({ lines }: { lines: CartLine[] }) {
             </Text>
           </View>
           <Text style={styles.price}>{formatVnd(line.price * line.quantity)}</Text>
+          {showReview ? <View style={styles.reviewRow}><OrderItemReviewAction productId={line.productId} /></View> : null}
         </View>
       ))}
       {discount > 0 ? <Text style={styles.save}>Đã giảm {formatVnd(discount)}</Text> : null}
@@ -383,8 +396,10 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 4,
   },
+  reviewRow: { flexBasis: "100%" },
   card: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 12,
     backgroundColor: palette.card,
@@ -405,6 +420,7 @@ const styles = StyleSheet.create({
   },
   finderLine: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 12,
   },

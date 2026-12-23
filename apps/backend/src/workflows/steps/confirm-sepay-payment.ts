@@ -9,7 +9,11 @@ import {
   type SepayWebhookPayload,
 } from "../../lib/sepay-webhook"
 
-export const confirmSepayPaymentStep = createStep(
+export const confirmSepayPaymentStep = createStep<
+  { payload: SepayWebhookPayload },
+  { paid: boolean; ignored: boolean; order_id: string | null },
+  { id: string; user_id: string; metadata: Record<string, unknown> } | false
+>(
   "confirm-sepay-payment",
   async (input: { payload: SepayWebhookPayload }, { container }) => {
     const displayId = displayIdFromPaymentCode((input.payload.code || "").trim())
@@ -20,14 +24,14 @@ export const confirmSepayPaymentStep = createStep(
       const { data } = await query.graph({
         entity: "order",
         fields: ["id", "status", "display_id", "customer_id", "total", "metadata"],
-        filters: { display_id: displayId },
+        filters: { display_id: String(displayId) },
       })
       order = data[0] as SepayMatchOrder | undefined
     }
 
     const reason = sepayMatchBlockReason(input.payload, order)
     if (reason || !order) {
-      return new StepResponse({ paid: false, ignored: true, order_id: order?.id || null })
+      return new StepResponse({ paid: false, ignored: true, order_id: order?.id || null }, false as const)
     }
 
     const current = (order.metadata || {}) as Record<string, unknown>

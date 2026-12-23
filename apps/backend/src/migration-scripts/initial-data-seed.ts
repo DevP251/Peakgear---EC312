@@ -264,6 +264,10 @@ export default async function initial_data_seed({
   });
   logger.info("Finished seeding stock location data.");
 
+  if (process.env.PEAKGEAR_SKIP_DEMO_PRODUCTS === "true") {
+    return;
+  }
+
   logger.info("Seeding product data...");
 
   const { result: categoryResult } = await createProductCategoriesWorkflow(

@@ -3,6 +3,50 @@
 import React from 'react'
 import Image from 'next/image'
 import type { Order, OrderItem, OrderStatus } from '@/types/storefront'
+import { OrderItemReviewAction } from './OrderItemReviewAction'
+
+function orderAllowsReview(status: OrderStatus) {
+  return (
+    status === 'completed' ||
+    status === 'return_requested' ||
+    status === 'returned' ||
+    status === 'partially_returned'
+  )
+}
+
+function OrderLineRow({
+  item,
+  showReview,
+  imageClass,
+}: {
+  item: OrderItem
+  showReview: boolean
+  imageClass: string
+}) {
+  return (
+    <div className="p-3.5 flex flex-wrap items-center gap-3 text-xs">
+      <div className={`relative size-12 rounded-lg border border-[#CBD5E1] overflow-hidden shrink-0 ${imageClass}`}>
+        <Image
+          src={item.thumbnail || '/images/placeholder.svg'}
+          alt={item.title}
+          fill
+          sizes="48px"
+          className="object-contain p-1"
+        />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="font-bold text-[#111827] truncate">{item.title}</p>
+        <p className="text-[11px] text-[#64748B] tabular-nums">
+          {item.sku ? `SKU: ${item.sku} • ` : ''}SL: {item.quantity} × {formatVnd(item.unit_price)}
+        </p>
+      </div>
+      <span className="font-bold text-[#111827] tabular-nums shrink-0">
+        {formatVnd(item.unit_price * item.quantity)}
+      </span>
+      {showReview ? <OrderItemReviewAction productId={item.productId} /> : null}
+    </div>
+  )
+}
 
 export const ORDER_STATUS_META: Record<
   OrderStatus,
@@ -40,6 +84,11 @@ export const ORDER_STATUS_META: Record<
   },
   partially_returned: {
     label: 'Trả một phần',
+    badgeClass: 'bg-[#FACC15]/20 text-[#111827] border-[#FACC15]',
+    dotClass: 'bg-[#F97316]',
+  },
+  return_requested: {
+    label: 'Đã yêu cầu trả hàng',
     badgeClass: 'bg-[#FACC15]/20 text-[#111827] border-[#FACC15]',
     dotClass: 'bg-[#F97316]',
   },
@@ -156,26 +205,12 @@ export function OrderItemsBreakdown({ order }: { order: Order }) {
 
             <div className="divide-y divide-[#CBD5E1]/60">
               {grp.items.map((item, idx) => (
-                <div key={idx} className="p-3.5 flex items-center gap-3 text-xs">
-                  <div className="relative size-12 rounded-lg bg-white border border-[#CBD5E1] overflow-hidden shrink-0">
-                    <Image
-                      src={item.thumbnail || '/images/placeholder.svg'}
-                      alt={item.title}
-                      fill
-                      sizes="48px"
-                      className="object-contain p-1"
-                    />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-bold text-[#111827] truncate">{item.title}</p>
-                    <p className="text-[11px] text-[#64748B] tabular-nums">
-                      SL: {item.quantity} × {formatVnd(item.unit_price)}
-                    </p>
-                  </div>
-                  <span className="font-bold text-[#111827] tabular-nums shrink-0">
-                    {formatVnd(item.unit_price * item.quantity)}
-                  </span>
-                </div>
+                <OrderLineRow
+                  key={item.lineId || `${item.productId}-${idx}`}
+                  item={item}
+                  showReview={orderAllowsReview(order.status)}
+                  imageClass="bg-white"
+                />
               ))}
             </div>
           </div>
@@ -185,26 +220,12 @@ export function OrderItemsBreakdown({ order }: { order: Order }) {
       {standalone.length > 0 && (
         <div className="rounded-2xl border border-[#CBD5E1] bg-white divide-y divide-[#CBD5E1]/60">
           {standalone.map((item, idx) => (
-            <div key={idx} className="p-3.5 flex items-center gap-3 text-xs">
-              <div className="relative size-12 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] overflow-hidden shrink-0">
-                <Image
-                  src={item.thumbnail || '/images/placeholder.svg'}
-                  alt={item.title}
-                  fill
-                  sizes="48px"
-                  className="object-contain p-1"
-                />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-bold text-[#111827] truncate">{item.title}</p>
-                <p className="text-[11px] text-[#64748B] tabular-nums">
-                  {item.sku ? `SKU: ${item.sku} • ` : ''}SL: {item.quantity} × {formatVnd(item.unit_price)}
-                </p>
-              </div>
-              <span className="font-bold text-[#111827] tabular-nums shrink-0">
-                {formatVnd(item.unit_price * item.quantity)}
-              </span>
-            </div>
+            <OrderLineRow
+              key={item.lineId || `${item.productId}-${idx}`}
+              item={item}
+              showReview={orderAllowsReview(order.status)}
+              imageClass="bg-[#F8FAFC]"
+            />
           ))}
         </div>
       )}

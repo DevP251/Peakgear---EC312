@@ -12,6 +12,7 @@ export type ReceivedReturnItem = {
   item_id?: string | null
   id?: string | null
   received_quantity?: number | null
+  damaged_quantity?: number | null
   item?: { id?: string | null } | null
 }
 
@@ -25,6 +26,13 @@ function lineMerchandise(line: ReturnRefundLine, lineQty: number) {
   return unit * lineQty - (Number.isFinite(discount) ? discount : 0)
 }
 
+export function refundableReceivedQuantity(item: ReceivedReturnItem) {
+  const received = Number(item.received_quantity ?? 0)
+  const damaged = Number(item.damaged_quantity ?? 0)
+  if (!Number.isFinite(received) || !Number.isFinite(damaged)) return 0
+  return Math.max(0, received - damaged)
+}
+
 export function returnRefundAmount(
   orderItems: ReturnRefundLine[],
   receivedItems: ReceivedReturnItem[]
@@ -33,8 +41,8 @@ export function returnRefundAmount(
   let amount = 0
 
   for (const received of receivedItems) {
-    const qty = Number(received.received_quantity ?? 0)
-    if (!Number.isFinite(qty) || qty <= 0) continue
+    const qty = refundableReceivedQuantity(received)
+    if (qty <= 0) continue
 
     const lineId = received.item_id || received.item?.id || received.id
     const line = lineId ? byId.get(lineId) : undefined

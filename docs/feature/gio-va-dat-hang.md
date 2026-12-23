@@ -19,7 +19,7 @@ Hệ thống tự gắn một cách giao trước khi hoàn tất giỏ. Khách 
 - Giỏ có lều (`gear_group` là `tent`), gậy (`pole`), hoặc combo có thành phần nhóm `shelter` thì gắn **Giao hàng cồng kềnh** (`bulky`). Phí luôn 55.000 đ.
 - Giỏ còn lại gắn **Giao tiêu chuẩn** (`standard`): 35.000 đ, hoặc 0 khi `item_total` từ 500.000 đ. Ngưỡng tính trên tổng hàng sau giảm của finder.
 
-Cách trả tiền khách chọn được ghi vào `metadata.payment_method`: `cod` hoặc `bank_transfer`. Ghi chú vào `metadata.note`. Checkout không gửi thông tin hóa đơn VAT. Dòng VAT 8% trên giao diện là `Math.round((hàng sau giảm * 8) / 108)`, chỉ để giải thích. Số này không cộng vào tổng đơn.
+Cách trả tiền khách chọn trên web và app được ghi vào `metadata.payment_method` gồm `cod` hoặc `bank_transfer`. Ghi chú vào `metadata.note`. Checkout không gửi thông tin hóa đơn VAT. Dòng VAT 8% trên giao diện là `Math.round((hàng sau giảm * 8) / 108)`, chỉ để giải thích. Số này không cộng vào tổng đơn.
 
 Đặt hàng dùng provider `pp_system_default` để Medusa hoàn tất giỏ. Đây không phải cổng VNPay hay MoMo. Thành công thì storefront xóa giỏ cục bộ và mở trang xác nhận với mã đơn Medusa. Thất bại thì giỏ còn nguyên.
 
@@ -38,13 +38,16 @@ sequenceDiagram
   API-->>Web: Đơn Medusa
 ```
 
-Badge giao hàng trên lịch sử đơn không lấy nguyên `order.status`. Tạo vận đơn không biến đơn thành hoàn tất. Web và app map như sau:
+Badge giao hàng trên lịch sử đơn không lấy nguyên `order.status`. Tạo vận đơn không biến đơn thành hoàn tất. Web và app map theo thứ tự ưu tiên sau:
 
 | Điều kiện | Badge |
 | --- | --- |
 | Đơn `canceled` hoặc `cancelled` | Đã hủy |
 | Vận đơn `returned` | Đã trả hàng |
 | Vận đơn `partially_returned` | Trả một phần |
+| Có dòng với `return_requested_quantity > return_received_quantity + return_dismissed_quantity` | Đã yêu cầu trả hàng |
+| Có lượng nhận trả trên tất cả dòng, đủ số lượng đã mua | Đã trả hàng |
+| Có lượng nhận trả, còn hàng chưa được nhận trả | Trả một phần |
 | Đơn `completed` hoặc vận đơn `delivered` | Hoàn tất |
 | `shipped`, `partially_shipped`, `partially_delivered` | Đang giao hàng |
 | `fulfilled`, `partially_fulfilled` | Đã xác nhận |
@@ -56,7 +59,19 @@ Chi tiết đơn lấy `fulfillments` cùng `labels.tracking_number` và `labels
 
 ## `POST /store/orders/:id/cancel`
 
-Header: `x-publishable-api-key` và JWT khách (`session` hoặc `bearer`). Không có body.
+Header: `x-publishable-api-key` và JWT khách (`session` hoặc `bearer`).
+
+Đơn chuyển khoản đã `paid` gửi body:
+
+```json
+{
+  "refund_bank_name": "MSB",
+  "refund_account_number": "0123456789",
+  "refund_account_name": "NGUYEN VAN A"
+}
+```
+
+COD và chuyển khoản chưa trả không cần body. App và web cùng bắt buộc STK cho đơn chuyển khoản đã trả.
 
 Response `200`:
 

@@ -118,7 +118,7 @@ export function ProductScreen() {
               {specs.map((value) => <Text key={value} style={styles.copy}>{value}</Text>)}
             </>
           ) : null}
-          <ProductReviews productId={product.medusaId || product.id} returnTo={`/product/${product.id}`} />
+          <ProductReviews productId={product.medusaId || product.id} />
         </View>
       </ScrollView>
       <PurchaseBar

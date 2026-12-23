@@ -1,4 +1,5 @@
 import {
+  hasOpenReturnRequest,
   orderReturnBlockReason,
   remainingReturnQuantity,
   returnItemsBlockReason,
@@ -98,6 +99,28 @@ describe("orderReturnBlockReason", () => {
       )
     ).toBe("Đơn đã hoàn tiền, không gửi thêm yêu cầu trả.")
   })
+
+  it("should block a return while a requested return is waiting for the warehouse", () => {
+    expect(
+      orderReturnBlockReason(
+        baseOrder({
+          items: [
+            {
+              id: "orli_finder",
+              quantity: 1,
+              detail: {
+                quantity: 1,
+                return_requested_quantity: 1,
+                return_received_quantity: 0,
+              },
+            },
+          ],
+        }),
+        "cus_1",
+        now
+      )
+    ).toBe("Đã gửi yêu cầu trả hàng. Kho sẽ nhận và kiểm hàng.")
+  })
 })
 
 describe("returnItemsBlockReason", () => {
@@ -129,5 +152,47 @@ describe("remainingReturnQuantity", () => {
         detail: { quantity: 2, return_requested_quantity: 1 },
       })
     ).toBe(1)
+  })
+})
+
+describe("hasOpenReturnRequest", () => {
+  it("should detect a requested return that the warehouse has not received", () => {
+    expect(
+      hasOpenReturnRequest(
+        baseOrder({
+          items: [
+            {
+              id: "orli_finder",
+              quantity: 1,
+              detail: {
+                quantity: 1,
+                return_requested_quantity: 1,
+                return_received_quantity: 0,
+              },
+            },
+          ],
+        })
+      )
+    ).toBe(true)
+  })
+
+  it("should ignore a return after the warehouse received the requested quantity", () => {
+    expect(
+      hasOpenReturnRequest(
+        baseOrder({
+          items: [
+            {
+              id: "orli_finder",
+              quantity: 1,
+              detail: {
+                quantity: 1,
+                return_requested_quantity: 1,
+                return_received_quantity: 1,
+              },
+            },
+          ],
+        })
+      )
+    ).toBe(false)
   })
 })

@@ -29,7 +29,7 @@ npm run mobile:dev
 
 Trong terminal Expo, bấm `a` khi Pixel 7 đã có trong `adb devices`. Expo Go gắn vào máy ảo đang chạy, không tự bật một máy ảo mới. URL backend mặc định là `http://10.0.2.2:9000` (localhost của máy host nhìn từ emulator).
 
-Điền `EXPO_PUBLIC_MEDUSA_PUBLISHABLE_KEY` bằng publishable key trong Medusa Admin. Trang chủ kéo danh mục bằng `GET /store/products` khi mở và khi kéo để tải lại. Không có nút kiểm tra kết nối riêng.
+Điền `EXPO_PUBLIC_MEDUSA_PUBLISHABLE_KEY` bằng publishable key trong Medusa Admin. Với Docker local, đặt API `http://10.0.2.2:8081` và web `http://10.0.2.2:8080` cùng publishable key của Docker. Web phải chạy để trao đổi phiên Google; Google và SePay cần cấu hình tương ứng trên backend. Trang chủ kéo danh mục bằng `GET /store/products` khi mở và khi kéo để tải lại. Không có nút kiểm tra kết nối riêng.
 
 ## Cấu trúc
 

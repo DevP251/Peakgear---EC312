@@ -19,6 +19,7 @@ export type ReturnGuardItem = {
     quantity?: number | null
     return_requested_quantity?: number | null
     return_received_quantity?: number | null
+    return_dismissed_quantity?: number | null
     written_off_quantity?: number | null
   } | null
 }
@@ -69,6 +70,15 @@ export function remainingReturnQuantity(item: ReturnGuardItem) {
   return Math.max(0, quantity - used)
 }
 
+export function hasOpenReturnRequest(order: ReturnGuardOrder) {
+  return (order.items || []).some((item) => {
+    const requested = Number(item.detail?.return_requested_quantity ?? 0)
+    const received = Number(item.detail?.return_received_quantity ?? 0)
+    const dismissed = Number(item.detail?.return_dismissed_quantity ?? 0)
+    return requested > received + dismissed
+  })
+}
+
 export function isComboLine(item: ReturnGuardItem) {
   return (
     isComboMetadata(item.product?.metadata) ||
@@ -92,6 +102,9 @@ export function orderReturnBlockReason(
   }
   if (isRefundedStatus(order.metadata)) {
     return "Đơn đã hoàn tiền, không gửi thêm yêu cầu trả."
+  }
+  if (hasOpenReturnRequest(order)) {
+    return "Đã gửi yêu cầu trả hàng. Kho sẽ nhận và kiểm hàng."
   }
 
   const method = paymentMetadataText(order.metadata, "payment_method")

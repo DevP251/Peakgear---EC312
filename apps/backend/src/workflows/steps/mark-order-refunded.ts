@@ -7,7 +7,11 @@ type OrderRow = {
   metadata?: Record<string, unknown> | null
 }
 
-export const markOrderRefundedStep = createStep(
+export const markOrderRefundedStep = createStep<
+  { order_id: string },
+  { refunded: boolean; changed: boolean },
+  { id: string; metadata: Record<string, unknown> } | false
+>(
   "mark-order-refunded",
   async (input: { order_id: string }, { container }) => {
     const query = container.resolve(ContainerRegistrationKeys.QUERY)
@@ -21,7 +25,7 @@ export const markOrderRefundedStep = createStep(
       throw new MedusaError(MedusaError.Types.NOT_FOUND, "Không tìm thấy đơn hàng.")
     }
     if (paymentStatusOf(order.metadata) === "refunded") {
-      return new StepResponse({ refunded: true, changed: false })
+      return new StepResponse({ refunded: true, changed: false }, false as const)
     }
     const blocked = markRefundedBlockReason(order.metadata)
     if (blocked) {

@@ -296,30 +296,36 @@ const DashboardPage = () => {
           </div>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <Container className="px-6 py-4">
-              <Text size="small" leading="compact" className="text-ui-fg-subtle">
-                Yêu cầu trả
-              </Text>
-              <Text size="small" leading="compact" weight="plus">
-                {data.aftercare.return_requested}
-              </Text>
-            </Container>
-            <Container className="px-6 py-4">
-              <Text size="small" leading="compact" className="text-ui-fg-subtle">
-                Chờ hoàn tiền
-              </Text>
-              <Text size="small" leading="compact" weight="plus">
-                {data.aftercare.pending_refund}
-              </Text>
-            </Container>
-            <Container className="px-6 py-4">
-              <Text size="small" leading="compact" className="text-ui-fg-subtle">
-                Đã hoàn
-              </Text>
-              <Text size="small" leading="compact" weight="plus">
-                {data.aftercare.refunded}
-              </Text>
-            </Container>
+            <Link to="/returns?queue=receive">
+              <Container className="px-6 py-4 hover:bg-ui-bg-subtle-hover">
+                <Text size="small" leading="compact" className="text-ui-fg-subtle">
+                  Yêu cầu trả
+                </Text>
+                <Text size="small" leading="compact" weight="plus">
+                  {data.aftercare.return_requested}
+                </Text>
+              </Container>
+            </Link>
+            <Link to="/returns?queue=refund">
+              <Container className="px-6 py-4 hover:bg-ui-bg-subtle-hover">
+                <Text size="small" leading="compact" className="text-ui-fg-subtle">
+                  Chờ hoàn tiền
+                </Text>
+                <Text size="small" leading="compact" weight="plus">
+                  {data.aftercare.pending_refund}
+                </Text>
+              </Container>
+            </Link>
+            <Link to="/returns?queue=refunded">
+              <Container className="px-6 py-4 hover:bg-ui-bg-subtle-hover">
+                <Text size="small" leading="compact" className="text-ui-fg-subtle">
+                  Đã hoàn
+                </Text>
+                <Text size="small" leading="compact" weight="plus">
+                  {data.aftercare.refunded}
+                </Text>
+              </Container>
+            </Link>
           </div>
         </>
       ) : null}

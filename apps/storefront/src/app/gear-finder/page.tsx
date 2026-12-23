@@ -4,6 +4,8 @@ import { storeApi } from "@/lib/api";
 import { loadLiveCatalog } from "@/lib/api/live-catalog";
 import { GearFinderWizard } from "@/components/finder/GearFinderWizard";
 
+export const dynamic = "force-dynamic"
+
 export const metadata: Metadata = {
   title: "Smart Gear-Finder — Định vị Trang bị Dã ngoại Theo Thông số | PeakGear",
   description:

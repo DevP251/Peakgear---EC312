@@ -66,7 +66,7 @@ Xem hàng không cần đăng nhập.
 
 Sản phẩm thường vào danh mục khi `metadata.gear_group` thuộc một trong mười nhóm: `backpack`, `footwear`, `clothing`, `wearable_accessory`, `tent`, `sleeping_bag`, `pole`, `lighting`, `hydration`, `accessory`. Combo có `metadata.kind = "combo"` và thành phần trong `metadata.components`. Combo không vào danh mục lẻ và không vào Gear-Finder. Bốn combo seed: Day-Hike, Trekking, Chinh Phục, Cắm Trại.
 
-Điểm sao lấy từ `GET /store/reviews/summaries` sau khi catalog đã cache trong tiến trình. Thẻ, trang chi tiết và sort **Được đánh giá cao** chỉ hiện điểm khi có nhận xét thật. Trang sản phẩm và trang combo gọi `GET /store/products/:id/reviews`. Khách đã đăng nhập gọi thêm `GET /store/products/:id/reviews/me` và gửi `POST /store/products/:id/reviews` sau khi đơn đã giao. JSON-LD `AggregateRating` chỉ gắn khi `reviewCount` lớn hơn 0.
+Điểm sao lấy từ `GET /store/reviews/summaries` sau khi catalog đã cache trong tiến trình. Thẻ, trang chi tiết và sort **Được đánh giá cao** chỉ hiện điểm khi có nhận xét thật. Trang sản phẩm và trang combo gọi `GET /store/products/:id/reviews`, hiện điểm trung bình và hai nhận xét đầu; **Xem thêm** mở hết danh sách, **Thu gọn nhận xét** thu lại. Không có form viết nhận xét trên trang chi tiết. JSON-LD `AggregateRating` chỉ gắn khi `reviewCount` lớn hơn 0.
 
 Năm trang chính sách tĩnh nằm ở `/policies/[slug]`: `dieu-kien-giao-dich-chung`, `van-chuyen-giao-nhan-kiem-hang`, `doi-tra-hoan-tien`, `bao-hanh`, `bao-ve-thong-tin-ca-nhan`. Nội dung khớp luật đang chạy: COD và SePay, giữ đơn 10 phút, trả hàng 30 ngày, không đổi size, không bảo hành 12–24 tháng, phí giao 35.000 / 55.000 / freeship tiêu chuẩn từ 500.000 đ. Footer và cuối trang chính sách ghi đồ án UIT, lớp EC312.R12, nhóm Peakgear, giảng viên ThS. Trình Trọng Tín. Không có email hay điện thoại nhóm.
 
@@ -106,7 +106,7 @@ Hệ thống tự chọn cách giao, khách không chọn:
 
 Địa chỉ Việt Nam: `first_name` là họ tên, `address_1` là đường, `address_2` là phường, `city` là tỉnh hoặc thành phố, `province` là quận hoặc huyện, `country_code` là `vn`.
 
-Badge giao hàng không lấy nguyên `order.status`. Tạo vận đơn không biến đơn thành hoàn tất. Hủy vận đơn khi đơn còn `pending` thì badge về Chờ xác nhận. `returned` hiện Đã trả hàng, `partially_returned` hiện Trả một phần. Khách hủy được khi badge còn Chờ xác nhận, qua `POST /store/orders/:id/cancel`. Popup do trang vẽ. Xóa cả giỏ vẫn dùng hộp thoại của trình duyệt. Chi tiết đơn hiện mã vận đơn và link theo dõi sau khi ship.
+Badge giao hàng không lấy nguyên `order.status`. Tạo vận đơn không biến đơn thành hoàn tất. Hủy vận đơn khi đơn còn `pending` thì badge về Chờ xác nhận. `returned` hiện Đã trả hàng, `partially_returned` hiện Trả một phần. Khi khách đã gửi yêu cầu trả và kho chưa nhận, badge là **Đã yêu cầu trả hàng**. Nếu fulfillment vẫn Delivered sau khi kho nhận, mapper dùng lượng nhận trả trên từng dòng để xác định Đã trả hàng hoặc Trả một phần. Khách hủy được khi badge còn Chờ xác nhận, qua `POST /store/orders/:id/cancel`. Popup do trang vẽ. Xóa cả giỏ vẫn dùng hộp thoại của trình duyệt. Chi tiết đơn hiện mã vận đơn và link theo dõi sau khi ship. Mở hoặc thu chi tiết một đơn không tải lại cả danh sách.
 
 ### 3.4. Tài khoản và thanh toán SePay
 
@@ -115,7 +115,7 @@ Badge giao hàng không lấy nguyên `order.status`. Tạo vận đơn không b
 | `/account/login`, `/account/register` | Auth `emailpass`. Email đưa về chữ thường. Có nút **Đăng nhập bằng Google** |
 | `/account/google/callback` | Nhận `code` từ Google, lấy JWT khách. Lần đầu tạo customer. Nếu email đã có tài khoản mật khẩu thì `POST /auth/link` gắn identity Google vào customer đó |
 | `/account` | Tên, số điện thoại Việt Nam và một địa chỉ mặc định |
-| `/account/orders` | Lịch sử đơn của đúng khách, nút hủy, QR chuyển khoản, và form yêu cầu trả hàng |
+| `/account/orders` | Lịch sử đơn của đúng khách, nút hủy, QR chuyển khoản, nút nhận xét trên từng dòng đơn đã giao, và nút trả hàng |
 | `/account/forgot-password`, `/account/reset-password` | Quên mật khẩu. Subscriber gửi mail link đặt lại qua Gmail SMTP |
 
 Đổi mật khẩu khi đang đăng nhập gọi `POST /store/customers/me/password`. Mật khẩu mới dài từ 8 ký tự, có chữ và số, khác mật khẩu hiện tại.
@@ -124,11 +124,11 @@ Badge giao hàng không lấy nguyên `order.status`. Tạo vận đơn không b
 
 Backend gửi mail xác nhận khi đặt hàng, mail đã thanh toán khi SePay ghi nhận tiền, mail đã hủy, mail đang giao, mail yêu cầu trả, mail kho nhận hàng trả, và mail đã hoàn tiền. COD không có QR. Nhãn tiền là "Thanh toán khi nhận hàng". Chuyển khoản, sau khi có đơn, gọi `GET /store/orders/:id/payment` để hiện QR VietQR và đếm ngược 10 phút. Lịch sử đơn và chi tiết đơn cũng mở lại QR khi đơn chưa trả và còn hạn. Chỉ webhook SePay mới ghi `payment_status=paid`. Hết hạn thì đơn bị hủy. Cờ tiền không đổi badge giao hàng. Admin không tạo vận đơn khi đơn online chưa `paid`. Hủy đơn chuyển khoản đã trả bắt buộc form STK; web hiện **Chờ hoàn tiền** rồi **Đã hoàn tiền**. Form trả hàng cũng bắt buộc STK. Khi kho nhận hàng hoàn, cờ thành `pending_refund` và web hiện **Chờ hoàn tiền**. Admin bấm đã hoàn tiền thì web hiện **Đã hoàn tiền**. Nhãn này thắng nhãn COD.
 
-Chi tiết đơn đã giao hiện form **Yêu cầu trả hàng** khi `GET /store/orders/:id/returns` báo đủ điều kiện. Khách chọn dòng, tick còn tem và chưa dùng, nhập ngân hàng, số tài khoản và tên chủ tài khoản, rồi gửi `POST /store/orders/:id/returns`. Thiếu STK thì không gửi được. Chỉ hoàn tiền hàng, phí giao không hoàn.
+Chi tiết đơn đã giao có nút **Nhận xét** bên phải giá của từng dòng. Bấm nút mở form sao và nội dung, gửi `POST /store/products/:id/reviews`. Đã nhận xét thì hiện badge **Đã nhận xét**, không gửi lại. Cuối chi tiết đơn có nút **Trả hàng**. Bấm nút mới mở form. Đơn chờ xác nhận, đã xác nhận hoặc đang giao thì ẩn nút. Hết hạn 30 ngày, đã gửi yêu cầu trả hoặc không còn dòng đủ điều kiện thì vô hiệu hóa nút. Form chọn dòng, tick còn tem và chưa dùng, nhập ngân hàng, số tài khoản và tên chủ tài khoản, rồi gửi `POST /store/orders/:id/returns`. Thiếu STK thì không gửi được. Chỉ hoàn tiền hàng, phí giao không hoàn. Sau khi gửi, form đóng và danh sách đơn được tải lại không hiện loading toàn danh sách; badge đơn là **Đã yêu cầu trả hàng**.
 
 ## 4. Admin
 
-Admin dùng Medusa Admin tại `http://localhost:9000/app`. Mở `/app` vào trang **Dashboard** trước. Sidebar đặt Dashboard trên cùng. Trang này hiện KPI 14 ngày, biểu đồ doanh thu và số đơn, cơ cấu thanh toán, tiến độ giao hàng, sản phẩm bán chạy và đơn gần đây. Trang **Combo** giữ nguyên. Widget **Hoàn tiền** trên đơn hiện STK và nút **Đã hoàn tiền**. Đơn đã hủy có nút **Xóa đơn** khi chưa giao và không còn chờ hoàn tiền. `POST /admin/orders/:id/delete` từ chối đơn chưa hủy.
+Admin dùng Medusa Admin tại `http://localhost:9000/app`. Mở `/app` vào trang **Dashboard** trước. Sidebar đặt Dashboard trên cùng. Trang này hiện KPI 14 ngày, biểu đồ doanh thu và số đơn, cơ cấu thanh toán, tiến độ giao hàng, sản phẩm bán chạy và đơn gần đây. Ô **Yêu cầu trả**, **Chờ hoàn tiền**, **Đã hoàn** mở trang **Trả hàng**. Trang **Combo** giữ nguyên. Danh sách Orders vẫn hiện Fulfillment **Delivered** sau khi giao; widget **Trả hàng cần xử lý** và trang **Trả hàng** lọc đơn cần nhận hàng hoặc hoàn tiền. Chi tiết đơn có widget **Trả hàng**. Widget **Hoàn tiền** trên đơn hiện STK và nút **Đã hoàn tiền**. Đơn đã hủy có nút **Xóa đơn** khi chưa giao và không còn chờ hoàn tiền. `POST /admin/orders/:id/delete` từ chối đơn chưa hủy.
 
 ## 5. Việc storefront không làm
 

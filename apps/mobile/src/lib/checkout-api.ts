@@ -4,7 +4,7 @@ import { getCustomerOrder } from "@/lib/order-api"
 
 const VN_PHONE = /^(0|\+84)(3|5|7|8|9)[0-9]{8}$/
 
-export type PaymentMethod = "cod" | "bank_transfer" | "ewallet"
+export type PaymentMethod = "cod" | "bank_transfer"
 
 export type ShippingChoice = {
   id: string

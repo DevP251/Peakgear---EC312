@@ -35,12 +35,7 @@ const PAYMENTS: { code: PaymentMethod; title: string; copy: string }[] = [
   {
     code: "bank_transfer",
     title: "Chuyển khoản ngân hàng / VietQR",
-    copy: "Mã QR giả lập hiện sau khi có mã đơn.",
-  },
-  {
-    code: "ewallet",
-    title: "Thanh toán trực tuyến qua VNPAY / Ví MoMo",
-    copy: "Mã QR giả lập hiện sau khi có mã đơn.",
+    copy: "Quét VietQR sau khi đặt hàng. Mã có hiệu lực 10 phút.",
   },
 ]
 

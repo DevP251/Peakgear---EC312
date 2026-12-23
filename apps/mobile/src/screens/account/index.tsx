@@ -26,7 +26,8 @@ export function AccountScreen() {
 }
 
 function LoginForm() {
-  const { login } = useAuth()
+  const { login, loginGoogle } = useAuth()
+  const { offline } = useNetwork()
   const insets = useSafeAreaInsets()
   const bottom = useTabClearance()
   const params = useLocalSearchParams<{ returnTo?: string | string[] }>()
@@ -36,6 +37,20 @@ function LoginForm() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  async function google() {
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await loginGoogle()
+      if (returnTo) router.replace(returnTo as Href)
+      else router.replace("/account")
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Đăng nhập Google không thành công.")
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   async function submit() {
     const nextErrors = loginFieldErrors(email, password)
@@ -97,6 +112,7 @@ function LoginForm() {
         </Pressable>
       </View>
       <AuthButton label={submitting ? "Đang đăng nhập..." : "Đăng nhập"} disabled={submitting} onPress={() => void submit()} />
+      <AuthButton label="Đăng nhập bằng Google" disabled={submitting || offline} onPress={() => void google()} />
       <Text style={styles.note}>Xem hàng không cần đăng nhập. Thêm giỏ và đặt hàng thì cần.</Text>
     </ScrollView>
   )

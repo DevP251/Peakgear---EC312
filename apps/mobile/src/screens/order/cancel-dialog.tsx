@@ -1,6 +1,9 @@
 import { BottomSheet, RNHostView } from "@expo/ui"
+import { useEffect, useState } from "react"
 import { Pressable, StyleSheet, Text, View } from "react-native"
 
+import type { RefundAccount } from "@/lib/order-api"
+import { EMPTY_REFUND_ACCOUNT, RefundAccountFields, refundAccountInput } from "./refund-account-fields"
 import { palette } from "@/constants/palette"
 
 type CancelOrderDialogProps = {
@@ -8,10 +11,27 @@ type CancelOrderDialogProps = {
   busy: boolean
   error: string | null
   onKeep: () => void
-  onConfirm: () => void
+  requiresRefund?: boolean
+  onConfirm: (refund?: RefundAccount) => void
 }
 
-export function CancelOrderDialog({ visible, busy, error, onKeep, onConfirm }: CancelOrderDialogProps) {
+export function CancelOrderDialog({ visible, busy, error, onKeep, onConfirm, requiresRefund = false }: CancelOrderDialogProps) {
+  const [refund, setRefund] = useState(EMPTY_REFUND_ACCOUNT)
+  const [validation, setValidation] = useState<string | null>(null)
+  useEffect(() => {
+    if (visible) {
+      setRefund(EMPTY_REFUND_ACCOUNT)
+      setValidation(null)
+    }
+  }, [visible])
+  function confirm() {
+    const account = requiresRefund ? refundAccountInput(refund) : undefined
+    if (requiresRefund && !account) {
+      setValidation("Cần nhập ngân hàng, số tài khoản và tên chủ tài khoản.")
+      return
+    }
+    onConfirm(account || undefined)
+  }
   return (
     <BottomSheet
       isPresented={visible}
@@ -27,6 +47,8 @@ export function CancelOrderDialog({ visible, busy, error, onKeep, onConfirm }: C
           <Text style={styles.copy}>
             Chỉ hủy được khi đơn còn Chờ xác nhận và chưa có vận đơn đang mở.
           </Text>
+          {requiresRefund ? <RefundAccountFields value={refund} onChange={setRefund} disabled={busy} /> : null}
+          {validation ? <Text style={styles.error}>{validation}</Text> : null}
           {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
           <View style={styles.actions}>
             <Pressable
@@ -40,7 +62,7 @@ export function CancelOrderDialog({ visible, busy, error, onKeep, onConfirm }: C
             <Pressable
               accessibilityRole="button"
               disabled={busy}
-              onPress={onConfirm}
+              onPress={confirm}
               style={styles.confirm}
             >
               <Text style={styles.confirmText}>{busy ? "Đang hủy..." : "Xác nhận hủy"}</Text>

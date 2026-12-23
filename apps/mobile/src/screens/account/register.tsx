@@ -6,6 +6,7 @@ import { palette } from "@/constants/palette"
 import { storefrontUrl } from "@/lib/env"
 import { registerFieldErrors, type RegisterInput } from "@/lib/auth-api"
 import { useAuth } from "@/lib/auth-context"
+import { useNetwork } from "@/lib/network-context"
 
 import { AuthButton, AuthField, AuthStackHeader, FormError } from "./form"
 
@@ -25,7 +26,8 @@ const empty: RegisterInput = {
 }
 
 export function RegisterScreen() {
-  const { register } = useAuth()
+  const { register, loginGoogle } = useAuth()
+  const { offline } = useNetwork()
   const params = useLocalSearchParams<{ returnTo?: string | string[] }>()
   const returnTo = safeReturnTo(params.returnTo)
   const [form, setForm] = useState<RegisterInput>(empty)
@@ -39,6 +41,20 @@ export function RegisterScreen() {
 
   function openPolicy(path: string) {
     void Linking.openURL(`${storefrontUrl}${path}`)
+  }
+
+  async function google() {
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await loginGoogle()
+      if (returnTo) router.replace(returnTo as Href)
+      else router.replace("/account")
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Đăng nhập Google không thành công.")
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   async function submit() {
@@ -136,6 +152,7 @@ export function RegisterScreen() {
           disabled={submitting}
           onPress={() => void submit()}
         />
+        <AuthButton label="Đăng nhập bằng Google" disabled={submitting || offline} onPress={() => void google()} />
         <Text style={styles.note}>Email lưu chữ thường. Tạo xong thì đăng nhập luôn.</Text>
       </ScrollView>
     </View>

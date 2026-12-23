@@ -1,0 +1,22 @@
+services:
+  postgres:
+    command: ["postgres", "-c", "shared_buffers=64MB"]
+
+  backend:
+    build: !reset null
+    image: peakgear-backend:latest
+    environment:
+      NODE_OPTIONS: --max-old-space-size=768
+
+  storefront:
+    build: !reset null
+    image: peakgear-storefront:ec2
+    environment:
+      NODE_OPTIONS: --max-old-space-size=384
+
+  nginx:
+    ports: !override
+      - "80:80"
+    volumes: !override
+      - ./deploy/nginx/ec2-http.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/acme:/var/www/certbot:ro

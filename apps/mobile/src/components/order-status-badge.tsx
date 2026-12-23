@@ -7,7 +7,7 @@ export function OrderStatusBadge({ label, state }: { label: string; state: Order
   return (
     <Text style={[
       styles.badge,
-      (state === "pending" || state === "unpaid") && styles.waiting,
+      (state === "pending" || state === "unpaid" || state === "return_requested" || state === "pending_refund") && styles.waiting,
       (state === "paid" || state === "completed") && styles.success,
       (state === "returned" || state === "partially_returned" || state === "refunded") && styles.returned,
       state === "cancelled" && styles.cancelled,

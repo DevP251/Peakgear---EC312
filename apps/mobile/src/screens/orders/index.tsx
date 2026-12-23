@@ -17,6 +17,7 @@ import {
   listCustomerOrders,
   type OrderBadge,
   type OrderSummary,
+  type RefundAccount,
 } from "@/lib/order-api"
 
 import { CancelOrderDialog } from "@/screens/order/cancel-dialog"
@@ -101,7 +102,7 @@ function OrderHistory() {
     setCancelError(null)
   }, [canceling])
 
-  const confirmCancel = useCallback(async () => {
+  const confirmCancel = useCallback(async (refund?: RefundAccount) => {
     if (!cancelId || canceling) return
     if (getOffline()) {
       setCancelError("Cần có mạng để hủy đơn.")
@@ -110,7 +111,7 @@ function OrderHistory() {
     setCanceling(true)
     setCancelError(null)
     try {
-      await cancelCustomerOrder(cancelId)
+      await cancelCustomerOrder(cancelId, refund)
       setOrders((current) => current.map((order) => order.id === cancelId ? { ...order, badge: "cancelled", badgeLabel: "Đã hủy" } : order))
       setCancelId(null)
       await load()
@@ -171,7 +172,8 @@ function OrderHistory() {
         busy={canceling}
         error={cancelError}
         onKeep={keepOrder}
-        onConfirm={() => void confirmCancel()}
+        requiresRefund={orders.some((order) => order.id === cancelId && order.paymentMethod === "bank_transfer" && order.paymentState === "paid")}
+        onConfirm={(refund) => void confirmCancel(refund)}
       />
     </View>
   )
@@ -195,7 +197,7 @@ const OrderCard = memo(function OrderCard({
   const dateLabel = formatOrderDate(order.createdAt)
   const showCancel = order.badge === "pending"
   const onlineUnpaid =
-    (order.paymentMethod === "bank_transfer" || order.paymentMethod === "ewallet") &&
+    order.paymentMethod === "bank_transfer" &&
     order.paymentState === "unpaid"
   const showPayment = order.badge !== "cancelled" && onlineUnpaid
   return (

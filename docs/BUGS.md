@@ -4,9 +4,16 @@ Tiền vẫn là `vnd`, số nguyên.
 
 ## Chưa xử lý
 
-Không còn mục đang mở.
+Các phần đồng bộ đã triển khai. Các ca kiểm thử Mobile local đã hoàn tất, còn triển khai production theo kế hoạch ở [PLAN.md, mục 15](./PLAN.md#15-mobile--đồng-bộ-nhận-xét-trả-hàng-và-hoàn-tiền).
 
 ## Đã xử lý
+
+Ghi ngày 22/12/2026.
+
+- [x] App chuyển từ thanh toán giả lập sang SePay, đọc `payment_status`, bổ sung STK khi hủy/trả hàng
+- [x] Web và Mobile hiện đúng badge trả hàng ngay cả khi fulfillment vẫn Delivered; xác định bằng lượng kho đã nhận trên từng dòng
+- [x] Kho từ chối hàng trả: loại số lượng damaged khỏi số lượng nhận để tính tiền hoàn và chỉ ghi chờ hoàn tiền cho hàng đạt
+- [x] Google Expo Go: mở callback bằng địa chỉ Metro có scheme exp thay vì scheme native; hỗ trợ quay lại app sau callback. Kiểm thử phiên Google thật và tải ảnh VietQR thật qua cấu hình Web thành công.
 
 Ghi ngày 19/12/2026. Năm mục dưới đã xong. Phần mô tả là hành vi hiện tại, không phải việc còn phải sửa.
 
@@ -37,15 +44,13 @@ Ghi ngày 8/12/2026. Năm mục dưới đã xong. Phần mô tả là hành vi 
 
 Khách chọn COD rồi đặt hàng. Spec ghi COD không có QR, nhãn tiền là **Thanh toán khi nhận hàng**.
 
-Tab Đơn hàng chỉ hiện nút **Thanh toán** khi `payment_method` là `bank_transfer` hoặc `ewallet`, `paymentState` là `unpaid`, và đơn chưa hủy. Đơn COD giữ nhãn **Thanh toán khi nhận hàng**. Màn chi tiết COD chỉ còn dòng thanh toán khi nhận hàng, không có mã QR.
+Tab Đơn hàng chỉ hiện nút **Thanh toán** khi `payment_method` là `bank_transfer`, `paymentState` là `unpaid`, và đơn chưa hủy. Đơn COD giữ nhãn **Thanh toán khi nhận hàng**. Màn chi tiết COD chỉ còn dòng thanh toán khi nhận hàng, không có mã QR.
 
 Snapshot SQLite map lại `paymentState` từ `paymentMethod` khi đọc, không tin nhãn đã lưu nếu còn đọc được phương thức.
 
 ## Web: đơn online chưa trả mở lại được QR
 
-Đơn được tạo khi bấm đặt hàng, trước bước QR. Chuyển khoản và VNPAY/MoMo hiện QR trên `/checkout/success` và `/order/confirmed`. Khách thoát trang đó thì đơn vẫn còn, nhãn tiền **Chưa thanh toán**.
-
-Lịch sử đơn web làm giống app. Đơn `bank_transfer` hoặc `ewallet` chưa `paid` và chưa hủy hiện nút **Thanh toán**. Bấm nút hoặc mở **Chi tiết** thì gắn panel QR, gọi lại `POST /store/orders/:id/mock-payment-link`. Mỗi lần mở lại phát token mới, QR cũ hết hiệu lực. COD và đơn đã trả không xin link.
+Web tạo đơn trước bước QR. Đơn chuyển khoản chưa trả và còn hạn có nút **Thanh toán**; khi mở lại chi tiết, web gọi `GET /store/orders/:id/payment` lấy QR VietQR. Hạn thanh toán 10 phút, hết hạn thì hủy đơn. COD và đơn đã trả không mở QR. App đã chuyển sang SePay, cùng API thanh toán.
 
 ## Hủy vận đơn giữ badge Chờ xác nhận
 
@@ -55,7 +60,7 @@ Mapper web và app chỉ coi đơn `canceled` / `cancelled` là **Đã hủy**. 
 
 ## `returned` và `partially_returned` có badge riêng
 
-Mapper badge nhận hủy, trả hàng, hoàn tất, đang giao, đã xác nhận, còn lại là chờ xác nhận. `returned` hiện **Đã trả hàng**. `partially_returned` hiện **Trả một phần**. Tab lọc trên app giữ như cũ. Đơn trả hàng vẫn thấy ở **Tất cả**.
+Mapper badge ưu tiên hủy, đã trả hàng, trả một phần, đã yêu cầu trả hàng, hoàn tất, đang giao, đã xác nhận, rồi chờ xác nhận. `returned` hiện **Đã trả hàng**. `partially_returned` hiện **Trả một phần**. Khi khách đã gửi yêu cầu trả và kho chưa nhận, badge là **Đã yêu cầu trả hàng**. Nếu fulfillment vẫn Delivered sau khi kho nhận, badge dùng số lượng nhận trả để hiện Đã trả hàng hoặc Trả một phần. Tab lọc trên app giữ như cũ. Đơn trả hàng vẫn thấy ở **Tất cả**.
 
 ## Chi tiết đơn hiện mã vận đơn
 
@@ -97,7 +102,7 @@ Nút **Hủy đơn** trong lịch sử đơn mở popup do trang vẽ. Popup nó
 
 ## Link thanh toán giả lập mở đúng cổng
 
-**Mở trang giả lập** trỏ tới `http://localhost:3000/pay/mock`. `STOREFRONT_URL`, mẫu `.env.template` và fallback trong code dùng cổng 3000. Cùng cổng này cho link đặt lại mật khẩu. Token, số tiền trên URL và `POST /store/orders/:id/mock-payment` giữ nguyên.
+Mục lịch sử ngày 8/12: link giả lập từng trỏ tới `http://localhost:3000/pay/mock`. Web và backend đã gỡ route giả lập khi chuyển sang SePay; app vẫn còn gọi luồng cũ. `STOREFRONT_URL` dùng cho link đặt lại mật khẩu và liên kết web.
 
 ## Thêm vào giỏ bắt buộc đăng nhập
 

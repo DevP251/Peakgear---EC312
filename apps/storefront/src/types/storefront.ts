@@ -393,7 +393,7 @@ export interface OrderVatInvoice {
   email: string
 }
 
-export type OrderStatus = 'pending' | 'confirmed' | 'shipping' | 'completed' | 'cancelled' | 'returned' | 'partially_returned'
+export type OrderStatus = 'pending' | 'confirmed' | 'shipping' | 'completed' | 'cancelled' | 'returned' | 'partially_returned' | 'return_requested'
 
 export interface OrderTracking {
   trackingNumber: string

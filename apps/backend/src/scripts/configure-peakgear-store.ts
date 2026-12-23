@@ -8,6 +8,7 @@
  * Does not create products.
  */
 import type { ExecArgs } from "@medusajs/framework/types"
+import type { Link } from "@medusajs/framework/modules-sdk"
 import {
   ContainerRegistrationKeys,
   Modules,
@@ -369,7 +370,7 @@ async function ensureWarehouse(
 }
 
 async function ensureFulfillmentLink(
-  link: { create: (data: Record<string, unknown>) => Promise<unknown> },
+  link: Link,
   logger: { info: (message: string) => void },
   stockLocationId: string
 ) {
@@ -420,7 +421,7 @@ async function ensureVietnamServiceZone(
   query: any,
   logger: { info: (message: string) => void },
   stockLocationId: string,
-  link: { create: (data: Record<string, unknown>) => Promise<unknown> }
+  link: Link
 ) {
   const sets = await fulfillment.listFulfillmentSets(
     {},
@@ -663,9 +664,7 @@ type ShippingPriceRule = {
   value: number
 }
 
-type ShippingPrice = {
-  currency_code?: string
-  region_id?: string
+type ShippingPrice = ({ currency_code: string } | { region_id: string }) & {
   amount: number
   rules?: ShippingPriceRule[]
 }
