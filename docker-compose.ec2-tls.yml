@@ -1,0 +1,9 @@
+services:
+  nginx:
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes: !override
+      - ./deploy/nginx/ec2-tls.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/acme:/var/www/certbot:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro

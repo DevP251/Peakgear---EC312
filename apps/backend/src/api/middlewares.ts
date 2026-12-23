@@ -1,5 +1,6 @@
 import { allowFields, authenticate, configureStoreSearch, defineMiddlewares } from '@medusajs/framework/http'
 import { adminComboMiddlewares } from './admin/combos/middlewares'
+import { adminPeakgearReturnMiddlewares } from './admin/peakgear/returns/middlewares'
 import { adminOrderFulfillmentMiddlewares } from './admin/orders/[id]/fulfillments/middlewares'
 import { storeCartBundleMiddlewares } from './store/carts/[id]/bundles/middlewares'
 import { storeCustomerPasswordMiddlewares } from './store/customers/me/password/middlewares'
@@ -14,6 +15,7 @@ import { storeProductReviewMiddlewares } from './store/products/[id]/reviews/mid
 export default defineMiddlewares({
   routes: [
     ...adminComboMiddlewares,
+    ...adminPeakgearReturnMiddlewares,
     ...adminOrderFulfillmentMiddlewares,
     ...storeCartBundleMiddlewares,
     ...storeCustomerPasswordMiddlewares,

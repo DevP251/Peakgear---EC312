@@ -11,7 +11,8 @@ Nhận xét nằm ở module `productReview`, bảng `product_review`. Không d�
 - Sao từ 1 đến 5. Nội dung không bắt buộc, tối đa 1000 ký tự.
 - Nhận xét hiện ngay, không chờ duyệt.
 - Khách chưa đăng nhập vẫn đọc được danh sách và điểm trung bình.
-- App mất mạng chỉ đọc bản SQLite đã tải. Gửi nhận xét cần server.
+- Trang chi tiết sản phẩm và combo trên web chỉ hiện điểm trung bình và hai nhận xét đầu. **Xem thêm** hiện toàn bộ nhận xét đã tải, **Thu gọn nhận xét** trở về hai nhận xét đầu. Form viết trên web nằm trên chi tiết đơn đã giao, mỗi dòng đủ điều kiện có nút **Nhận xét** bên phải giá; bao gồm món lẻ, combo và từng món trong bộ Gear-Finder. Đã nhận xét thì hiện badge **Đã nhận xét**, không gửi lại cho cùng sản phẩm.
+- App cũng hiện hai nhận xét đầu với Xem thêm/Thu gọn trên sản phẩm/combo và form viết từng dòng trên chi tiết đơn đã giao. Sau gửi, app cập nhật badge, danh sách nhận xét đã cache và điểm catalog. App mất mạng chỉ đọc bản SQLite đã tải. Gửi nhận xét cần server.
 
 ## `GET /store/reviews/summaries`
 
@@ -68,7 +69,7 @@ Response `200`:
 }
 ```
 
-`can_review` là `false` khi chưa giao hàng hoặc đã nhận xét. `reason` là câu tiếng Việt để hiện trên form.
+`can_review` là `false` khi chưa giao hàng hoặc đã nhận xét. `already_reviewed` cho web biết khi nào hiện badge Đã nhận xét. `reason` là câu tiếng Việt cho client.
 
 ## `POST /store/products/:id/reviews`
 

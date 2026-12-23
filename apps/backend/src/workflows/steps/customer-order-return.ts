@@ -29,6 +29,7 @@ const ORDER_FIELDS = [
   "items.detail.quantity",
   "items.detail.return_requested_quantity",
   "items.detail.return_received_quantity",
+  "items.detail.return_dismissed_quantity",
   "items.detail.written_off_quantity",
   "items.variant.product.metadata",
 ]

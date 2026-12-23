@@ -24,11 +24,17 @@ export type StoreLine = {
   variant_sku?: string | null
   variant_title?: string | null
   metadata?: Record<string, unknown> | null
+  detail?: {
+    return_requested_quantity?: number | null
+    return_received_quantity?: number | null
+    return_dismissed_quantity?: number | null
+  } | null
   adjustments?: StoreAdjustment[] | null
   variant?: {
     sku?: string | null
     title?: string | null
     product?: {
+      id?: string | null
       handle?: string | null
       thumbnail?: string | null
       title?: string | null
@@ -97,6 +103,7 @@ export function mapStoreLines(items: StoreLine[] | null | undefined): CartLine[]
     const bundleId = typeof bundleIdValue === "string" ? bundleIdValue : undefined
     lines.push({
       id: line.id,
+      productId: line.product_id || line.variant?.product?.id || undefined,
       name,
       image,
       price,

@@ -24,6 +24,7 @@ const ORDER_FIELDS = [
   "total",
   "metadata",
   "*items",
+  "*items.detail",
   "items.metadata",
   "items.discount_total",
   "items.adjustments.code",
@@ -32,6 +33,9 @@ const ORDER_FIELDS = [
   "*items.variant.product",
   "items.variant.product.handle",
   "items.variant.product.metadata",
+  "items.detail.return_requested_quantity",
+  "items.detail.return_received_quantity",
+  "items.detail.return_dismissed_quantity",
   "*shipping_methods",
   "*shipping_address",
   "fulfillments",
@@ -74,7 +78,15 @@ type MedusaOrder = {
   shipping_total?: number | string | null
   total?: number | string | null
   metadata?: Record<string, unknown> | null
-  items?: Parameters<typeof mapMedusaCart>[0]["items"]
+  items?: Array<
+    NonNullable<Parameters<typeof mapMedusaCart>[0]["items"]>[number] & {
+      detail?: {
+        return_requested_quantity?: number | null
+        return_received_quantity?: number | null
+        return_dismissed_quantity?: number | null
+      } | null
+    }
+  >
   shipping_methods?: { name?: string | null }[] | null
   shipping_address?: {
     first_name?: string | null
@@ -401,15 +413,49 @@ export async function resetMedusaPassword(token: string, password: string): Prom
   }
 }
 
+function hasOpenReturnRequest(
+  items:
+    | {
+        detail?: {
+          return_requested_quantity?: number | null
+          return_received_quantity?: number | null
+          return_dismissed_quantity?: number | null
+        } | null
+      }[]
+    | null
+    | undefined
+) {
+  return (items || []).some((item) => {
+    const requested = Number(item.detail?.return_requested_quantity ?? 0)
+    const received = Number(item.detail?.return_received_quantity ?? 0)
+    const dismissed = Number(item.detail?.return_dismissed_quantity ?? 0)
+    return requested > received + dismissed
+  })
+}
+
+function receivedReturnStatus(items: MedusaOrder["items"]) {
+  const lines = items || []
+  if (!lines.some((item) => Number(item.detail?.return_received_quantity ?? 0) > 0)) return null
+  const allReceived = lines.every((item) => {
+    const quantity = Number(item.quantity ?? 0)
+    return quantity > 0 && Number(item.detail?.return_received_quantity ?? 0) >= quantity
+  })
+  return allReceived ? "returned" as const : "partially_returned" as const
+}
+
 function mapOrderStatus(
   status: string | null | undefined,
-  fulfillmentStatus: string | null | undefined
+  fulfillmentStatus: string | null | undefined,
+  items?: MedusaOrder["items"]
 ): OrderStatus {
   if (status === "canceled" || status === "cancelled") {
     return "cancelled"
   }
   if (fulfillmentStatus === "returned") return "returned"
   if (fulfillmentStatus === "partially_returned") return "partially_returned"
+  if (hasOpenReturnRequest(items)) return "return_requested"
+  const received = receivedReturnStatus(items)
+  if (received) return received
   if (status === "completed" || fulfillmentStatus === "delivered") return "completed"
   if (
     fulfillmentStatus === "shipped" ||
@@ -455,7 +501,7 @@ function mapCustomerOrder(order: MedusaOrder): Order {
   return {
     id: order.id,
     createdAt: order.created_at || new Date().toISOString(),
-    status: mapOrderStatus(order.status, order.fulfillment_status),
+    status: mapOrderStatus(order.status, order.fulfillment_status, order.items),
     customer: {
       email: order.email || "",
       first_name: address?.first_name || "",

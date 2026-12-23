@@ -78,7 +78,7 @@ export function ComboScreen() {
                   </View>
                 </View>
               ))}
-              <ProductReviews productId={combo.id} returnTo={`/combo/${combo.handle}`} />
+              <ProductReviews productId={combo.id} />
             </View>
           </ScrollView>
           <PurchaseBar

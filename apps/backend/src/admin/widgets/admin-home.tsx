@@ -10,12 +10,13 @@ const SIDEBAR_ORDER = {
   "core:Searchbar": { order: 0 },
   "core:nav:/dashboard": { order: 1 },
   "core:nav:/orders": { order: 2 },
-  "core:nav:/products": { order: 3 },
-  "core:nav:/inventory": { order: 4 },
-  "core:nav:/customers": { order: 5 },
-  "core:nav:/promotions": { order: 6 },
-  "core:nav:/price-lists": { order: 7 },
-  "core:nav:/combos": { order: 8 },
+  "core:nav:/returns": { order: 3 },
+  "core:nav:/products": { order: 4 },
+  "core:nav:/inventory": { order: 5 },
+  "core:nav:/customers": { order: 6 },
+  "core:nav:/promotions": { order: 7 },
+  "core:nav:/price-lists": { order: 8 },
+  "core:nav:/combos": { order: 9 },
 }
 
 type LayoutWidgets = Record<string, { order?: number } | undefined>
@@ -29,8 +30,17 @@ function adminPath(pathname: string) {
   return pathname.replace(/^\/app(?=\/|$)/, "").replace(/\/$/, "") || "/"
 }
 
+const ORDER_LIST_ORDER = {
+  "peakgear:order-list-returns": { order: 0 },
+  "core:OrderListTable": { order: 1 },
+}
+
 function dashboardIsFirst(widgets?: LayoutWidgets) {
   return widgets?.["core:nav:/dashboard"]?.order === 1
+}
+
+function returnsWidgetIsFirst(widgets?: LayoutWidgets) {
+  return widgets?.["peakgear:order-list-returns"]?.order === 0
 }
 
 const AdminHomeWidget = () => {
@@ -43,6 +53,11 @@ const AdminHomeWidget = () => {
     queryFn: () => sdk.admin.layouts.retrieveConfiguration("sidebar"),
   })
 
+  const { data: orderListLayout } = useQuery({
+    queryKey: ["peakgear-order-list-layout"],
+    queryFn: () => sdk.admin.layouts.retrieveConfiguration("order.list"),
+  })
+
   const { mutate: saveSidebar, isPending, isSuccess } = useMutation({
     mutationFn: () =>
       sdk.admin.layouts.setConfiguration("sidebar", {
@@ -51,6 +66,23 @@ const AdminHomeWidget = () => {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["peakgear-sidebar-layout"] })
+      queryClient.invalidateQueries({ queryKey: ["layouts"] })
+    },
+  })
+
+  const {
+    mutate: saveOrderList,
+    isPending: orderListPending,
+    isSuccess: orderListSaved,
+    isError: orderListFailed,
+  } = useMutation({
+    mutationFn: () =>
+      sdk.admin.layouts.setConfiguration("order.list", {
+        is_default: true,
+        configuration: { widgets: ORDER_LIST_ORDER },
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["peakgear-order-list-layout"] })
       queryClient.invalidateQueries({ queryKey: ["layouts"] })
     },
   })
@@ -76,6 +108,14 @@ const AdminHomeWidget = () => {
     if (dashboardIsFirst(layout.default_configuration?.configuration?.widgets)) return
     saveSidebar()
   }, [data, isPending, isSuccess, saveSidebar])
+
+  useEffect(() => {
+    const layout = orderListLayout as LayoutConfigurationResponse | undefined
+    if (!layout || orderListPending || orderListSaved || orderListFailed) return
+    if (layout.personal_configuration) return
+    if (returnsWidgetIsFirst(layout.default_configuration?.configuration?.widgets)) return
+    saveOrderList()
+  }, [orderListLayout, orderListPending, orderListSaved, orderListFailed, saveOrderList])
 
   return null
 }

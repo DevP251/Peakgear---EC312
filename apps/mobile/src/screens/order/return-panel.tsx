@@ -10,6 +10,7 @@ import {
   type OrderBadge,
   type OrderReturnItemState,
 } from "@/lib/order-api"
+import { EMPTY_REFUND_ACCOUNT, RefundAccountFields, refundAccountInput } from "./refund-account-fields"
 import type { CartLine } from "@/lib/types"
 
 const OFFLINE_RETURN = "Cần có mạng để gửi yêu cầu trả hàng."
@@ -42,6 +43,8 @@ export function ReturnPanel({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [refund, setRefund] = useState(EMPTY_REFUND_ACCOUNT)
 
   const titleByLine = useMemo(() => {
     const map = new Map<string, string>()
@@ -51,13 +54,15 @@ export function ReturnPanel({
 
   useEffect(() => {
     setDone(false)
+    setOpen(false)
+    setRefund(EMPTY_REFUND_ACCOUNT)
     setUnusedWithTags(false)
     setNote("")
     setError(null)
   }, [orderId])
 
   useEffect(() => {
-    if (offline) {
+    if (offline || hideWhenEarly(badge) || badge === "cancelled") {
       setLoading(false)
       setEligible(false)
       setItems([])
@@ -76,6 +81,7 @@ export function ReturnPanel({
         }
         setEligible(state.eligible)
         setReason(state.reason)
+        if (!state.eligible) setOpen(false)
         setItems(remaining)
         setSelected(initial)
       })
@@ -98,22 +104,26 @@ export function ReturnPanel({
     return () => {
       cancelled = true
     }
-  }, [offline, orderId])
+  }, [offline, orderId, badge])
 
   const chosen = items
     .map((item) => ({ id: item.id, quantity: selected[item.id] || 0 }))
     .filter((item) => item.quantity > 0)
 
-  if (done) {
+  if ((done && badge === "completed") || badge === "return_requested") {
     return (
       <View style={styles.card}>
         <Text style={styles.done}>Đã gửi yêu cầu trả hàng. Kho sẽ nhận và kiểm hàng trên hệ thống quản trị.</Text>
+        <Pressable accessibilityRole="button" disabled style={[styles.submit, styles.submitOff]}>
+          <Text style={styles.submitText}>Trả hàng</Text>
+        </Pressable>
       </View>
     )
   }
 
+  if (hideWhenEarly(badge)) return null
+
   if (offline) {
-    if (hideWhenEarly(badge)) return null
     return (
       <View style={styles.card}>
         <Text style={styles.copy}>{OFFLINE_RETURN}</Text>
@@ -134,6 +144,20 @@ export function ReturnPanel({
     return (
       <View style={styles.card}>
         <Text style={styles.copy}>{reason}</Text>
+        <Pressable accessibilityRole="button" disabled style={[styles.submit, styles.submitOff]}>
+          <Text style={styles.submitText}>Trả hàng</Text>
+        </Pressable>
+      </View>
+    )
+  }
+
+  if (!items.length || !open) {
+    return (
+      <View style={styles.card}>
+        <Pressable accessibilityRole="button" disabled={!items.length} onPress={() => setOpen(true)}
+          style={[styles.submit, !items.length && styles.submitOff]}>
+          <Text style={styles.submitText}>Trả hàng</Text>
+        </Pressable>
       </View>
     )
   }
@@ -151,15 +175,22 @@ export function ReturnPanel({
       setError("Chọn ít nhất một món để trả.")
       return
     }
+    const account = refundAccountInput(refund)
+    if (!account) {
+      setError("Cần nhập ngân hàng, số tài khoản và tên chủ tài khoản.")
+      return
+    }
     setSubmitting(true)
     setError(null)
     try {
       await requestOrderReturn(orderId, {
+        ...account,
         items: chosen,
         unused_with_tags: true,
         note: note.trim() || undefined,
       })
       setDone(true)
+      setOpen(false)
       onRequested()
     } catch (err: unknown) {
       if (isNetworkError(err)) {
@@ -176,6 +207,9 @@ export function ReturnPanel({
   return (
     <View style={styles.card}>
       <Text style={styles.title}>Yêu cầu trả hàng</Text>
+      <Pressable accessibilityRole="button" disabled={submitting} onPress={() => setOpen(false)}>
+        <Text style={styles.copy}>Đóng form trả hàng</Text>
+      </Pressable>
       <Text style={styles.copy}>{RETURN_COPY}</Text>
       {items.map((item) => {
         const title = titleByLine.get(item.id) || item.id
@@ -262,6 +296,7 @@ export function ReturnPanel({
         multiline
         style={styles.note}
       />
+      <RefundAccountFields value={refund} onChange={setRefund} disabled={submitting} />
       {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
       <Pressable
         accessibilityRole="button"

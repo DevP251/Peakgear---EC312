@@ -2,6 +2,7 @@ import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { isPendingRefundStatus, isRefundedStatus } from "../../lib/order-payment"
 import {
+  refundableReceivedQuantity,
   returnRefundAmount,
   type ReceivedReturnItem,
   type ReturnRefundLine,
@@ -18,7 +19,11 @@ type ReturnRow = {
   items?: ReceivedReturnItem[] | null
 }
 
-export const markReturnRefundedStep = createStep(
+export const markReturnRefundedStep = createStep<
+  { order_id: string; return_id: string },
+  { pending_refund: boolean; changed: boolean },
+  { id: string; metadata: Record<string, unknown> } | false
+>(
   "mark-return-refunded",
   async (input: { order_id: string; return_id: string }, { container }) => {
     const query = container.resolve(ContainerRegistrationKeys.QUERY)
@@ -28,6 +33,7 @@ export const markReturnRefundedStep = createStep(
         "id",
         "items.item_id",
         "items.received_quantity",
+        "items.damaged_quantity",
         "items.quantity",
         "items.item.id",
       ],
@@ -35,11 +41,9 @@ export const markReturnRefundedStep = createStep(
     })
     const orderReturn = returns[0] as ReturnRow | undefined
     const receivedItems = orderReturn?.items || []
-    const received = receivedItems.some(
-      (item) => Number(item.received_quantity ?? 0) > 0
-    )
+    const received = receivedItems.some((item) => refundableReceivedQuantity(item) > 0)
     if (!received) {
-      return new StepResponse({ pending_refund: false, changed: false })
+      return new StepResponse({ pending_refund: false, changed: false }, false as const)
     }
 
     const { data: orders } = await query.graph({
@@ -57,7 +61,7 @@ export const markReturnRefundedStep = createStep(
     })
     const order = orders[0] as OrderRow | undefined
     if (!order) {
-      return new StepResponse({ pending_refund: false, changed: false })
+      return new StepResponse({ pending_refund: false, changed: false }, false as const)
     }
 
     const current = order.metadata || {}
@@ -65,7 +69,7 @@ export const markReturnRefundedStep = createStep(
       return new StepResponse({
         pending_refund: isPendingRefundStatus(current),
         changed: false,
-      })
+      }, false as const)
     }
 
     const previous = { ...current }

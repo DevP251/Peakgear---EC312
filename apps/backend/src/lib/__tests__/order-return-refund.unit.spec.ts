@@ -1,4 +1,4 @@
-import { returnRefundAmount } from "../order-return-refund"
+import { refundableReceivedQuantity, returnRefundAmount } from "../order-return-refund"
 import {
   markRefundedBlockReason,
   returnRefundAccountBlockReason,
@@ -70,6 +70,16 @@ describe("returnRefundAmount", () => {
       ])
     ).toBe(150000)
   })
+  it("should exclude damaged items included in the received quantity", () => {
+    expect(refundableReceivedQuantity({ received_quantity: 1, damaged_quantity: 1 })).toBe(0)
+    expect(
+      returnRefundAmount(lines, [
+        { item_id: "orli_1", received_quantity: 2, damaged_quantity: 1 },
+        { item_id: "orli_2", received_quantity: 1, damaged_quantity: 1 },
+      ])
+    ).toBe(190000)
+  })
+
 })
 
 describe("markRefundedBlockReason", () => {

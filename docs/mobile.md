@@ -2,7 +2,7 @@
 
 Tài liệu này mô tả kiến trúc, tính năng và đặc tả của `apps/mobile`. Cách chạy trên máy ảo Android nằm ở [README.md](../README.md) và [apps/mobile/README.md](../apps/mobile/README.md). App dùng cùng Store API với web. Hợp đồng request và response nằm ở [docs/feature](./feature). Kiến trúc web nằm ở [docs/web.md](./web.md).
 
-Tiền là `vnd`, số nguyên, không nhân 100. Mọi request `/store/*` gửi `x-publishable-api-key`. Máy ảo không gọi `localhost`. URL backend lấy từ `EXPO_PUBLIC_MEDUSA_BACKEND_URL`, mặc định `http://10.0.2.2:9000`. Link thanh toán giả lập mở `EXPO_PUBLIC_STOREFRONT_URL`, mặc định `http://10.0.2.2:3000`.
+Tiền là `vnd`, số nguyên, không nhân 100. Mọi request `/store/*` gửi `x-publishable-api-key`. Máy ảo không gọi `localhost`. URL backend lấy từ `EXPO_PUBLIC_MEDUSA_BACKEND_URL`, mặc định `http://10.0.2.2:9000`. Link chính sách và callback Google dùng `EXPO_PUBLIC_STOREFRONT_URL`, mặc định `http://10.0.2.2:3000`. Khi chạy Docker local, dùng API `http://10.0.2.2:8081`, web `http://10.0.2.2:8080` và publishable key của PostgreSQL Docker.
 
 ## 1. Kiến trúc
 
@@ -15,7 +15,7 @@ flowchart TD
   providers --> sqlite["expo-sqlite: product_cache"]
   providers --> secure["expo-secure-store: JWT và mã khách"]
   sdk --> api["Medusa Store API"]
-  ui --> browser["Trình duyệt máy: /pay/mock và trang chính sách web"]
+  ui --> browser["Trình duyệt máy: đăng nhập Google và trang chính sách web"]
 ```
 
 Khi mở app, root layout chuẩn bị SQLite và đọc JWT, rồi tải phiên khách. Cây provider theo thứ tự `AuthProvider`, `NetworkProvider`, `CatalogProvider`, `CartProvider`. Tab còn bọc `SearchProvider` cho ô tìm trên header.
@@ -42,7 +42,7 @@ Bảng cũ `gear_checklist` bị xóa lúc mở database. Không có checklist G
 
 Cờ mất mạng dùng chung. Cờ bật khi lời gọi không có status HTTP. Khi đó app chỉ đọc snapshot. Có mạng thì gọi server như web, rồi ghi đè snapshot của đúng khách. 401 hoặc 403 lúc tải phiên khách thì xóa JWT và không đọc snapshot hồ sơ. Lỗi HTTP khi tải giỏ thì giỏ trống, không đọc snapshot và không xóa JWT.
 
-Việc cần server, và bị tắt khi mất mạng: thêm giỏ, sửa số lượng, xóa dòng, đặt hàng, hủy đơn, mở thanh toán giả lập, sửa hồ sơ, đổi mật khẩu, gửi nhận xét và gửi yêu cầu trả hàng.
+Việc cần server, và bị tắt khi mất mạng: thêm giỏ, sửa số lượng, xóa dòng, đặt hàng, hủy đơn, kiểm tra thanh toán, sửa hồ sơ, đổi mật khẩu, gửi nhận xét và gửi yêu cầu trả hàng.
 
 ## 3. Tính năng
 
@@ -54,7 +54,7 @@ Trang chủ, danh mục, chi tiết sản phẩm và chi tiết combo đọc cat
 
 Danh mục lọc, sắp xếp và tìm trên mảng đã tải. Có sort đánh giá theo điểm thật từ `GET /store/reviews/summaries`. Panel bên phải cho chọn bộ sưu tập, khoảng giá, thương hiệu và chỉ còn hàng; thay đổi chỉ có hiệu lực khi bấm Áp dụng. Thẻ sản phẩm nhiều biến thể mở chi tiết để chọn phân loại trước khi thêm giỏ. Combo là một sản phẩm `metadata.kind = "combo"`, một dòng giá cố định, không đổi thành phần và không vào quiz.
 
-Màn chi tiết sản phẩm và combo hiện danh sách nhận xét. Khách đã đăng nhập gửi nhận xét sau khi đơn đã giao. Mất mạng thì đọc `reviews:<productId>` đã lưu và không gửi được.
+Màn chi tiết sản phẩm và combo hiện điểm trung bình, hai nhận xét đầu và nút **Xem thêm** / **Thu gọn nhận xét**. Mỗi dòng sản phẩm trên chi tiết đơn đã giao gọi GET quyền nhận xét; hiện nút **Nhận xét** hoặc badge **Đã nhận xét**. Form gửi 1–5 sao, nội dung tùy chọn tối đa 1000 ký tự. Sau gửi, app cập nhật badge, cache nhận xét và điểm catalog. Mất mạng thì đọc `reviews:<productId>` đã lưu và không gửi được.
 
 ### 3.2. Gear-Finder
 
@@ -72,21 +72,21 @@ Ba loại dòng giống web: món lẻ, bộ `bundle_source = "finder"`, combo m
 
 Khách không chọn cách giao. Giỏ có lều, gậy, hoặc combo có thành phần nhóm `shelter` thì phí cồng kềnh 55.000 đ. Giỏ còn lại là 35.000 đ, hoặc 0 khi tổng hàng sau giảm finder từ 500.000 đ.
 
-Màn đặt hàng điền sẵn địa chỉ Việt Nam và số điện thoại từ hồ sơ. Có ghi chú đơn. Cách trả tiền là `cod`, `bank_transfer` hoặc `ewallet`, ghi vào `metadata.payment_method`. Checkbox điều khoản mặc định chưa tích. Link điều khoản mở trang chính sách của web. App không có form hóa đơn VAT.
+Màn đặt hàng điền sẵn địa chỉ Việt Nam và số điện thoại từ hồ sơ. Có ghi chú đơn. Cách trả tiền là `cod` hoặc `bank_transfer`, ghi vào `metadata.payment_method`. Checkbox điều khoản mặc định chưa tích. Link điều khoản mở trang chính sách của web. App không có form hóa đơn VAT.
 
 Đặt hàng gắn đúng option giao, mở payment session `pp_system_default` và hoàn tất giỏ. VAT 8% chỉ là dòng giải thích, không cộng vào tổng.
 
-Màn xác nhận hiện mã đơn, dòng hàng, phí giao và tổng. COD không có QR. Chuyển khoản và ví có QR và nút mở `STOREFRONT_URL/pay/mock` bằng trình duyệt. Khi quay lại app, màn đơn tải lại trạng thái; nếu đã thanh toán thì cập nhật nhãn tiền và ẩn QR cùng nút mở trang. Badge giao hàng không đổi theo trạng thái thanh toán. Admin không tạo vận đơn khi đơn online chưa `paid`. App không dựng lại trang giả lập.
+Màn xác nhận hiện mã đơn, dòng hàng, phí giao và tổng. COD không có QR. Chuyển khoản gọi `GET /store/orders/:id/payment`, hiện VietQR, số tiền, nội dung chuyển khoản và đếm ngược 10 phút. App hỏi lại trạng thái 5 giây/lần khi màn đơn đang mở, ẩn mã khi đã trả, hết hạn, bị hủy hoặc mất mạng. Có thể mở lại từ lịch sử đơn. Chỉ webhook SePay ghi đã thanh toán. Badge giao hàng độc lập với nhãn tiền.
 
 ### 3.4. Tài khoản và đơn hàng
 
-Đăng nhập và đăng ký dùng Medusa Auth `emailpass`, email chữ thường, cùng luật mật khẩu với web. Đăng xuất xóa JWT. Quên mật khẩu gọi luồng reset của Medusa. Link đặt lại gửi qua mail và mở trang web. App không có màn đặt lại mật khẩu.
+Đăng nhập và đăng ký dùng Medusa Auth `emailpass`, email chữ thường, cùng luật mật khẩu với web. App có nút đăng nhập Google ở màn đăng nhập và đăng ký. App dùng cùng Medusa Google provider và callback web, sau đó trao đổi mã xác thực một lần qua `/api/mobile-google` và lưu JWT vào SecureStore. Google thật đã được kiểm thử trên Pixel 7 bằng cấu hình OAuth Web. Expo Go dùng deep link exp theo Metro; bản release dùng scheme peakgear. Callback web chuyển về app rồi app đổi mã một lần. Đăng xuất xóa JWT. Quên mật khẩu gọi luồng reset của Medusa. Link đặt lại gửi qua mail và mở trang web. App không có màn đặt lại mật khẩu.
 
 Tab Tài khoản khi đã đăng nhập hiện tên và mở hồ sơ. Hồ sơ sửa tên, số điện thoại Việt Nam và một địa chỉ giao mặc định, ghi lên khách Medusa. Đổi mật khẩu gọi `POST /store/customers/me/password`.
 
-Tab Đơn hàng liệt kê đơn của đúng khách, có bộ lọc trạng thái. Mỗi đơn có badge giao hàng và một nhãn tiền: Chưa thanh toán, Đã thanh toán, Đã hoàn tiền, hoặc Thanh toán khi nhận hàng. Nút **Thanh toán** chỉ hiện với đơn `bank_transfer` hoặc `ewallet` chưa trả. Đơn COD không có nút đó. Màn chi tiết đọc một đơn. Hủy chỉ khi badge còn Chờ xác nhận, qua `POST /store/orders/:id/cancel`. Hủy vận đơn khi đơn còn `pending` thì badge về Chờ xác nhận. `returned` hiện Đã trả hàng, `partially_returned` hiện Trả một phần. Khi `payment_status` hoặc `mock_payment_status` là `refunded`, nhãn tiền là Đã hoàn tiền. App chưa map `pending_refund`. Chi tiết đơn hiện mã vận đơn và link theo dõi sau khi ship, và ghi badge trả, nhãn tiền và các field đó vào snapshot để đọc khi mất mạng.
+Tab Đơn hàng liệt kê đơn của đúng khách, có bộ lọc trạng thái. Mỗi đơn có badge giao hàng và một nhãn tiền gồm Chưa thanh toán, Đã thanh toán, Chờ hoàn tiền, Đã hoàn tiền hoặc Thanh toán khi nhận hàng. Nút **Thanh toán** chỉ hiện với đơn chuyển khoản chưa trả, chưa hủy. Đơn COD không có nút đó. Màn chi tiết đọc một đơn. Hủy chỉ khi badge còn Chờ xác nhận, qua `POST /store/orders/:id/cancel`. Hủy vận đơn khi đơn còn `pending` thì badge về Chờ xác nhận. `returned` hiện Đã trả hàng, `partially_returned` hiện Trả một phần. Khi khách đã gửi yêu cầu trả và kho chưa nhận, badge là **Đã yêu cầu trả hàng** và form trả không hiện lại. Mapper đọc `payment_status` trước, dùng `mock_payment_status` cho đơn cũ. Nhãn hoàn tiền ưu tiên kể cả COD. Khi fulfillment vẫn Delivered, số lượng đã nhận trả từ `items.detail.return_received_quantity` quyết định badge Đã trả hàng hoặc Trả một phần. Chi tiết đơn hiện mã vận đơn và link theo dõi sau khi ship, và ghi badge trả, nhãn tiền và các field đó vào snapshot để đọc khi mất mạng.
 
-Chi tiết đơn đã giao gọi `GET /store/orders/:id/returns` khi có mạng. Đủ điều kiện thì hiện form **Yêu cầu trả hàng**: combo trả cả dòng, món finder chọn số lượng từ 0 đến phần còn lại, bắt buộc tick còn tem và chưa dùng, ghi chú tối đa 500 ký tự. Gửi bằng `POST /store/orders/:id/returns`. Backend hiện bắt buộc ngân hàng, số tài khoản và tên chủ tài khoản; form app chưa có ba ô này nên gửi trả từ app sẽ bị từ chối cho đến khi làm form STK. Sau khi gửi, app tải lại đơn từ server và ghi đè snapshot. Đơn chờ xác nhận, đã xác nhận hoặc đang giao thì ẩn form khi chưa đủ điều kiện. Các trường hợp đã giao hoặc đã trả mà không đủ điều kiện thì hiện câu `reason` tiếng Việt. Mất mạng thì không gọi GET điều kiện trả và không gửi POST; vẫn hiện badge và nhãn đã lưu. Bảng xác nhận trượt từ dưới dùng `@expo/ui`, có nút giữ đơn và nút xác nhận hủy.
+Chi tiết đơn đã giao gọi `GET /store/orders/:id/returns` khi có mạng. Đủ điều kiện thì hiện nút **Trả hàng**; bấm mở form: combo trả cả dòng, món finder chọn số lượng từ 0 đến phần còn lại, bắt buộc tick còn tem và chưa dùng, ghi chú tối đa 500 ký tự. Gửi bằng `POST /store/orders/:id/returns`. Form app bắt buộc ngân hàng, số tài khoản và tên chủ tài khoản, gửi cùng yêu cầu. Sau khi gửi, form đóng, nút tắt, app hiện Đã yêu cầu trả hàng rồi tải lại đơn từ server và ghi đè snapshot. Đơn chờ xác nhận, đã xác nhận hoặc đang giao thì ẩn form khi chưa đủ điều kiện. Nếu không còn dòng có số lượng được trả thì ẩn form. Các trường hợp đã giao hoặc đã trả mà không đủ điều kiện thì hiện câu `reason` tiếng Việt. Mất mạng thì không gọi GET điều kiện trả và không gửi POST; vẫn hiện badge và nhãn đã lưu. Bảng xác nhận hủy trượt từ dưới dùng `@expo/ui`, có nút giữ đơn và nút xác nhận hủy. Khi hủy đơn chuyển khoản đã trả, hộp thoại bắt buộc tài khoản nhận hoàn tiền. COD và chuyển khoản chưa trả gửi body rỗng.
 
 ## 4. Khác với web
 
@@ -98,16 +98,28 @@ Chi tiết đơn đã giao gọi `GET /store/orders/:id/returns` khi có mạng.
 | Xem trước giảm 10% | Lấy từ giỏ server | Tab bộ còn tính tạm trên máy |
 | Món hết hàng trong bộ | Không chọn được | Không chọn được |
 | Hóa đơn VAT | Không có form | Không có form |
-| Thanh toán giả lập | Trang `/pay/mock` ngay trên web | Mở trang web bằng trình duyệt |
+| Thanh toán online | SePay/VietQR, API trạng thái, hạn 10 phút | Cùng API và hạn 10 phút |
+| Nhận xét | Hai nhận xét đầu và Xem thêm; viết tại chi tiết đơn | Cùng luồng, đọc cache khi mất mạng |
+| Trả hàng | Nút mở form, bắt buộc STK | Cùng luồng |
+| Hoàn tiền | Đọc `payment_status` và hiện Chờ hoàn tiền/Đã hoàn tiền | Cùng nhãn; lưu snapshot |
+| Đăng nhập Google | Callback web | Mở trình duyệt, trao đổi mã qua web, lưu JWT SecureStore |
 | Đặt lại mật khẩu | Có trang `/account/reset-password` | Chỉ có màn quên mật khẩu |
 | Thông báo đẩy | Không có | Không có |
 
+Tiến độ kiểm thử và bàn giao được theo dõi ở [PLAN.md, mục 15](./PLAN.md#15-mobile--đồng-bộ-nhận-xét-trả-hàng-và-hoàn-tiền), cùng các mục 9b, 10 và 14.
+
 ## 5. Đối chiếu giao diện và kiểm tra ngày 10/12/2026
 
-Khung, bố cục và ngôn ngữ thiết kế theo [bảng màn hình](./previews/mobile-screen-previews.html) và [prototype tương tác](./previews/mobile-shell.html). Nội dung, dữ liệu và nghiệp vụ theo các trang storefront tương ứng. Nhãn trong preview phân biệt màn trong app, trạng thái của một màn và trang mở trên web; reset mật khẩu và thanh toán giả lập vẫn mở trên web.
+Khung, bố cục và ngôn ngữ thiết kế theo [bảng màn hình](./previews/mobile-screen-previews.html) và [prototype tương tác](./previews/mobile-shell.html). Nội dung, dữ liệu và nghiệp vụ theo các trang storefront tương ứng. Nhãn trong preview phân biệt màn trong app, trạng thái của một màn và trang mở trên web; tại thời điểm kiểm tra, reset mật khẩu và thanh toán giả lập mở trên web.
 
 - Đã đồng bộ header, năm tab, thẻ sản phẩm, bộ lọc, chi tiết sản phẩm/combo, quiz và kết quả Gear-Finder, giỏ, checkout, xác nhận, đơn hàng và các màn tài khoản.
 - TypeScript và lint mobile đã chạy qua; lint còn 19 cảnh báo quy tắc Medusa về `Error`, không có lỗi.
 - Prototype đã qua 16 kiểm tra tương tác, gồm bộ lọc, đổi món, mất mạng, điều khoản, đặt hàng, thanh toán và hủy đơn.
 - Pixel 7 đã kiểm tra catalog thực; các thao tác tài khoản, giỏ, đặt COD, lỗi phí giao, snapshot mất mạng và hủy đơn dùng server fixture local, không ghi đơn lên cửa hàng thật.
 - Kiểm tra còn dở từ phiên trước đã hoàn tất: đơn chuyển khoản fixture 455.000 đ mở Chrome từ app, xác nhận thanh toán, quay lại app tự hiện Đã thanh toán, ẩn QR và nút mở trang, giữ badge Chờ xác nhận. Đây là kiểm tra vòng đời màn hình với API fixture; không thay thế kiểm thử backend thanh toán.
+
+## 6. Kiểm tra ngày 22/12/2026
+
+Docker PostgreSQL local và Pixel 7/Expo Go. TypeScript mobile và storefront qua, build Docker backend/storefront thành công. Android đã kiểm tra đăng nhập, nút Google, nhận xét từ chi tiết đơn, mở form trả hàng, kiểm tra STK bắt buộc, gửi trả, badge yêu cầu trả/đã trả và nhãn hoàn tiền. Mất mạng vẫn đọc được đơn và nhận xét SQLite, nút hủy bị vô hiệu hóa. Bật lại mạng tải được đơn mới.
+
+Store/Admin API local đã kiểm tra checkout COD, VietQR và webhook SePay với cấu hình thử, hủy đơn chuyển khoản đã trả, trả hàng, nhận một phần, từ chối toàn bộ và hoàn tiền. Bốn suite unit test chạy trong Docker qua 40/40. Relay Google đã thử đổi mã một lần, sai verifier bị từ chối. Kiểm thử bổ sung dùng cấu hình Web thật: Google đăng nhập thành công, mở lại app vẫn giữ phiên trong SecureStore. VietQR trả ảnh hợp lệ; Android xác nhận tải ảnh thành công, đơn hết hạn không còn QR. Không thực hiện chuyển tiền thật; webhook đã kiểm thử trước bằng dữ liệu giả local. Cấu hình thử được dùng tạm thời.

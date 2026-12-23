@@ -163,18 +163,19 @@ Giữ trong file vì storefront đang gọi trên catalog Medusa:
 
 ### 5. Trả hàng
 
-Ghi ngày 19/12/2026. Đã chốt: khách gửi trên web hoặc app, admin vẫn tạo được trên Medusa; đã giao + 30 ngày từ `delivered_at` + checkbox tem mác; combo trả cả dòng; finder trả từng món; chỉ hoàn tiền hàng; kho nhận thì `mock_payment_status = refunded` và cộng tồn. Đơn online chưa `paid` không tạo vận đơn.
+Ghi ngày 19/12/2026. Đã chốt: khách gửi trên web hoặc app, admin vẫn tạo được trên Medusa; đã giao + 30 ngày từ `delivered_at` + checkbox tem mác; combo trả cả dòng; finder trả từng món; chỉ hoàn tiền hàng; kho nhận thì cộng tồn và ghi `payment_status = pending_refund`; admin xác nhận đã chuyển khoản thì ghi `refunded` (luồng hoàn tiền hiện tại ở mục 11). Đơn online chưa `paid` không tạo vận đơn.
 
 - [x] Chốt điều kiện trả, phạm vi hoàn tiền, combo và bộ Gear-Finder
 - [x] Khách gửi yêu cầu trả trên đơn đã giao (web)
 - [x] Admin nhận hàng hoàn trên Medusa Admin, cộng lại tồn
 - [x] Badge và chi tiết đơn hiện trạng thái trả
+- [x] Web: nút **Trả hàng** mới mở form; đã gửi thì badge **Đã yêu cầu trả hàng** và nút tắt
 - [x] App: form trả trên chi tiết đơn
   - Client `GET`/`POST /store/orders/:id/returns` trong `apps/mobile/src/lib`, JWT và `x-publishable-api-key`
-  - Form trên chi tiết đơn theo luật web: combo cả dòng, finder từng món, checkbox tem, ghi chú tối đa 500
-  - Map `mock_payment_status = refunded` thành `paymentState` `refunded` và nhãn Đã hoàn tiền
+  - Form hiện trên chi tiết đơn: combo cả dòng, finder từng món, checkbox tem, ghi chú tối đa 500; STK bắt buộc (mục 15)
+  - Map `payment_status` mới và cờ mock cũ thành nhãn thanh toán/hoàn tiền
 - [x] App: ghi trạng thái trả và nhãn `refunded` vào snapshot SQLite
-  - Snapshot giữ badge `returned` / `partially_returned` và `paymentState` / `paymentLabel`
+  - Snapshot giữ badge `return_requested` / `returned` / `partially_returned` và `paymentState` / `paymentLabel`
   - `remapStoredPayment` giữ `refunded` khi đọc offline
   - Sau gửi trả, tải lại đơn từ server và ghi đè snapshot của khách
 - [x] App: tắt gửi trả khi mất mạng
@@ -184,11 +185,12 @@ Ghi ngày 19/12/2026. Đã chốt: khách gửi trên web hoặc app, admin vẫ
 
 ### 6. Nhận xét
 
-Ghi ngày 19/12/2026. Tính năng mới, chưa có trong hợp đồng hiện tại. Làm sau trả hàng. Không dùng `rating` / `reviewCount` giả trong `catalog.json`.
+Ghi ngày 19/12/2026. Đã thực hiện sau trả hàng; hợp đồng ở `docs/feature/nhan-xet.md`. Không dùng `rating` / `reviewCount` giả trong `catalog.json`.
 
 - [x] Chốt ai được viết nhận xét và hiện ở đâu
 - [x] Lưu nhận xét thật, không bịa số sao
-- [x] Trang sản phẩm web và màn chi tiết app hiện nhận xét
+- [x] Trang sản phẩm web hiện điểm và nhận xét, **Xem thêm** mở hết; form viết nằm trên chi tiết đơn đã giao
+- [x] Màn chi tiết app hiện nhận xét và form gửi nhận xét
 - [x] Sort **Được đánh giá cao** dùng điểm thật
 
 ### 7. Mail thật
@@ -207,19 +209,44 @@ Ghi ngày 20/12/2026. Gửi bằng Gmail SMTP và app password. Secret để tro
 
 ### 8. Hạ tầng production web
 
-Ghi ngày 20/12/2026. Đưa web lên EC2 với Docker Compose. Nginx reverse proxy. Redis chạy trong mạng Docker, không public. Postgres giữ trên Supabase. Ảnh giữ trên Cloudinary. App mobile chưa nằm trong lượt này.
+Cập nhật ngày 22/12/2026. Triển khai web và Medusa Admin lên một EC2 bằng Docker Compose. Chuyển PostgreSQL từ Supabase sang container trên cùng EC2 để giảm độ trễ kết nối database. Redis chạy nội bộ, Nginx reverse proxy, ảnh giữ trên Cloudinary. App mobile chưa nằm trong lượt này. Dự kiến EC2 2–4 vCPU, 8 GB RAM, điều chỉnh theo kết quả đo tải và ngân sách.
 
-- [ ] Dockerfile backend và storefront. Storefront bật `output: "standalone"`. `NEXT_PUBLIC_*` truyền lúc build
-- [ ] `docker-compose.yml`: Nginx, storefront, backend, Redis
-- [ ] Redis cho cache, event bus, workflow và locking của Medusa. Chỉ lắng nghe trong mạng nội bộ
-- [ ] Nginx: `https://tenmien` vào storefront, `https://api.tenmien` vào backend. Chỉ mở 80/443. Let's Encrypt
-- [ ] Biến production: CORS đúng domain, `STOREFRONT_URL`, `JWT_SECRET`, `COOKIE_SECRET`, publishable key, `DATABASE_URL` Supabase
-- [ ] Google OAuth production: publish app từ Testing sang In production để mọi tài khoản Google đăng nhập được, không chỉ Test users
-- [ ] Google OAuth client thêm origin `https://tenmien` và redirect `https://tenmien/account/google/callback`. Giữ URI local `http://localhost:3000/account/google/callback`
-- [ ] Biến production Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL=https://tenmien/account/google/callback`. Khớp từng ký tự với Console
-- [ ] Backend chạy migrate trước khi start. Healthcheck `/health`
-- [ ] Không public cổng 3000, 9000 và Redis
-- [ ] Cập nhật README phần deploy
+#### 8.1. Chuẩn bị và kiểm thử Docker ở local
+
+- [x] Chốt PostgreSQL 16 và Redis 7. Tạo database mới và lưu volume riêng trên Docker
+- [x] Dockerfile backend và storefront, kèm `.dockerignore`. Storefront bật `output: "standalone"`, truyền `NEXT_PUBLIC_*` khi build
+- [x] `docker-compose.yml` gồm PostgreSQL, Redis, backend, storefront và Nginx. PostgreSQL dùng volume lưu dữ liệu; các service dùng mạng Docker nội bộ
+- [x] Cấu hình `DATABASE_URL` trỏ tới service PostgreSQL, xử lý chế độ SSL theo môi trường và kiểm tra `DIRECT_URL` để backend không trỏ nhầm Supabase
+- [x] Redis cho cache, event bus, workflow và locking của Medusa (log đã xác nhận kết nối)
+- [x] Backend chạy migrate trước khi start. Healthcheck PostgreSQL, Redis và backend `/health`; kiểm tra storefront đã sẵn sàng (185 migrations)
+- [x] Tạo mẫu biến môi trường cho Docker gồm database, Redis, CORS, `STOREFRONT_URL`, `JWT_SECRET`, `COOKIE_SECRET`, publishable key, Google, Gmail SMTP và SePay
+- [x] Khởi tạo database mới bằng migrations và các script seed. Đã dựng lại 400 sản phẩm, 1.927 biến thể và 4 combo từ catalog gốc, tồn kho ban đầu; tạo Admin và publishable key mới. Giữ nguyên database Supabase hiện tại
+- [x] Chạy thử toàn bộ stack local qua Nginx (`localhost:8080` cho web, `localhost:8081` cho API và Admin). HTTP 200 cho trang chủ, catalog, sản phẩm, combo, Gear-Finder, giỏ và checkout; đăng ký/đăng nhập khách, thêm bundle giảm 10%, đặt COD, hủy đơn và API Admin đều thành công. Trang chủ lần đầu khoảng 2 giây, lần sau 58 ms (đo HTTP trên máy local, chưa phải benchmark tải)
+- [x] Restart toàn bộ 5 container, kiểm tra lại 400 sản phẩm, 4 combo và 1.927 mức tồn vẫn còn. PostgreSQL, Redis, Medusa và Next.js healthy, cấu hình Nginx hợp lệ
+- [x] Ghi hướng dẫn khởi động Docker, seed dữ liệu và truy cập local trong README. Tích hợp Google, Gmail SMTP và SePay với thông tin production sẽ thực hiện ở mục 8.3
+
+#### 8.2. Triển khai EC2 và domain
+
+- [x] Tạo EC2 `t3.small` tại Sydney, Ubuntu 24.04, 50 GiB EBS. Đã kết nối SSH, cài Docker và Docker Compose, tạo swap 4 GiB. Build image ở local để giảm tải RAM 2 GiB trên EC2
+- [x] Triển khai 5 container trên EC2, khởi tạo PostgreSQL mới bằng 185 migrations và seed 404 sản phẩm (400 sản phẩm lẻ, 4 combo), 1.927 mức tồn kho. Đã xác minh trang web qua IP, Store API và đăng nhập Admin nội bộ
+- [x] DNS `peakgearvn.xyz` và `api.peakgearvn.xyz` trỏ đúng EC2. Nginx chạy HTTPS với chứng chỉ Let's Encrypt (hết hạn lần đầu 22/03/2027), HTTP chuyển hướng 301, web/API/Admin trả 200 và CORS đúng domain. Certbot timer đã bật, có hook reload Nginx
+- [x] Certbot `renew --dry-run --no-random-sleep-on-renew --run-deploy-hooks` thành công. Hook reload Nginx đã chạy, timer active và web/API/Admin vẫn trả 200 với TLS hợp lệ sau reload
+- [x] Xác minh Security Group chỉ mở HTTP/HTTPS (80/443) công khai và SSH cho các IP quản trị `/32`. Đã bổ sung IP quản trị hiện tại khi IP mạng đổi. Các cổng storefront 3000, backend 9000, PostgreSQL 5432 và Redis 6379 chỉ dùng nội bộ Docker
+- [x] Tạo secrets riêng trên EC2, cấu hình CORS, `STOREFRONT_URL=https://peakgearvn.xyz`, API `https://api.peakgearvn.xyz`, publishable key riêng và build storefront local. Các tích hợp bên ngoài thực hiện ở mục 8.3
+
+#### 8.3. Tích hợp production và bàn giao
+
+- [x] Google OAuth production: client Peakgear Storefront thuộc My First Project, đã chuyển Audience External từ Testing sang In production trong Google Cloud Console
+- [x] Google OAuth client thêm origin `https://peakgearvn.xyz` và redirect `https://peakgearvn.xyz/account/google/callback`, giữ URI local `http://localhost:3000/account/google/callback`. Đã khai báo trang chủ, quyền riêng tư và điều khoản thật trong Branding, nút Đăng nhập Google đã đưa tới màn chọn tài khoản của Google
+- [x] Kiểm thử đăng nhập Google hoàn chỉnh trên production: người dùng xác nhận đăng nhập thành công và trang Tài khoản của tôi mở được
+- [x] Biến production Google: đã cấu hình client ID, client secret và `GOOGLE_CALLBACK_URL=https://peakgearvn.xyz/account/google/callback`; kiểm thử endpoint khởi tạo OAuth sinh đúng URL Google và callback HTTPS
+- [x] SePay: đã cập nhật webhook Peakgear từ ngrok sang `https://api.peakgearvn.xyz/hooks/sepay`, giữ API Key và sự kiện tiền vào. SePay gửi thử nhận HTTP 200 (520 ms), endpoint từ chối request thiếu key với HTTP 401
+- [x] Gmail SMTP: đã nạp cấu hình trên EC2 và kiểm thử SMTP authentication thành công. Trang đặt lại mật khẩu HTTPS trả HTTP 200
+- [x] Kiểm thử gửi mail Gmail thật từ Medusa production trên EC2: Gmail chấp nhận và đã xác minh thư `Peakgear - Kiem thu Gmail SMTP production` đến Hộp thư đến lúc 09:44 ngày 23/12/2026
+- [ ] Kiểm thử luồng đặt lại mật khẩu và xác nhận giao dịch SePay với đơn kiểm thử phù hợp
+- [ ] Kiểm thử production toàn luồng web và Admin, kiểm tra dữ liệu còn nguyên sau khi restart container
+- [ ] Cấu hình sao lưu PostgreSQL định kỳ ra ngoài EC2, thử phục hồi backup và theo dõi log, dung lượng đĩa, healthcheck
+- [ ] Cập nhật README phần deploy và kiến trúc trong `docs/PROJECT_SPEC.md` sau khi chuyển database thành công
 
 ### 9. Thanh toán SePay trên web
 
@@ -244,30 +271,30 @@ Ghi ngày 20/12/2026. Phát hiện khi test SePay web. Hủy đơn đã `paid` l
 - [x] COD, chuyển khoản chưa trả, và job hết hạn không đòi STK, không ghi chờ hoàn tiền
 - [x] Web hiện **Chờ hoàn tiền** rồi **Đã hoàn tiền**. Nút hủy ẩn khi đã hủy
 - [x] Admin xem STK trên đơn đã hủy chờ hoàn. Nút **Đã hoàn tiền** dùng chung với mục 12 nếu đã có, chưa có thì làm tối thiểu trên đơn
-- [ ] Form hủy app cũng bắt buộc STK khi đơn đã trả, làm sau web
+- [x] Form hủy app cũng bắt buộc STK khi đơn đã trả (chi tiết ở mục 15)
 - [x] Cập nhật `docs/feature/tai-khoan-va-thanh-toan.md`, `docs/web.md`, `docs/PROJECT_SPEC.md`
 
 ### 10. Thanh toán SePay trên app
 
 Ghi ngày 20/12/2026. Làm sau web. Cùng luật: COD không QR; chuyển khoản tạo đơn ngay, giữ QR 10 phút, hết hạn hủy và trả tồn. App không tự xác nhận đã trả.
 
-- [ ] Checkout app bỏ VNPAY/MoMo. Còn COD và chuyển khoản SePay/VietQR
-- [ ] Màn xác nhận và chi tiết đơn hiện QR, đếm ngược, mở lại từ danh sách đơn khi còn hạn
-- [ ] App hỏi trạng thái đã trả từ server. Không có nút giả lập
-- [ ] Hết hạn hoặc đã hủy thì ẩn QR
-- [ ] Mất mạng không tạo đơn và không giả thanh toán. Snapshot chỉ đọc đơn đã lưu
-- [ ] Cập nhật `docs/mobile.md` và `docs/PROJECT_SPEC.md`
+- [x] Checkout app bỏ VNPAY/MoMo. Còn COD và chuyển khoản SePay/VietQR
+- [x] Màn xác nhận và chi tiết đơn hiện QR, đếm ngược, mở lại từ danh sách đơn khi còn hạn
+- [x] App hỏi trạng thái đã trả từ server. Không có nút giả lập
+- [x] Hết hạn hoặc đã hủy thì ẩn QR
+- [x] Mất mạng không tạo đơn và không giả thanh toán. Snapshot chỉ đọc đơn đã lưu
+- [x] Cập nhật `docs/mobile.md` và `docs/PROJECT_SPEC.md`
 
 ### 11. Hoàn tiền trả hàng thật
 
 Ghi ngày 20/12/2026. Làm cùng hoặc ngay sau SePay web. Nhận hàng và hoàn tiền là hai bước. Form trả hàng bắt buộc ngân hàng, số tài khoản và tên chủ tài khoản. Kho nhận hàng thì cộng tồn, đơn sang chờ hoàn tiền, gửi mail đã nhận hàng. Nhóm chuyển khoản tay đúng tiền hàng, phí giao không hoàn. Admin bấm đã hoàn tiền thì web hiện Đã hoàn tiền và gửi mail đã hoàn. Không nhờ khách reply mail để lấy STK. COD cũng cần STK nếu hoàn tiền hàng.
 
 - [x] Form trả hàng web thêm ngân hàng, số tài khoản, tên chủ tài khoản. Thiếu thì không gửi được
-- [x] Lưu thông tin nhận hoàn vào metadata return hoặc đơn. Admin xem được trên đơn hoặc return
+- [x] Lưu ba trường tài khoản nhận hoàn vào metadata đơn. Admin xem trong widget Hoàn tiền
 - [x] Nhận hàng hoàn không còn ghi đã hoàn tiền ngay. Đổi từ `mock_payment_status = refunded` sang trạng thái chờ hoàn tiền
 - [x] Nút admin **Đã hoàn tiền** chỉ hiện khi kho đã nhận và chưa hoàn. Bấm thì ghi đã hoàn. Gửi mail để mục 7
 - [x] Web hiện Chờ hoàn tiền rồi Đã hoàn tiền
-- [ ] Form trả hàng app cũng bắt buộc STK, làm sau web
+- [x] Form trả hàng app cũng bắt buộc STK (chi tiết ở mục 15)
 - [x] Cập nhật `docs/feature/tra-hang.md`, `docs/web.md`, `docs/mobile.md` và `docs/PROJECT_SPEC.md`
 
 ### 12. Admin: hoàn tiền, dashboard, xóa đơn đã hủy
@@ -277,6 +304,7 @@ Ghi ngày 20/12/2026. Giữ Medusa Admin và các trang sẵn có. Không làm l
 - [x] Widget hoặc khối trên đơn/return hiện ngân hàng, số tài khoản, tên chủ tài khoản và trạng thái hoàn tiền
 - [x] Nút **Đã hoàn tiền** gọi API admin, có xác nhận trước khi ghi
 - [x] Trang Dashboard trong Medusa Admin: số đơn và doanh thu theo ngày, đơn chờ thanh toán / đã trả / COD, đơn chờ xác nhận / đang giao / hoàn tất, yêu cầu trả / chờ hoàn tiền / đã hoàn
+- [x] Trang **Trả hàng** lọc đơn cần nhận hàng, chờ hoàn tiền, đã nhận và đã hoàn. Widget trên danh sách Orders và chi tiết đơn. Fulfillment Medusa vẫn Delivered sau khi giao
 - [x] Xóa đơn đã hủy: nút trên đơn đã hủy, hộp xác nhận. Không xóa đơn đã thanh toán hoặc đã giao. Đơn hủy sau khi đã trả chỉ xóa được khi đã hoàn tiền
 - [x] API admin xóa đơn đã hủy, từ chối đơn chưa hủy
 - [x] Cập nhật README hoặc `docs/web.md` phần admin
@@ -302,6 +330,43 @@ Ghi ngày 21/12/2026. Giữ đăng nhập `emailpass`. Thêm Google cho khách t
 - [x] Trang `/account/google/callback` nhận `code`, lấy JWT, lần đầu tạo customer từ email Google
 - [x] Sau đăng nhập Google, giỏ và checkout dùng JWT như đăng nhập email
 - [x] Cập nhật `docs/web.md`, `docs/feature/tai-khoan-va-thanh-toan.md` và `docs/PROJECT_SPEC.md`
+
+### 15. Mobile — đồng bộ nhận xét, trả hàng và hoàn tiền
+
+Ghi ngày 22/12/2026. Web đã chuyển form nhận xét vào chi tiết đơn và thu gọn form trả hàng. Backend bổ sung chặn yêu cầu trả đang chờ kho nhận; Admin có trang quản lý trả hàng. App đã map badge **Đã yêu cầu trả hàng**, ẩn form khi yêu cầu đang mở và lưu trạng thái đơn vào SQLite. Đã đồng bộ code Mobile và kiểm thử trên Docker PostgreSQL local, gồm cả Android Emulator:
+
+#### Nhận xét
+
+- [x] Chuyển form viết nhận xét từ màn chi tiết sản phẩm/combo sang từng dòng ở màn chi tiết đơn đã giao. Món lẻ, combo và từng món trong bộ Gear-Finder đều dùng đúng `product_id`.
+- [x] Dùng `GET /store/products/:id/reviews/me` để hiện nút **Nhận xét** khi đủ điều kiện hoặc badge **Đã nhận xét** khi đã gửi. Mỗi khách chỉ được nhận xét một lần cho mỗi sản phẩm.
+- [x] Nút Nhận xét mở form 1–5 sao, nội dung tùy chọn tối đa 1000 ký tự; gửi qua API hiện có. Sau gửi cập nhật badge, danh sách nhận xét và điểm catalog đã cache.
+- [x] Trang sản phẩm/combo chỉ xem điểm trung bình và hai nhận xét đầu; thêm **Xem thêm** và **Thu gọn nhận xét**. Mất mạng vẫn xem nhận xét SQLite đã tải.
+
+#### Trả hàng
+
+- [x] Thu gọn form thành nút **Trả hàng** ở cuối chi tiết đơn. Chỉ mở form khi GET điều kiện trả cho phép và còn món đủ điều kiện; đã gửi thì đóng form, hiện thông báo kho chờ kiểm hàng và khóa nút. Giữ luật combo cả dòng, Gear-Finder từng món, hạn 30 ngày và xác nhận tem mác.
+- [x] Thêm ba trường bắt buộc ngân hàng, số tài khoản và tên chủ tài khoản (giới hạn 80/40/80 ký tự). Gửi `refund_bank_name`, `refund_account_number`, `refund_account_name` cùng POST trả hàng, áp dụng cả COD và chuyển khoản. Đã sửa lỗi thiếu STK khiến API từ chối gửi trả từ app (mục 11).
+- [x] Kiểm tra gửi thành công từ Android, tải lại chi tiết và danh sách đơn, cập nhật snapshot, khóa gửi lần nữa; API local xác nhận kho nhận toàn bộ và trả đúng các trường `items.detail.return_*_quantity`.
+- [x] Sửa mapper Web và Mobile khi Medusa vẫn trả Fulfillment Delivered sau khi kho nhận, dùng lượng nhận trả để hiện Đã trả hàng hoặc Trả một phần.
+- [x] Kiểm thử API local nhận một phần/dismiss toàn bộ. Sửa workflow tiền hoàn chỉ tính `received_quantity - damaged_quantity` theo dữ liệu thực của Medusa.
+
+#### Hoàn tiền, hủy đơn và thanh toán
+
+- [x] Mapper tiền đọc `payment_status` mới trước, dùng `mock_payment_status` cho đơn cũ. Map `paid`, `pending_refund` (**Chờ hoàn tiền**) và `refunded` (**Đã hoàn tiền**), ưu tiên nhãn hoàn tiền kể cả COD. Cập nhật type, badge và snapshot SQLite để đọc offline đúng nhãn.
+- [x] Bổ sung STK khi hủy đơn chuyển khoản đã thanh toán, gửi qua `POST /store/orders/:id/cancel`. COD và đơn chưa trả giữ body rỗng. Hủy trước giao hoàn tổng đơn, trả hàng sau giao chỉ hoàn tiền hàng (mục 9b).
+- [x] Hoàn tất chuyển app từ mock-payment sang SePay/VietQR theo mục 10. Đọc đúng trạng thái trả tiền trước khi hiện nút thanh toán/hủy và form trả hàng. Backend và web đã gỡ API mock-payment.
+- [x] Thêm nút đăng nhập Google trên app, callback web và trao đổi mã một lần bằng verifier, tự tạo hoặc liên kết khách rồi lưu JWT SecureStore. Kiểm thử relay local đã qua (mục 14).
+- [x] Kiểm thử Google thật với cấu hình Web trên Docker local và Pixel 7. Sửa callback Expo Go theo địa chỉ Metro, xác nhận hiện hồ sơ khách và giữ phiên sau khi mở lại app.
+
+#### Kiểm tra và cập nhật tài liệu
+
+- [x] Kiểm thử Android: đăng nhập khách, gửi nhận xét từ chi tiết đơn (badge Đã nhận xét), mở form trả và kiểm tra STK bắt buộc, gửi trả COD, cập nhật badge yêu cầu trả và đã nhận trả.
+- [x] Chạy 4 suite unit test liên quan trên Docker: 40/40 test qua.
+- [x] Kiểm thử Store/Admin API trên Docker: quyền nhận xét trước/sau giao, gửi nhận xét, trả hàng và chặn gửi trùng, kho nhận và ghi hoàn tiền; VietQR, webhook SePay giả lập với cấu hình địa phương, hủy đơn đã trả bắt buộc STK, ghi chờ hoàn và đã hoàn.
+- [x] Kiểm thử VietQR với cấu hình ngân hàng thật của Web trong Docker local: API trả ảnh hợp lệ, Android tải ảnh thành công, đơn hết hạn không còn QR. Không thực hiện giao dịch chuyển tiền.
+- [x] Kiểm tra Android mất mạng: mở lại đơn đã yêu cầu trả bằng snapshot SQLite, giữ badge và thông báo khóa yêu cầu. Bật lại mạng, tải được đơn mới từ server.
+- [x] Kiểm thử Android mất mạng trên màn sản phẩm (nhận xét dùng chung component với combo), vẫn đọc đúng nhận xét SQLite; nút Hủy đơn chờ xác nhận bị vô hiệu hóa. Bật lại mạng sau kiểm thử.
+- [x] Cập nhật `docs/mobile.md`, `docs/PROJECT_SPEC.md`, `docs/feature/nhan-xet.md`, `docs/feature/tra-hang.md` và tài liệu thanh toán khi hoàn tất.
 
 ## Ngoài phạm vi hiện tại
 

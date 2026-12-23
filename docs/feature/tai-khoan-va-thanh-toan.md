@@ -6,7 +6,7 @@ Tiền là `vnd`, số nguyên, không nhân 100. Mọi request Store API gửi 
 
 Đăng ký gọi `sdk.auth.register` với `emailpass`, tạo customer, rồi đăng nhập. Email được đưa về chữ thường. Hồ sơ sửa tên và số điện thoại Việt Nam. Địa chỉ mặc định chỉ giữ một địa chỉ giao hàng, map cùng quy tắc với checkout.
 
-Đăng nhập Google trên web: trang đăng nhập và đăng ký gọi `sdk.auth.login("customer", "google")`. Google trả về `/account/google/callback`. Trang đó gọi `sdk.auth.callback`. Nếu JWT chưa có `actor_id`, storefront tạo customer từ email Google. Nếu email đã thuộc customer đăng ký bằng mật khẩu, storefront gọi `POST /auth/link` rồi `sdk.auth.refresh`. `POST /auth/link` lấy email từ auth identity, không nhận email từ body. Admin không bật Google.
+Đăng nhập Google trên web: trang đăng nhập và đăng ký gọi `sdk.auth.login("customer", "google")`. Google trả về `/account/google/callback`. Trang đó gọi `sdk.auth.callback`. Nếu JWT chưa có `actor_id`, storefront tạo customer từ email Google. Nếu email đã thuộc customer đăng ký bằng mật khẩu, storefront gọi `POST /auth/link` rồi `sdk.auth.refresh`. `POST /auth/link` lấy email từ auth identity, không nhận email từ body. Admin không bật Google. App dùng cùng Google provider, callback web và `POST /api/mobile-google` để bắt đầu, hoàn tất và đổi mã một lần. Mã OAuth chỉ trả cho app sau khi kiểm tra verifier; JWT do Medusa cấp và lưu trong SecureStore. Relay lưu trạng thái tạm trong tiến trình Next (5 phút), mỗi mã chỉ đổi được một lần. Deep link chỉ chứa state, không chứa mã OAuth hay JWT. Google thật cần client và callback HTTPS/local đã đăng ký. Với Expo Go, link quay về app lấy địa chỉ Metro và scheme exp. Bản native release dùng scheme peakgear. Android cũng có thể đóng trình duyệt khi callback hoàn tất để app đổi mã.
 
 Đổi mật khẩu khi đang đăng nhập không đi qua `sdk.auth.updateProvider` bằng token đăng nhập. Storefront gọi route riêng. Route kiểm tra mật khẩu hiện tại, rồi đổi mật khẩu với `entity_id` là email chữ thường. Mật khẩu mới dài ít nhất 8 ký tự, có chữ và số, và phải khác mật khẩu hiện tại.
 
@@ -45,7 +45,7 @@ Route từ chối khi JWT đã có `actor_id`. Workflow đọc email từ `user_
 
 Mail đơn hàng gửi từ backend khi đặt hàng, SePay ghi đã trả, hủy đơn, admin ship, khách gửi trả, kho nhận hàng trả, và admin bấm đã hoàn tiền. Thiếu cấu hình SMTP hoặc đơn không có email thì bỏ gửi. Lỗi SMTP không làm hỏng các bước đó.
 
-Checkout còn `cod` và `bank_transfer`. COD không có mã QR. Chuyển khoản tạo đơn ngay, ghi `payment_status=pending`, `payment_code` dạng `PG` cộng `display_id` pad 8 số, và `payment_expires_at` sau 10 phút. Trang xác nhận và chi tiết đơn gọi `GET /store/orders/:id/payment` để lấy QR VietQR. Trong 10 phút, danh sách đơn vẫn mở lại được QR. Chỉ `POST /hooks/sepay` mới ghi `payment_status=paid`. Hết hạn chưa trả thì job hủy đơn và trả tồn. Khách không tự bấm đã thanh toán.
+Checkout web và app có `cod` và `bank_transfer`. App cũng dùng VietQR, hỏi lại trạng thái và đếm ngược khi mở chi tiết. COD không có mã QR. Chuyển khoản tạo đơn ngay, ghi `payment_status=pending`, `payment_code` dạng `PG` cộng `display_id` pad 8 số, và `payment_expires_at` sau 10 phút. Trang xác nhận và chi tiết đơn gọi `GET /store/orders/:id/payment` để lấy QR VietQR. Trong 10 phút, danh sách đơn vẫn mở lại được QR. Chỉ `POST /hooks/sepay` mới ghi `payment_status=paid`. Hết hạn chưa trả thì job hủy đơn và trả tồn. Khách không tự bấm đã thanh toán.
 
 ```mermaid
 sequenceDiagram
@@ -63,7 +63,7 @@ sequenceDiagram
   API-->>Web: payment_status paid
 ```
 
-Lịch sử đơn hiện một nhãn tiền tách khỏi badge giao hàng:
+Lịch sử đơn web và app hiện một nhãn tiền tách khỏi badge giao hàng:
 
 | `payment_method` | `payment_status` | Nhãn |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ Lịch sử đơn hiện một nhãn tiền tách khỏi badge giao hàng:
 | bất kỳ | `pending_refund` | Chờ hoàn tiền |
 | bất kỳ | `refunded` | Đã hoàn tiền |
 
-Đơn cũ còn `mock_payment_status` vẫn đọc được. Đơn mới không ghi cờ mock.
+Web và app đọc `payment_status` trước, giữ hỗ trợ đơn cũ có `mock_payment_status`. Đơn mới không ghi cờ mock.
 
 Hủy đơn chuyển khoản đã `paid` bắt buộc gửi ngân hàng, số tài khoản và tên chủ tài khoản. Server lưu STK, hủy đơn, trả tồn, ghi `payment_status = pending_refund` và `refund_amount` bằng tổng đơn. COD và chuyển khoản chưa trả hủy không cần STK. Admin xem STK trên đơn, chuyển khoản tay, rồi gọi `POST /admin/orders/:id/refund` để ghi `refunded`.
 

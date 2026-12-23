@@ -1,3 +1,8 @@
+import Constants, { ExecutionEnvironment } from "expo-constants"
+import { getBundleOrigin } from "expo/internal/bundle-origin"
+import * as Linking from "expo-linking"
+import * as WebBrowser from "expo-web-browser"
+import { storefrontUrl } from "@/lib/env"
 import { sdk } from "@/lib/medusa"
 import { isNetworkError, markOffline, markOnline } from "@/lib/network"
 import { readProfile, saveProfile } from "@/lib/snapshot"
@@ -201,6 +206,108 @@ export async function loginCustomer(email: string, password: string): Promise<Cu
   } catch (error) {
     if (isNetworkError(error)) markOffline()
     throw authError(error, "Email hoặc mật khẩu không chính xác.")
+  }
+}
+
+type GoogleRelay = { verifier?: string; callback?: Record<string, string>; error?: string }
+
+async function mobileGoogleRelay(body: Record<string, string>): Promise<GoogleRelay> {
+  const response = await fetch(`${storefrontUrl}/api/mobile-google`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  })
+  const result = await response.json() as GoogleRelay
+  if (!response.ok) throw new Error(result.error || "Không kết nối được phiên Google.")
+  return result
+}
+
+async function googleRedirectUrl() {
+  const initial = await Linking.getInitialURL()
+  const launch = [initial, Constants.linkingUri].find((url) => url && /^exps?:\/\//.test(url))
+  if (launch && /^exps?:\/\//.test(launch)) {
+    const url = new URL(launch)
+    return `${url.protocol}//${url.host}/--/google/callback`
+  }
+
+  const bundleOrigin = getBundleOrigin()
+  if (__DEV__ && bundleOrigin) {
+    const url = new URL(bundleOrigin)
+    return `exp://${url.host}/--/google/callback`
+  }
+
+  const host = Constants.expoConfig?.hostUri?.split("/")[0]
+  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient ||
+    Constants.expoGoConfig || (__DEV__ && host)) {
+    if (!host) throw new Error("Không xác định được địa chỉ Expo Go.")
+    return `exp://${host}/--/google/callback`
+  }
+
+  return Linking.createURL("google/callback")
+}
+
+export async function loginCustomerGoogle(): Promise<CustomerSession> {
+  try {
+    const login = await sdk.auth.login("customer", "google", {})
+    if (typeof login !== "object" || !("location" in login) || !login.location) {
+      throw new Error("Không mở được đăng nhập Google.")
+    }
+    const authorization = new URL(login.location)
+    const state = authorization.searchParams.get("state")
+    if (!state || authorization.origin !== "https://accounts.google.com") {
+      throw new Error("Phiên Google không hợp lệ.")
+    }
+    if (authorization.searchParams.get("client_id") === "local-disabled") {
+      throw new Error("Google OAuth chưa được cấu hình trên server.")
+    }
+    const redirect = await googleRedirectUrl()
+    const { verifier } = await mobileGoogleRelay({ action: "begin", state, redirect })
+    if (!verifier) throw new Error("Không khởi tạo được phiên Google.")
+    const browser = await WebBrowser.openAuthSessionAsync(login.location, redirect)
+    if (browser.type === "success" && Linking.parse(browser.url).queryParams?.state !== state) {
+      throw new Error("Phiên Google không hợp lệ.")
+    }
+    let callback: Record<string, string> | undefined
+    try {
+      // Android users can also close the browser after the callback has completed.
+      callback = (await mobileGoogleRelay({ action: "redeem", state, verifier })).callback
+    } catch (error) {
+      if (browser.type !== "success" && !isNetworkError(error)) {
+        throw new Error("Đăng nhập Google đã bị hủy hoặc chưa hoàn tất.")
+      }
+      throw error
+    }
+    if (!callback?.code || callback.error) throw new Error("Google không trả về mã xác thực.")
+    const token = await sdk.auth.callback("customer", "google", callback)
+    if (typeof token !== "string") throw new Error("Không xác thực được tài khoản Google.")
+
+    const encoded = token.split(".")[1]
+    const normalized = encoded.replace(/-/g, "+").replace(/_/g, "/")
+    const raw = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4))
+    const payload = JSON.parse(decodeURIComponent(Array.from(raw, (char) => "%" + char.charCodeAt(0).toString(16).padStart(2, "0")).join(""))) as {
+      actor_id?: string
+      user_metadata?: { email?: string; name?: string; given_name?: string; family_name?: string }
+    }
+    if (!payload.actor_id) {
+      const email = normalizeEmail(payload.user_metadata?.email || "")
+      if (!email) throw new Error("Google không trả về email.")
+      const name = payload.user_metadata?.name || [payload.user_metadata?.given_name, payload.user_metadata?.family_name].filter(Boolean).join(" ") || email.split("@")[0]
+      try {
+        await sdk.store.customer.create({ email, first_name: name })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : ""
+        if (!/already exists|already has an account|identity with email/i.test(message)) throw error
+        await sdk.client.fetch("/auth/link", { method: "POST" })
+      }
+      await sdk.auth.refresh()
+    }
+    return await readCustomer()
+  } catch (error) {
+    await sdk.auth.logout().catch(() => undefined)
+    await tokenStorage.removeItem(TOKEN_KEY)
+    await clearCustomerId()
+    if (isNetworkError(error)) markOffline()
+    throw error instanceof Error ? error : new Error("Đăng nhập Google không thành công.")
   }
 }
 

@@ -6,7 +6,7 @@ export type GoogleProviderIdentity = {
 }
 
 export type GoogleAuthIdentity = {
-  provider_identities?: GoogleProviderIdentity[] | null
+  provider_identities?: (GoogleProviderIdentity | null)[] | null
 }
 
 function normalizeEmail(value: unknown): string | null {
@@ -23,14 +23,14 @@ export function googleIdentityEmail(
   const providers = identity?.provider_identities || []
 
   for (const provider of providers) {
-    const fromMetadata = normalizeEmail(provider.user_metadata?.email)
+    const fromMetadata = normalizeEmail(provider?.user_metadata?.email)
     if (fromMetadata) {
       return fromMetadata
     }
   }
 
   for (const provider of providers) {
-    const fromEntity = normalizeEmail(provider.entity_id)
+    const fromEntity = normalizeEmail(provider?.entity_id)
     if (fromEntity) {
       return fromEntity
     }

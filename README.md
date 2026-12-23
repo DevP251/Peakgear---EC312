@@ -14,7 +14,7 @@ Thị trường vận hành là Việt Nam, đơn vị tiền tệ `VND`. Đặc
 
 ## Kiến trúc hệ thống
 
-Web, mobile và Admin cùng gọi REST API của MedusaJS v2. Gear-Finder lọc danh sách sản phẩm trên trình duyệt hoặc trên app. Thêm bundle từ kết quả lọc gọi `POST /store/carts/:id/bundles`: server lưu từng sản phẩm và giảm 10% không công khai trên các dòng của bộ. Combo cố định là một sản phẩm giá cố định; mã giảm công khai đi qua promotion của Medusa. Tồn kho, đơn hàng và người dùng nằm trên PostgreSQL (Supabase). Ảnh sản phẩm nằm trên Cloudinary. Ứng dụng di động dùng SQLite để xem lại danh mục, combo, dòng giỏ, đơn, hồ sơ và một địa chỉ mặc định đã tải. Thêm giỏ, sửa giỏ, đặt hàng, hủy đơn, mở thanh toán giả lập và sửa hồ sơ cần mạng. Không có checklist Gear-Finder và không có thông báo đẩy.
+Web, mobile và Admin cùng gọi REST API của MedusaJS v2. Gear-Finder lọc danh sách sản phẩm trên trình duyệt hoặc trên app. Thêm bundle từ kết quả lọc gọi `POST /store/carts/:id/bundles`: server lưu từng sản phẩm và giảm 10% không công khai trên các dòng của bộ. Combo cố định là một sản phẩm giá cố định; mã giảm công khai đi qua promotion của Medusa. Tồn kho, đơn hàng và người dùng nằm trên PostgreSQL (Docker local hoặc Supabase cho môi trường dev cũ). Ảnh sản phẩm nằm trên Cloudinary. Ứng dụng di động dùng SQLite để xem lại danh mục, combo, dòng giỏ, đơn, hồ sơ và một địa chỉ mặc định đã tải. Thêm giỏ, sửa giỏ, đặt hàng, hủy đơn, thanh toán, sửa hồ sơ, gửi nhận xét và gửi yêu cầu trả hàng cần mạng. Web và Mobile dùng SePay, nhận xét trên chi tiết đơn và trả hàng bằng cùng Store API. Tiến độ kiểm thử nằm ở [PLAN.md](docs/PLAN.md). Không có checklist Gear-Finder và không có thông báo đẩy.
 
 ```mermaid
 flowchart LR
@@ -32,7 +32,8 @@ flowchart LR
   end
 
   subgraph infra [Infrastructure]
-    DB[("Supabase<br/>PostgreSQL")]
+    DB[("PostgreSQL<br/>Docker / Supabase dev")]
+    Redis[("Redis<br/>Docker")]
     Media[("Cloudinary<br/>Media Storage")]
   end
 
@@ -44,6 +45,7 @@ flowchart LR
   Mobile --> API
   Admin --> API
   API --> DB
+  API --> Redis
   BundleAdd --> DB
   API --> Media
 ```
@@ -89,7 +91,7 @@ Peakgear---EC312/
 └── README.md
 ```
 
-`apps/backend/src/modules` chỉ còn README khung: không có custom module. Workflow đang chạy gồm thêm bộ Gear-Finder, gắn lại adjustment `finder-bundle`, tạo và sửa combo, hủy đơn, thanh toán giả lập, đổi mật khẩu và lấy giỏ theo khách. Subscriber hiện có chỉ in link đặt lại mật khẩu. `jobs` và `links` vẫn là khung, chưa có tác vụ hay link riêng. Gear-Finder lọc trên client. Route `POST /store/carts/:id/bundles` đã ghi từng dòng và adjustment 10%. Combo cố định là sản phẩm Medusa, tạo và sửa qua Admin `/admin/combos`. Không có thông báo đẩy. Storefront và app đọc Store API. `apps/storefront/src/mocks/catalog.json` còn lại để script seed danh mục và combo đọc. Storefront và app không import file này lúc chạy.
+Backend có module `product-review` lưu nhận xét trong bảng `product_review`. Gear-Finder và combo dùng dữ liệu Medusa, metadata và workflow. Workflow đang chạy gồm thêm bộ Finder, gắn lại adjustment, quản lý combo, hủy đơn, trả hàng, hoàn tiền, nhận xét, đổi mật khẩu và lấy giỏ theo khách. Thanh toán web dùng SePay và job hết hạn đơn chuyển khoản. Subscriber gửi mail reset mật khẩu và mail theo sự kiện đơn hàng. Admin có trang Combo và Trả hàng; trang trả hàng gom yêu cầu nhận hàng và hoàn tiền. Web viết nhận xét ở chi tiết đơn đã giao, trang sản phẩm/combo hiện hai nhận xét đầu với nút Xem thêm. Storefront và app đọc Store API. `apps/storefront/src/mocks/catalog.json` chỉ dùng cho script seed. Không có thông báo đẩy.
 
 ## Công nghệ sử dụng
 
@@ -98,11 +100,60 @@ Peakgear---EC312/
 | Backend | MedusaJS v2 (`@medusajs/medusa` 2.22), Node.js ≥ 22.23, TypeScript, Turborepo, npm workspaces |
 | Frontend Web | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4 |
 | Mobile App | React Native, Expo, `expo-sqlite` (danh mục, combo và snapshot giỏ, đơn, hồ sơ khi mất mạng) |
-| Database / Cloud | Supabase (PostgreSQL), Cloudinary (ảnh sản phẩm) |
+| Database / Cloud | PostgreSQL 16, Redis 7 (Docker), Supabase (dev cũ), Cloudinary (ảnh sản phẩm) |
 
 ## Cài đặt và chạy dự án
 
 Yêu cầu: Node.js ≥ 22.23 và npm ≥ 10.
+
+### Chạy stack Docker local
+
+Docker Compose chạy PostgreSQL 16, Redis 7, Medusa, Next.js standalone và Nginx từ source code hiện tại. Database mới được lưu trong volume `peakgear_postgres-data`. Catalog gốc dùng ảnh Cloudinary.
+
+1. Tạo `.env` ở thư mục gốc từ `.env.docker.example`, đặt mật khẩu PostgreSQL (chuỗi hex), secrets JWT/cookie và thông tin Admin. Đây là cấu hình riêng của Docker.
+2. Khởi động backend (tự chạy migrations), sau đó cấu hình cửa hàng và seed catalog, combo trong container:
+
+   ```sh
+   docker compose up -d --build --wait backend
+   docker compose exec backend medusa exec ./src/scripts/configure-peakgear-store.js
+   docker compose exec backend medusa exec ./src/scripts/seed-peakgear-catalog.js
+   docker compose exec backend medusa exec ./src/scripts/seed-peakgear-combos.js
+   docker compose exec backend sh -c 'medusa user -e "$ADMIN_EMAIL" -p "$ADMIN_PASSWORD"'
+   ```
+
+3. Lấy publishable key đã được tạo cho database mới:
+
+   ```sh
+   docker compose exec postgres psql -U peakgear -d peakgear -Atc "SELECT token FROM api_key WHERE type = 'publishable' AND revoked_at IS NULL LIMIT 1;"
+   ```
+
+   Điền vào `MEDUSA_PUBLISHABLE_KEY` trong `.env`, rồi build storefront và khởi động Nginx:
+
+   ```sh
+   docker compose up -d --build --wait
+   docker compose ps
+   ```
+
+| Dịch vụ Docker | Địa chỉ |
+| --- | --- |
+| Storefront | http://localhost:8080 |
+| API | http://localhost:8081 |
+| Medusa Admin | http://localhost:8081/app |
+
+Lần khởi động tiếp theo dùng `docker compose up -d`. Khi sửa source code hoặc các biến `NEXT_PUBLIC_*`, dùng `docker compose up -d --build`. Dừng stack bằng `docker compose down`; dữ liệu PostgreSQL và Redis vẫn nằm trong volume. Google, Gmail SMTP và SePay cần biến tích hợp tương ứng trong `.env` để hoạt động với dịch vụ bên ngoài.
+
+### Triển khai EC2
+
+EC2 `t3.small` chạy Ubuntu 24.04 (2 vCPU, 2 GiB RAM, swap 4 GiB). Backend và storefront được build trên máy local rồi chuyển image qua SSH, sử dụng `docker-compose.yml` cùng `docker-compose.ec2.yml`. Thư mục triển khai trên EC2 là `/home/ubuntu/peakgear`, secrets và publishable key của database EC2 nằm trong `.env` riêng trên server.
+
+Sau khi chuyển image và cấu hình đã chuẩn bị, chạy trên EC2:
+
+```sh
+cd ~/peakgear
+sudo docker compose -f docker-compose.yml -f docker-compose.ec2.yml up -d --wait
+```
+
+Web đang chạy tại `https://peakgearvn.xyz`, API và Admin tại `https://api.peakgearvn.xyz`. Chứng chỉ Let's Encrypt cho cả hai tên miền được cấp bằng Certbot webroot (`/home/ubuntu/peakgear/deploy/acme`). Khi vận hành stack EC2, thêm `-f docker-compose.ec2-tls.yml` vào lệnh Compose để giữ cấu hình HTTPS. Certbot timer và `deploy/certbot-reload.sh` dùng để gia hạn, tải lại Nginx. Các service còn lại chỉ dùng cổng trong mạng Docker.
 
 ### 1. Lấy mã nguồn và cài dependency
 
@@ -129,8 +180,8 @@ Nội dung tối thiểu của `apps/backend/.env` (giữ nguyên một dòng, k
 STORE_CORS=http://localhost:8000
 ADMIN_CORS=http://localhost:5173,http://localhost:9000
 AUTH_CORS=http://localhost:3000,http://localhost:8000,http://localhost:5173,http://localhost:9000
-JWT_SECRET=supersecret
-COOKIE_SECRET=supersecret
+JWT_SECRET=replace-with-random-secret
+COOKIE_SECRET=replace-with-random-secret
 DATABASE_URL=postgresql://postgres.PROJECT_REF:PASSWORD@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres
 CLOUDINARY_CLOUD_NAME=ten_cloud
 CLOUDINARY_API_KEY=api_key
@@ -174,7 +225,7 @@ Turborepo chạy song song backend và storefront.
 
 | Dịch vụ | Địa chỉ |
 | --- | --- |
-| Admin Dashboard | http://localhost:9000/app. Mặc định mở Dashboard; có Combo, widget hoàn tiền và xóa đơn đã hủy |
+| Admin Dashboard | http://localhost:9000/app. Mặc định mở Dashboard; có Combo, trang **Trả hàng**, widget hoàn tiền và xóa đơn đã hủy |
 | Backend API | http://localhost:9000 |
 | Web Storefront | http://localhost:8000 |
 

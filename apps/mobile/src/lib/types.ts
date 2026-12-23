@@ -88,6 +88,7 @@ export type Combo = {
 
 export type CartLine = {
   id: string
+  productId?: string
   name: string
   image: string
   price: number

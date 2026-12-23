@@ -43,6 +43,7 @@ yarn-error.log*
 # Turbo
 .turbo
 .vscode
+**/.idea/
 
 # vercel
 .vercel

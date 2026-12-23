@@ -18,9 +18,12 @@ const ORDER_FIELDS = [
   "shipping_total",
   "total",
   "*items",
+  "*items.detail",
   "items.id",
   "items.title",
   "items.product_title",
+  "items.product_id",
+  "items.variant.product.id",
   "items.quantity",
   "items.thumbnail",
   "items.metadata",
@@ -29,6 +32,9 @@ const ORDER_FIELDS = [
   "*items.variant",
   "*items.variant.product",
   "items.variant.product.metadata",
+  "items.detail.return_requested_quantity",
+  "items.detail.return_received_quantity",
+  "items.detail.return_dismissed_quantity",
   "*shipping_methods",
   "*shipping_address",
   "fulfillments",
@@ -48,6 +54,7 @@ const BADGE_LABEL = {
   cancelled: "Đã hủy",
   returned: "Đã trả hàng",
   partially_returned: "Trả một phần",
+  return_requested: "Đã yêu cầu trả hàng",
 } as const
 
 const PAYMENT_LABEL = {
@@ -55,6 +62,7 @@ const PAYMENT_LABEL = {
   paid: "Đã thanh toán",
   unpaid: "Chưa thanh toán",
   refunded: "Đã hoàn tiền",
+  pending_refund: "Chờ hoàn tiền",
 } as const
 
 export type OrderBadge = keyof typeof BADGE_LABEL
@@ -96,7 +104,6 @@ export type CustomerOrder = {
   paymentMethod: string
   paymentState: PaymentState | null
   paymentLabel: string | null
-  paymentUrl?: string
   tracking: OrderTracking[]
 }
 
@@ -156,12 +163,23 @@ const orderDateFormatter = new Intl.DateTimeFormat("vi-VN", {
   minute: "2-digit",
 })
 
-type PaymentLink = {
-  url: string
+export type OrderPayment = {
   paid: boolean
+  expired: boolean
+  amount: number
+  code: string
+  qr_url?: string | null
+  bank_code?: string | null
+  account_number?: string | null
+  account_name?: string | null
+  expires_at?: string | null
 }
 
-const linkRequests = new Map<string, Promise<PaymentLink>>()
+export type RefundAccount = {
+  refund_bank_name: string
+  refund_account_number: string
+  refund_account_name: string
+}
 
 function metadataText(metadata: Record<string, unknown> | null | undefined, key: string) {
   const value = metadata?.[key]
@@ -187,10 +205,36 @@ function orderReadError(error: unknown): Error {
   return apiError(error, "Không tải được đơn hàng.")
 }
 
-function mapBadge(status: string | null | undefined, fulfillment: string | null | undefined): OrderBadge {
+function hasOpenReturnRequest(items: StoreOrder["items"]) {
+  return (items || []).some((item) => {
+    const requested = Number(item.detail?.return_requested_quantity ?? 0)
+    const received = Number(item.detail?.return_received_quantity ?? 0)
+    const dismissed = Number(item.detail?.return_dismissed_quantity ?? 0)
+    return requested > received + dismissed
+  })
+}
+
+function receivedReturnStatus(items: StoreOrder["items"]) {
+  const lines = items || []
+  if (!lines.some((item) => Number(item.detail?.return_received_quantity ?? 0) > 0)) return null
+  const allReceived = lines.every((item) => {
+    const quantity = Number(item.quantity ?? 0)
+    return quantity > 0 && Number(item.detail?.return_received_quantity ?? 0) >= quantity
+  })
+  return allReceived ? "returned" as const : "partially_returned" as const
+}
+
+function mapBadge(
+  status: string | null | undefined,
+  fulfillment: string | null | undefined,
+  items?: StoreOrder["items"]
+): OrderBadge {
   if (status === "canceled" || status === "cancelled") return "cancelled"
   if (fulfillment === "returned") return "returned"
   if (fulfillment === "partially_returned") return "partially_returned"
+  if (hasOpenReturnRequest(items)) return "return_requested"
+  const received = receivedReturnStatus(items)
+  if (received) return received
   if (status === "completed" || fulfillment === "delivered") return "completed"
   if (
     fulfillment === "shipped" ||
@@ -222,14 +266,7 @@ function mapTracking(fulfillments: StoreFulfillment[] | null | undefined): Order
 
 function remapStoredPayment(order: StoredOrder): StoredOrder {
   const method = order.paymentMethod || ""
-  const metadata =
-    order.paymentState === "refunded"
-      ? { mock_payment_status: "refunded" }
-      : order.paymentState === "paid"
-        ? { mock_payment_status: "paid" }
-        : {}
-  const state =
-    method || order.paymentState === "refunded" ? paymentState(method, metadata) : order.paymentState
+  const state = order.paymentState ?? paymentState(method)
   return {
     ...order,
     paymentState: state,
@@ -239,10 +276,11 @@ function remapStoredPayment(order: StoredOrder): StoredOrder {
 }
 
 export function paymentState(method: string, metadata?: Record<string, unknown> | null): PaymentState | null {
-  if (metadataText(metadata, "mock_payment_status") === "refunded") return "refunded"
+  const status = metadataText(metadata, "payment_status") || metadataText(metadata, "mock_payment_status")
+  if (status === "refunded" || status === "pending_refund") return status
   if (method === "cod") return "cod"
   if (method !== "bank_transfer" && method !== "ewallet") return null
-  return metadataText(metadata, "mock_payment_status") === "paid" ? "paid" : "unpaid"
+  return status === "paid" ? "paid" : "unpaid"
 }
 
 function orderCode(id: string, displayId: number | string | null | undefined) {
@@ -279,7 +317,7 @@ function mapSummary(order: StoreOrder): OrderSummary {
   if (!order.id) throw new Error("Không tìm thấy đơn hàng.")
   const first = order.items?.[0]
   const quantity = readAmount(first?.quantity) ?? 0
-  const badge = mapBadge(order.status, order.fulfillment_status)
+  const badge = mapBadge(order.status, order.fulfillment_status, order.items)
   const createdAt = createdAtOf(order.created_at)
   return {
     id: order.id,
@@ -313,7 +351,7 @@ function mapOrder(order: StoreOrder): CustomerOrder {
   const finderDiscount = lines.reduce((sum, line) => sum + (line.discountAmount || 0), 0)
   const shippingTotal = readAmount(order.shipping_total) ?? 0
   const total = readAmount(order.total) ?? Math.max(0, subtotal - finderDiscount) + shippingTotal
-  const badge = mapBadge(order.status, order.fulfillment_status)
+  const badge = mapBadge(order.status, order.fulfillment_status, order.items)
   return {
     id: order.id,
     code: orderCode(order.id, order.display_id),
@@ -363,38 +401,19 @@ function toSummary(order: StoredOrder): OrderSummary {
   }
 }
 
-async function rememberStored(order: StoredOrder) {
-  const customerId = await readCustomerId()
+async function rememberStored(order: StoredOrder, customerId: string | null) {
+  await assertOrderSession(customerId)
   if (!customerId) return
   const current = (await readOrders<StoredOrder>(customerId)) ?? []
+  await assertOrderSession(customerId)
   const previous = current.find((item) => item.id === order.id)
-  const nextOrder: StoredOrder = {
-    ...order,
-    paymentUrl: order.paymentUrl || previous?.paymentUrl,
-  }
   const next = previous
-    ? current.map((item) => (item.id === order.id ? nextOrder : item))
-    : [nextOrder, ...current]
+    ? current.map((item) => (item.id === order.id ? order : item))
+    : [order, ...current]
   try {
     await saveOrders(customerId, next)
   } catch {
     // Đơn trên màn hình vẫn là bản server vừa tải.
-  }
-}
-
-export async function rememberPaymentUrl(orderId: string, url: string) {
-  const customerId = await readCustomerId()
-  if (!customerId || !url) return
-  const current = await readOrders<StoredOrder>(customerId)
-  if (!current) return
-  const index = current.findIndex((item) => item.id === orderId)
-  if (index < 0) return
-  const next = current.slice()
-  next[index] = { ...current[index], paymentUrl: url }
-  try {
-    await saveOrders(customerId, next)
-  } catch {
-    // QR trên màn hình vẫn dùng link vừa tạo.
   }
 }
 
@@ -486,11 +505,11 @@ export async function listCustomerOrders(): Promise<OrderSummary[]> {
   }
 }
 
-export async function cancelCustomerOrder(id: string): Promise<void> {
+export async function cancelCustomerOrder(id: string, refund?: RefundAccount): Promise<void> {
   const orderId = id.trim()
   if (!orderId) throw new Error("Không tìm thấy đơn hàng.")
   try {
-    await sdk.client.fetch(`/store/orders/${orderId}/cancel`, { method: "POST", body: {} })
+    await sdk.client.fetch(`/store/orders/${orderId}/cancel`, { method: "POST", body: refund ?? {} })
   } catch (error) {
     throw apiError(error, "Không hủy được đơn hàng.")
   }
@@ -510,7 +529,7 @@ export type OrderReturnState = {
   items: OrderReturnItemState[]
 }
 
-export type OrderReturnRequest = {
+export type OrderReturnRequest = RefundAccount & {
   items: { id: string; quantity: number }[]
   unused_with_tags: true
   note?: string
@@ -545,10 +564,11 @@ export async function requestOrderReturn(
 }
 
 export async function getCustomerOrder(id: string): Promise<CustomerOrder> {
+  const customerId = await readCustomerId()
   const orderId = id.trim()
   if (!orderId) throw new Error("Không tìm thấy đơn hàng.")
   try {
-    // Store retrieve drops order metadata. List keeps payment_method and mock_payment_status.
+    // Store retrieve drops order metadata. List keeps the payment and refund status.
     const { orders } = await sdk.store.order.list({
       id: orderId,
       fields: ORDER_FIELDS,
@@ -562,14 +582,14 @@ export async function getCustomerOrder(id: string): Promise<CustomerOrder> {
       if (!isNetworkError(error)) throw error
     }
     const stored = mapStored(order)
-    await rememberStored(stored)
+    await rememberStored(stored, customerId)
     markOnline()
     return stored
   } catch (error) {
     if (error instanceof Error && error.message === "Không tìm thấy đơn hàng.") throw error
     if (!isNetworkError(error)) throw orderReadError(error)
     markOffline()
-    const customerId = await readCustomerId()
+    await assertOrderSession(customerId)
     const cached = customerId ? await readOrders<StoredOrder>(customerId) : null
     const found = cached?.find((item) => item.id === orderId)
     if (!found) throw new Error("Không có đơn này trong dữ liệu đã lưu.")
@@ -577,27 +597,6 @@ export async function getCustomerOrder(id: string): Promise<CustomerOrder> {
   }
 }
 
-export function requestMockPaymentLink(orderId: string): Promise<PaymentLink> {
-  const existing = linkRequests.get(orderId)
-  if (existing) return existing
-  const request = sdk.client
-    .fetch<PaymentLink>(`/store/orders/${orderId}/mock-payment-link`, { method: "POST" })
-    .catch((error: unknown) => {
-      linkRequests.delete(orderId)
-      throw error
-    })
-  linkRequests.set(orderId, request)
-  return request
-}
-
-export function browserPaymentUrl(url: string): string {
-  try {
-    const parsed = new URL(url)
-    if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
-      parsed.hostname = "10.0.2.2"
-    }
-    return parsed.toString()
-  } catch {
-    return url
-  }
+export async function getOrderPayment(orderId: string): Promise<OrderPayment> {
+  return sdk.client.fetch<OrderPayment>(`/store/orders/${orderId}/payment`, { method: "GET" })
 }

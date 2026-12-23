@@ -13,7 +13,7 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { createComboWorkflow } from "../workflows/create-combo"
 import { integerAmount, isComboMetadata, type ComboActivity, type ComboCategoryGroup } from "../lib/combo"
 
-const CATALOG_PATH = path.resolve(process.cwd(), "../storefront/src/mocks/catalog.json")
+const CATALOG_PATH = process.env.PEAKGEAR_CATALOG_PATH || path.resolve(process.cwd(), "../storefront/src/mocks/catalog.json")
 
 type CatalogProduct = {
   id: string
